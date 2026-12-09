@@ -223,14 +223,29 @@ effect kind, a cap; any other effect of the same passive counts once. Gear that 
 - **Lilia UT3:** the 30-stack cap is from the user; the UT text gives none. Its Crit DMG was a flat 2% at every star
   and is now 2/2.4/2.9/3.5/4.2/5% from the text. It was listed twice (two linked skills) and now counts once.
 
+### Confirmed and found (2026-12-09)
+
+- **Confirmed by the user:**
+  - Lilia UT3 stops at 30 stacks at every star.
+  - Glenwys UW doubles its bonus at 4 stacks; this is now modelled.
+  - Laudia's T3 S4 light only stacks faster.
+- **Found in the client tables:** these stacking buffs sit on active skills, so the modifier list missed them. They
+  are now listed (`SKILL_BUFFS` in `tools/extract_heroes.py`):
+  - Zafir S1 Crit DMG +5% a use, ×18 (op 4610:3).
+  - Naila S2 [Wind Reading] Crit DMG +5% on a dodge, ×10 (passive 2124).
+  - Glenwys S1 P.DMG taken +4%, ×7 (op 8710:2).
+- **Already counted:** Nyx S4 ATK +10% a Blade, through the Blade stack field (`$ByNicxPower`).
+- **Not stacking:** Chrisha holds one Light at a time; each skill clears the others.
+- **Star values:** stacking gear now takes them from the item text. These were stuck at their 0★ value:
+  - Glenwys UW.
+  - Baudouin UW.
+  - Gladi UW Crit DMG.
+  - Jane UT2 Crit DMG.
+  - Nyx UT2 Crit DMG.
+
 ### Open questions
 
-- Lilia UT3's cap of 30 isn't in the game text. Does it hold at every star?
-- Glenwys UW: "all effects are doubled at max stack" isn't modelled (4 stacks count as 4, not 8).
-- Laudia T3 S4 light "Gains 2 stack of [Blessing of Oasis]": read as faster stacking, not a higher cap.
 - Reina S4 per-stack Crit DMG (+2% a stack, from UT4) counts at UT4's 0★ value at every star.
-- No passive in the tables for Zafir S1 (Crit DMG +5% a use, ×18), Naila S2 (Crit DMG +5%, ×10), Glenwys S1
-  (P.DMG taken +4%, ×7), Nyx S4 (ATK +10% a Blade), Chrisha's Lights: not counted.
 - Phillop S4's table value (ATK 0.8%) doesn't match its text (P.DEF down): left on/off.
 - Rehartna's boss DMG a stack doesn't grow with her UT4 star.
 
