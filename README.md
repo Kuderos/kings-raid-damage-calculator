@@ -16,6 +16,19 @@ updated to use the game's damage formula from
 Or download the files and open `index.html` in a browser. Nothing needs to be
 installed. Your settings are saved in your browser.
 
+## Read from screenshot
+
+The **Read from screenshot** button on the Hero ATK card fills Hero ATK and Hero CDMG
+from a gear screenshot. Pick the piece the picture shows (weapon, armor, UT, accessory,
+orb), then upload, drop or paste (Ctrl+V) the screenshot. The page lists every line it
+read and the field each one goes to; change any of them, untick what you don't want,
+then press Write. Undo takes it back. A hero stat page screenshot is a check only: it
+compares the game's totals with the sheet's.
+
+The reading runs in your browser with [Tesseract.js](https://github.com/naptha/tesseract.js)
+(in `ocr/`, about 7 MB, downloaded on first use). Nothing is uploaded. It needs the page
+served over http(s), so it doesn't work from a downloaded `index.html` opened as a file.
+
 ## Team buffs
 
 The calculator starts blank: every stat, buff and support value is 0, ready for your
