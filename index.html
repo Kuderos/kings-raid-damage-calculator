@@ -324,11 +324,11 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
 <div class="toast" id="toast" role="status"></div>
 
 <!-- ?v= makes browsers fetch new scripts after an update (GitHub Pages caches them 10 min): change it whenever a .js file changes -->
-<script src="heroes.js?v=2026-12-09t"></script>
-<script src="icons/index.js?v=2026-12-09t"></script>
-<script src="bosses.js?v=2026-12-09t"></script>
-<script src="engine.js?v=2026-12-09t"></script>
-<script src="ocr/read.js?v=2026-12-09t"></script>
+<script src="heroes.js?v=2026-12-09u"></script>
+<script src="icons/index.js?v=2026-12-09u"></script>
+<script src="bosses.js?v=2026-12-09u"></script>
+<script src="engine.js?v=2026-12-09u"></script>
+<script src="ocr/read.js?v=2026-12-09u"></script>
 <script>
 {
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -441,7 +441,8 @@ function modsCard() {
   const s = h.skills.find(x => x.slot === +S.pick.slot), part = s && s.ops[Math.min(+S.pick.op || 0, s.ops.length - 1)];
   const hits = e => part && ['sp', 'ign', 'on'].includes(e.k) && e.skill === part.skill && e.part === part.op;
   const other = e => ['sp', 'ign'].includes(e.k) || (e.k === 'on' && !e.gives);
-  const fxList = (m, star) => [...m.fx.filter(e => fxText(e, star)).map(e => `<span class="${hits(e) ? 'fxhit' : other(e) ? 'fxoff' : ''}">${esc(fxText(e, star))}</span>`),
+  const starOf = (e, star) => { if (!e.vsFrom) return star; const gi = h.mods.findIndex(x => x.src === e.vsFrom), g = +(S.mods.n[gi] || 0); return g ? g - 1 : star; };  // Reina S4 by her UT4
+  const fxList = (m, star) => [...m.fx.filter(e => fxText(e, starOf(e, star))).map(e => `<span class="${hits(e) ? 'fxhit' : other(e) ? 'fxoff' : ''}">${esc(fxText(e, starOf(e, star)))}</span>`),
     m.stk && `<span>per stack, up to ${KR.stackCap(h, m, S.mods)}${m.dblAtMax ? ', doubled at max' : ''}${Object.keys(m.stk).length < new Set(m.fx.map(e => e.k)).size ? ' (the rest once)' : ''}</span>`,
     m.raisesCap && `<span>Raises a stack cap: set its star to count it</span>`].filter(Boolean).join(' · ');
   const label = m => esc(m.label.replace(/\{\d\}/g, '…').replace(/ \(skill \d+\)/, ''));

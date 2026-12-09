@@ -239,7 +239,9 @@
       const times = gear ? (cap ? Math.min(+((sel.k || {})[i] ?? cap), cap) : 1) : (m.stk ? Math.min(n, cap) : n);  // stacking UT: its own stack count
       const each = e => { if (!m.stk) return times; if (!(e.k in m.stk)) return Math.min(times, 1);
         const c = stackCap(h, m, sel, e.k), t = Math.min(times, c); return m.dblAtMax && t >= c ? t * 2 : t; };  // Glenwys UW: doubled at max
-      m.fx.forEach(e => { if (e.off && !enabled.has(e.at)) return; if (e.k === 'on' && inMods.has(e.skill + ':' + e.part)) return apply({ ...e, gives: null }, each(e), star); apply(e, each(e), star); });
+      // vsFrom: a passive's value picked by another item's star (Reina S4 Crit DMG by her UT4)
+      const starOf = e => { if (!e.vsFrom) return star; const gi = h.mods.findIndex(x => x.src === e.vsFrom), g = gi < 0 ? 0 : count(h.mods[gi], gi); return g ? g - 1 : star; };
+      m.fx.forEach(e => { if (e.off && !enabled.has(e.at)) return; if (e.k === 'on' && inMods.has(e.skill + ':' + e.part)) return apply({ ...e, gives: null }, each(e), starOf(e)); apply(e, each(e), starOf(e)); });
       T.lines.push(m.label.split(':')[0] + (gear ? ` ${n - 1}★` : '') + (times > 1 ? ` ×${times}` : ''));
     });
     return T;

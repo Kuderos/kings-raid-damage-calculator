@@ -206,14 +206,15 @@ def hero_board(c, tf, cls):
 # Stacking effects, checked one by one against the skill text (2026-12-09). Key: a passive's skill id, or 'uw'/'utN'.
 # stk = {effect kind: stack cap}; only those kinds multiply with the stack count, the mod's other effects count once.
 # by = gear that changes the cap: set = the new cap (a list = by the gear's star, 0★..5★), add = extra stacks.
-# vs = star values the tables lack (from the item's text). The Lilia UT3 cap of 30 is from the user (not in the text).
+# vs = star values the tables lack (from the item's text); vsFrom = the gear whose star picks them (Reina, Rehartna UT4:
+# SetSkill on the S4 part in the client tables). The Lilia UT3 cap of 30 is from the user (not in the text).
 _V = [0.02, 0.024, 0.029, 0.035, 0.042, 0.05]
 STACKS = {
     'Laudia': {5840: {'stk': {'pen': 10}, 'by': [{'src': 'uw', 'set': [14, 15, 16, 17, 18, 20]}]}},
     'Lilia': {'ut3': {'stk': {'cdmg': 30}, 'vs': {'cdmg': _V}, 'one': ['cdmg']}},
     'Gau': {540: {'stk': {'atkFlat': 20, 'nonHero': 20}, 'by': [{'src': 'ut4', 'set': 30}]}},
     'Selene': {1020: {'stk': {'atkFlat': 3}}},
-    'Reina': {1840: {'stk': {'atkFlat': 8, 'cdmg': 8}, 'by': [{'src': 'ut4', 'add': 2}]}, 'uw': {'stk': {'cdmg': 5}}},
+    'Reina': {1840: {'stk': {'atkFlat': 8, 'cdmg': 8}, 'by': [{'src': 'ut4', 'add': 2}], 'vs': {'cdmg': _V}, 'vsFrom': 'ut4'}, 'uw': {'stk': {'cdmg': 5}}},
     'Aisha': {2634: {'stk': {'defDown': 10}}, 2648: {'stk': {'cdmg': 10}}},
     'Theo': {4014: {'stk': {'cdmg': 30}}},
     'Lavril': {5434: {'stk': {'mweak': 10}, 'by': [{'src': 'ut3', 'add': 2}]}},
@@ -243,7 +244,7 @@ STACKS = {
     'Zafir': {4610: {'stk': {'cdmg': 18}}},
     'Naila': {2124: {'stk': {'cdmg': 10}}},
     'Glenwys': {'uw': {'stk': {'atk': 4, 'cdmg': 4}, 'dbl': 1, 'vs': {'atk': [.01, .012, .014, .017, .02, .025], 'cdmg': [.02, .024, .028, .034, .042, .05]}}, 8710: {'stk': {'pweak': 7}}},
-    'Rehartna': {4840: {'stk': {'boss': 3}, 'by': [{'src': 'ut4', 'set': 6}]}},
+    'Rehartna': {4840: {'stk': {'boss': 3}, 'by': [{'src': 'ut4', 'set': 6}], 'vs': {'boss': [.03, .036, .043, .052, .062, .075]}, 'vsFrom': 'ut4'}},
 }
 
 # Active-skill ops that stack a buff or mark, not listed with the passives: skill id -> op numbers (None = all).
@@ -264,7 +265,9 @@ def apply_stacks(name, mods, tf):
         for m in hit:
             for k, vs in (rule.get('vs') or {}).items():
                 for e in m['fx']:
-                    if e['k'] == k: e['vs'] = vs
+                    if e['k'] == k:
+                        e['vs'] = vs
+                        if rule.get('vsFrom'): e['vsFrom'] = rule['vsFrom']  # a passive's value set by a UT's star
             for k in rule.get('one') or []:  # the same effect listed twice (two linked skills): keep one
                 first = next(i for i, e in enumerate(m['fx']) if e['k'] == k)
                 m['fx'] = [e for i, e in enumerate(m['fx']) if e['k'] != k or i == first]
