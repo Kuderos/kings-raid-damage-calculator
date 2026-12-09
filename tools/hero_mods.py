@@ -157,6 +157,10 @@ class Mods:
                 e = {'k': 'defFlat', 'type': DEFF[t], 'v': -num(sv[0]), **({'vf': [vf[0], -vf[1]]} if len(vf) > 1 and vf[1] else {})}
             elif t in DEFR and vals and who == 'enemy' and (num(sv[0]) or 0) < 0:
                 e = {'k': 'defDown', 'type': DEFR[t], 'v': -num(sv[0]) / 1000}
+            elif t == 'EnablePassiveSkill' and len(sv) > 1 and str(sv[1]).lower() == 'false':
+                # switches another passive OFF (Hilda [Void Frenzy] turns off her mana-based penetration): never read its effects in
+                linked = int(num(sv[0]) or 0)
+                if linked: e = {'k': 'disable', 'skill': linked}
             elif t in ('EnablePassiveSkill', 'UseSkill') and sv and only is None:
                 # the effect lives in another skill (many UTs and perks work this way): read that skill too
                 linked = int(num(sv[0]) or 0)

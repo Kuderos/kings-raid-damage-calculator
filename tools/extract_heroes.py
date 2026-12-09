@@ -247,6 +247,10 @@ STACKS = {
     # Phillop: S4 lowers P.DEF by a flat amount, 5 stacks. Skill 645 is his UW's Dragon Rage (ATK +0.8-2% by star, 100
     # stacks), already on the UW row: the copy listed as an S4 passive is dropped so it can't count twice.
     'Phillop': {640: {'stk': {'defFlat': 5}}, 645: {'drop': 1}, 'uw': {'stk': {'atk': 100}, 'vs': {'atk': [.008, .01, .012, .014, .017, .02]}}},
+    # Hilda: skill 8146 is her UW's ATK (already on the UW row, 20-50% by star) and 8150 is her T3 S4 dark's normal-attack
+    # boost (already on that perk's row): the copies listed as S4 passives are dropped so they can't count twice.
+    'Hilda': {8146: {'drop': 1}, 8150: {'drop': 1}, 'uw': {'vs': {'atk': [.2, .24, .29, .35, .42, .5]}},
+              8144: {'vs': {'atk': [.2, .24, .29, .35, .42, .5]}, 'vsFrom': 'ut4'}},  # [Void Frenzy] ATK, switched on by UT4
     'Rehartna': {4840: {'stk': {'boss': 3, 'cdmg': 3}, 'by': [{'src': 'ut4', 'set': 6}], 'vs': {'boss': [.03, .036, .043, .052, .062, .075]}, 'vsFrom': 'ut4'}},
 }
 
@@ -262,6 +266,18 @@ def apply_stacks(name, mods, tf):
                 info = (tf.get('uw') if b['src'] == 'uw' else (tf.get('uts') or {}).get(b['src'][2:])) or {}
                 desc = re.sub(r'\[[0-9a-fA-F]{6}\]|\[-\]', '', info.get('description', ''))
                 mods.append({'src': b['src'], 'fx': [], 'label': f"{b['src'].upper()} {info.get('name', '')}: {desc}", 'raisesCap': 1})
+    # 'disable' (a skill switching another passive off): a skill switching itself off after it fires means nothing for one
+    # hit, and an 'on' that only switches something off has no value; a passive row left with nothing else is dropped
+    own = lambda e: int(e['at'].split(':')[0])
+    for m in mods:
+        mine = re.search(r'\(skill (\d+)\)$', m['label'])
+        m['fx'] = [e for e in m['fx'] if not (e['k'] == 'disable' and (e['skill'] == own(e) or mine and e['skill'] == int(mine.group(1))))
+                   and not (e['k'] == 'on' and e.get('gives') and all(g['k'] == 'disable' for g in e['gives']))]
+    # keep a switch-off only if another row counts something from that skill; drop rows left empty
+    for m in mods:
+        m['fx'] = [e for e in m['fx'] if e['k'] != 'disable'
+                   or any(own(x) == e['skill'] for o in mods if o is not m for x in o['fx'] if x['k'] != 'disable')]
+    mods[:] = [m for m in mods if m.get('raisesCap') or (m['fx'] and any(e['k'] != 'disable' for e in m['fx'])) or m['src'] != 'passive' and m['fx']]
     for key, rule in (STACKS.get(name) or {}).items():
         hit = [m for m in mods if (m['src'] == key if isinstance(key, str) else m['src'] == 'passive' and m['label'].endswith(f'(skill {key})'))]
         assert hit, (name, key)
@@ -276,6 +292,7 @@ def apply_stacks(name, mods, tf):
             for k in rule.get('one') or []:  # the same effect listed twice (two linked skills): keep one
                 first = next(i for i, e in enumerate(m['fx']) if e['k'] == k)
                 m['fx'] = [e for i, e in enumerate(m['fx']) if e['k'] != k or i == first]
+            if 'stk' not in rule: continue  # a value fix only (Hilda UW by star)
             m['stk'] = dict(rule['stk'])
             if rule.get('by'): m['capBy'] = rule['by']
             if rule.get('dbl'): m['dblAtMax'] = 1  # 'all effects are doubled at max stack'

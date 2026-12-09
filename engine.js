@@ -231,7 +231,13 @@
     const perk = (m) => { const nm = m.label.split(':')[0]; return ((sel[m.src] || [])).includes(nm) ? 1 : 0; };  // T1/T2: names picked on the board
     const count = (m, i) => m.group ? (picked(m, i) ? 1 : 0) : /^t[12]$/.test(m.src) ? Math.max(perk(m), +(sel.n || {})[i] || 0) : +(sel.n || {})[i] || 0;
     const enabled = new Set(), inMods = new Set();
-    h.mods.forEach((m, i) => m.fx.forEach(e => { inMods.add(e.at); if (e.k === 'on' && count(m, i)) enabled.add(e.skill + ':' + e.part); }));
+    // A ticked mod can also switch another skill off (Hilda [Void Frenzy] turns off her mana penetration), or set a
+    // part to 0 (Hilda T3 S4 dark: "the DEF Penetration Boost no longer applies"): those parts then count nowhere.
+    const disabled = new Set(), zeroed = new Set();
+    h.mods.forEach((m, i) => m.fx.forEach(e => { inMods.add(e.at); if (!count(m, i)) return;
+      if (e.k === 'on') { enabled.add(e.skill + ':' + e.part); if (e.set && e.gives && e.gives.every(g => !g.v)) e.gives.forEach(g => zeroed.add(g.at)); }
+      if (e.k === 'disable') disabled.add(String(e.skill)); }));
+    const gone = e => e.at && (zeroed.has(e.at) || disabled.has(e.at.split(':')[0]));
     h.mods.forEach((m, i) => {
       const n = count(m, i); if (!n) return;
       const gear = m.src === 'uw' || /^ut\d/.test(m.src), star = gear ? n - 1 : null;
@@ -242,7 +248,7 @@
         const c = stackCap(h, m, sel, e.k), t = Math.min(times, c); return m.dblAtMax && t >= c ? t * 2 : t; };  // Glenwys UW: doubled at max
       // vsFrom: a passive's value picked by another item's star (Reina S4 Crit DMG by her UT4)
       const starOf = e => { if (!e.vsFrom) return star; const gi = h.mods.findIndex(x => x.src === e.vsFrom), g = gi < 0 ? 0 : count(h.mods[gi], gi); return g ? g - 1 : star; };
-      m.fx.forEach(e => { if (e.off && !enabled.has(e.at)) return; if (e.k === 'on' && inMods.has(e.skill + ':' + e.part)) return apply({ ...e, gives: null }, each(e), starOf(e)); apply(e, each(e), starOf(e)); });
+      m.fx.forEach(e => { if ((e.off && !enabled.has(e.at)) || gone(e)) return; if (e.k === 'on' && inMods.has(e.skill + ':' + e.part)) return apply({ ...e, gives: null }, each(e), starOf(e)); apply(e, each(e), starOf(e)); });
       T.lines.push(m.label.split(':')[0] + (gear ? ` ${n - 1}★` : '') + (times > 1 ? ` ×${times}` : ''));
     });
     return T;
