@@ -112,9 +112,28 @@ and `$ByMaxHp2(10)` is 0.1% of Max HP (Isaiah, Shakmeh), so that one is per ten 
 - **Annette:** her S4 passive rows also list the T5 dark 5% buff, which the S4 skill triggers. Ticking both counts it twice.
 - The ATK or CDMG card doesn't grow these buffs as ATK rises, so for these heroes "more ATK" is a little understated.
 
+## Mana-ratio and HP-lost buffs (fixed 2026-12-09)
+
+- **Lilia T5 dark** (`$ByTargetMpRatio2(900)`): +90% ATK at full mana, in proportion to how full the bar is.
+- **Hilda S4** (`$ByTargetMpRatio2(600)`): +600 DEF penetration at full mana, the same way.
+- **Chase S4** (`$ByHpRatioM(1000)`): +1% Crit DMG per 1% HP lost, up to +100%.
+
+The Hero modifiers card gets **Mana held, % of max** and **HP lost, %** fields for these heroes. Left at 0, the
+effects add nothing.
+
+### Open questions
+
+- **Orbs:** Lilia's text says "+15% per 1 orb of mana", and Hilda's "+100 penetration per 1 orb". The tables give
+  +90% and +600 at full mana, which only matches the text if the bar holds 6 orbs. The calculator follows the tables
+  (a share of the full value). If the bar holds 5 orbs and the effect is per orb, full mana is +75% ATK and +500 pen.
+  Max mana isn't in the decoded tables.
+- **Hilda:** the S4 [Void Frenzy] row also lists the S4 penetration buff. Ticking both counts it twice. Void
+  Frenzy fixes penetration at 1000, which isn't modelled.
+- Chase's ATK Spd per HP lost (`$ByHpRatioM(400)`) isn't counted, since the calculator works per hit.
+
 ## Suggested order
 
-1. **A:** the stat-share buffs are done (see above). Lilia's Mana-ratio ATK, Chase's missing-HP Crit DMG and the
+1. **A:** the stat-share buffs, Lilia's mana-ratio ATK and Chase's HP-lost Crit DMG are done (see above). The
    hero-specific formulas (Erze, Nyx, Viska, Taily) are still to do.
 2. **B:** check each skill text in the game, then let the confirmed ones count as the hero's own or as team buffs.
 3. **E and G:** list them on the hero's card as "not counted", so nobody is surprised.
