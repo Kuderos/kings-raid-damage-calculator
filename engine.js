@@ -86,7 +86,7 @@
     galg: { set: 0, wizSieg: 0, pieces25: 0, atkAura: 0, cdmgAura: 0, time: 210, kind: 'phys' },
     tm: { time: 180, enemies: 1, hp95: 1, mana: .3, skillStacks: 10, battles: 1, pieces: 4, hero: 1, team: 1, skill: 1, aa: 0, dot: 0, ign: 0 },
     pick: { hero: 'Laudia', slot: 3, op: 0, level: 100, stars: 5, book: 3, hits: 30, stacks: 0, grow: '' },
-    mods: { hero: '', n: {}, g: {}, k: {}, t1: [], t2: [], enemies: 1, mana: 120, pdef: 0, mdef: 0, hp: 0, manaOrbs: 0, hpLost: 0 }  // ticked hero modifiers, see modTotals
+    mods: { hero: '', n: {}, g: {}, k: {}, t1: [], t2: [], enemies: 1, mana: 120, pdef: 0, mdef: 0, hp: 0, manaOrbs: 0, hpLost: 0, stk: {} }  // ticked hero modifiers, see modTotals
   });
 
   // A blank sheet for people to fill in: every stat, buff and support value is 0 (×1 for the multiplying rows).
@@ -197,7 +197,8 @@
     const stat = k => Math.max(0, k === 'atk' ? +ctx.atk || 0 : +sel[k] || 0);
     const pct = k => Math.max(0, Math.min(100, +sel[k] || 0)) / 100;  // HP lost, % typed on the card
     const orbs = Math.max(0, Math.min(6, +sel.manaOrbs || 0)) / 6;  // the mana bar holds 6 orbs (seen in game)
-    const val = (e, star) => e.byStat ? fl(e.r * stat(e.byStat)) : e.manaRatio != null ? e.manaRatio * orbs : e.hpLost != null ? e.hpLost * pct('hpLost') : e.perEnemy != null ? e.perEnemy * enemies : e.perMana != null ? e.perMana * mana : e.vs && star != null ? (e.vs[star] ?? e.v) : scaled(e.v, e.vf);
+    const stk = e => Math.max(0, Math.min(e.cap || 99, +((sel.stk || {})[e.stack]) || 0));  // a hero's own counter (Soul, Blade...)
+    const val = (e, star) => e.perStack != null ? e.perStack * stk(e) : e.byStat ? fl(e.r * stat(e.byStat)) : e.manaRatio != null ? e.manaRatio * orbs : e.hpLost != null ? e.hpLost * pct('hpLost') : e.perEnemy != null ? e.perEnemy * enemies : e.perMana != null ? e.perMana * mana : e.vs && star != null ? (e.vs[star] ?? e.v) : scaled(e.v, e.vf);
     const apply = (e, n, star, why) => {
       if (e.who === 'other') return;  // goes to another ally (see OTHER_ALLY in tools/hero_mods.py)
       const v = val(e, star) * n;

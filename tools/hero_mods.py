@@ -65,6 +65,11 @@ class Mods:
         # orb), Hilda S4 $ByTargetMpRatio2(600) = +600 pen at full (text: +100 per orb). The bar holds 6 orbs, read as 'Mana orbs held'.
         m = re.match(r'\$ByTargetMpRatio2\((-?\d+)\)$', str(v))
         if m: return ('manaRatio', int(m.group(1)))
+        # Per stack of a hero's own counter (the operation's RecalculateValueByStates names it). Per-stack value and cap
+        # from the skill text: Erze T5 dark +10% ATK per [Sweet Blood] (max 5), Nyx S4 +10% ATK per Blade stack (no cap
+        # in the text), Viska T3 S4 dark +10% ATK and T5 dark +30% Crit DMG per Soul (max 5).
+        m = re.match(r'\$By(ErzeSkill1|NicxPower|ViskaSoul)\((-?\d+)\)$', str(v))
+        if m: return ('perStack', ({'ErzeSkill1': 'Sweet Blood', 'NicxPower': 'Blade', 'ViskaSoul': 'Soul'}[m.group(1)], int(m.group(2))))
         # By HP lost: Chase S4 $ByHpRatioM(1000) = +1% Crit DMG per 1% HP lost. Read with 'HP lost, %'.
         m = re.match(r'\$ByHpRatioM\((-?\d+)\)$', str(v))
         if m: return ('hpLost', int(m.group(1)))
@@ -113,7 +118,9 @@ class Mods:
             elif t in BUFF and vals and who != 'enemy':
                 v = self.value(vals[0])
                 scale = 1 if t == 'ModPower' else 1000  # ModPower is flat ATK, the rest are permille
-                if isinstance(v, tuple) and v[0] == 'byStat':
+                if isinstance(v, tuple) and v[0] == 'perStack':
+                    e = {'k': BUFF[t], 'who': who, 'stack': v[1][0], 'perStack': v[1][1] / 1000, **({'cap': 5} if v[1][0] in ('Sweet Blood', 'Soul') else {})}
+                elif isinstance(v, tuple) and v[0] == 'byStat':
                     if t == 'ModPower': e = {'k': 'atkFlat', 'who': who, 'byStat': v[1][0], 'r': v[1][1]}  # flat ATK = share × own stat
                 elif v is not None: e = {'k': BUFF[t], 'who': who, **({'v': v / scale} if not isinstance(v, tuple) else {v[0]: v[1] / scale})}
                 vf = o.get('ValueFactor') or []
