@@ -66,10 +66,22 @@ Each one needs the skill text checked before it changes. This is listed as an op
 Cain, Fallen Frey, Isaiah, Kara, Nia, Shakmeh and Shea each carry a weakness with target 0 (self). This may be a
 drawback (the hero takes more DMG) or a mark the hero applies by attacking. It needs the skill text checked.
 
-### G. Damage that scales with HP or DEF, not ATK (7 effects)
+### G. Damage that scales with HP or DEF, not ATK (fixed 2026-12-10)
 
-Jane (`$ByMaxHp`), Morrah and Ricardo (`$ByMagicalDefense`). The calculator models damage from ATK only. Adding
-these would need HP and DEF inputs.
+Damage worth a share of the hero's own stat (`$ByMaxHp`, `$ByPhysicalDefense`, `$ByMagicalDefense`, per thousand:
+`$ByMaxHp(50)` is 5% of Max HP) was dropped. Parts now carry that share, and the P.DEF, M.DEF and Max HP fields on the
+Hero modifiers card fill it in (left at 0, it adds nothing).
+
+- **Clause S2:** both hits lost their 100% of P.DEF; the flat now includes it.
+- **Jane S4:** the coffin's 5% of Max HP every sec for 5 sec is a new S4 part.
+- **Ricardo T3 S1 dark:** an extra hit worth 200% of M.DEF, a new S1 part marked with the perk.
+- **Morrah S2:** a hit worth 30% of M.DEF, switched on by T3 S2 dark (see open questions).
+- **Nicky S2:** the extra 1% of Max HP on each of the 7 hits, can't crit.
+- **Shakmeh S4:** 1% of Max HP on skill hits, 1.5% with T3 S4 light; can't crit.
+- **Phillop T3 light:** S2 +10% of Max HP, S3 1% of Max HP per sec, S4 1% of Max HP per attack on 5 stacks.
+
+New parts are listed after the existing ones, so saved builds keep their part numbers. Not done: Sonia T5 dark (10% of
+Max HP) and Neraxis's 3% of DEF hit belong to no single skill.
 
 ## Skill books (fixed)
 
@@ -145,6 +157,8 @@ Arena (PvP).
 
 ### Open questions
 
+- **Morrah T3 S2 dark:** the game data has it switch on a hit worth 30% of M.DEF on S2's targets each second; the perk
+  text only mentions 7% less DMG taken from bosses. The calculator lists the hit as a T3 S2 dark part.
 - **Viska UW counted once:** the Soul debuff (M.DMG taken 25-60%) is listed under the S1 forms and again under skill
   4346, set off by an S4 perk op. The UW text describes one debuff, so the calculator counts it once. If the two
   copies stack in game, Viska is under-counted by up to 60%.
