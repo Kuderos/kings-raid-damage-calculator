@@ -30,6 +30,12 @@ rebuilt with `python tools/extract_bosses.py <path to kingsraid-table-data> boss
 Each monster has a small per-star stat bonus that is not decoded yet, so treat DEF as
 about ±2%. HP and ATK have not been checked against in-game numbers.
 
+## How damage works
+
+The **How damage works** tab explains the damage formula step by step, and how damage
+transfer works in the Velkazar and Xanadus raids (read from the game's `PropagateDamage`
+effect), with what is still unconfirmed listed as open questions.
+
 ## Game data
 
 Hero skills come from **SPRK** (faber's server emulator) tables and skill text. What changed from the older data, and the parts where the tables and the text disagree, are in [SPRK_DATA_NOTES.md](SPRK_DATA_NOTES.md).

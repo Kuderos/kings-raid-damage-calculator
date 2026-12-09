@@ -87,6 +87,12 @@ svg text{font:12px Inter,sans-serif;fill:var(--mute);paint-order:stroke;stroke:v
 .ptier{font:700 24px Cinzel,serif;color:var(--gold2);width:26px;text-align:center}.ptiles,.pline,.ppair{display:flex;flex-wrap:wrap;gap:6px}.pcol{display:grid;gap:8px}.pline{gap:14px}
 .picon{width:32px;height:32px;border-radius:6px;flex:none}
 .mlab { font-size: 13px; } .mfx { font-size: 12px; opacity: .85; } .fxhit { color: var(--gold2); font-weight: 600; } .fxoff { opacity: .45; }
+.guide{max-width:960px;margin:0 auto}.guide p{margin:0 0 10px}
+.fml{font:14px/1.6 ui-monospace,Consolas,monospace;background:var(--field);border:1px solid var(--line);border-radius:10px;padding:12px 14px;overflow-x:auto;margin:10px 0}
+.steps{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px;margin-bottom:14px}.steps .card{margin:0}
+.step{display:flex;gap:12px;align-items:flex-start}.step h3{margin-top:2px}.step p{font-size:14px}
+.sn{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font:700 15px Cinzel,serif;background:color-mix(in srgb,var(--gold) 18%,transparent);color:var(--gold2)}
+table.xfer td,table.xfer th{white-space:normal;text-align:left;vertical-align:top}code{font:13px ui-monospace,Consolas,monospace;background:var(--field);padding:1px 5px;border-radius:5px}
 .flags { margin: 8px 0 0; padding-left: 18px; } .flags li { margin: 2px 0; }
 .pickhead{display:grid;grid-template-columns:150px minmax(0,1fr);gap:14px;align-items:start}
 .pfull{width:100%;max-height:260px;object-fit:contain;filter:drop-shadow(0 6px 10px rgba(0,0,0,.35))}
@@ -127,7 +133,7 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
       <button id="saveB">Save build</button><button id="undo" disabled>Undo</button><button id="reset">Reset</button><button id="io">Import / export</button><button id="theme" title="Switch light / dark" aria-label="Switch light or dark theme">◐</button>
     </div>
   </div>
-  <nav id="tabs"><a href="#damage">Damage</a><a href="#buffs">Support buffs</a><a href="#tm">TM lines</a><a href="#galgoria">Galgoria TM</a><a href="#bosses">Bosses</a><a href="#about">About</a></nav>
+  <nav id="tabs"><a href="#damage">Damage</a><a href="#buffs">Support buffs</a><a href="#tm">TM lines</a><a href="#galgoria">Galgoria TM</a><a href="#bosses">Bosses</a><a href="#about">How damage works</a></nav>
 </header>
 
 <main>
@@ -183,20 +189,97 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
   <div id="bossList"></div>
 </section>
 <section class="view" id="v-about">
-  <div class="cols">
-    <div class="card"><h2>What changed from the sheet</h2>
-      <p>The v1.3 sheet's hidden "Formula Module" was ported first and checked against the sheet's own results (114 values, all equal). The damage maths then follows faber's reading of the game client, <a href="https://github.com/faberuser/sprk/blob/main/docs/damage-formula.md">sprk: damage formula</a>, and matches its worked example to the point. Percentages are typed as percentages (32 for 32%), results update live, and your numbers stay in this browser.</p>
-      <h3>Game formula changes</h3><ul class="q" id="formula"></ul>
-      <h3>Fixed sheet bugs</h3><ul class="q" id="quirks"></ul>
-      <h3>Left out</h3><ul class="q"><li>The hidden WB1 artifact comparison: its damage figures were typed in by hand for one Laudia build, so they can't follow your inputs.</li><li>The unused "%DMG on World Boss" box, which no formula read.</li></ul>
-    </div>
-    <div class="card"><h2>World boss reference</h2><div id="bossRef"></div>
-      <h3>Original changelog</h3>
-      <ul class="q"><li>1.0: full revamp</li><li>1.0.1–1.0.8: Lewisia stacks, Mediana and May ATK buffs, TM and artifact graphs, penetration and DEF calculators, Kasel AA values</li><li>1.1–1.2: sheet reset script, new layout, ATK⇄CDMG comparison</li><li>1.3: 4-man comparison, knights in the skill script</li></ul>
-      <p class="note">Original sheet by Dunavin. Values shown on first load are the sheet's example build.</p>
-      <p class="note" id="dataVer"></p>
-      <p class="note">Hero portraits come from faber's <a href="https://github.com/faberuser/kingsraid-data">kingsraid-data</a>. King's Raid art belongs to Vespa Inc.; this is an unofficial fan tool.</p>
-    </div>
+  <div class="guide">
+  <div class="card">
+    <h2>How King's Raid works out damage</h2>
+    <p>Every hit goes through the same steps, in this order. The game works in whole thousandths (1000 = 100%) and drops the remainder at each step. The steps follow faber's reading of the game client (<a href="https://github.com/faberuser/sprk/blob/main/docs/damage-formula.md">sprk: damage formula</a>). The Damage tab's result card shows the same steps as bars.</p>
+    <pre class="fml">Damage = (ATK × skill % + flat)
+       × DEF multiplier
+       × (1 + Weakness − Tough)
+       × crit: (2 + Crit DMG + target's Crit DMG taken)
+       × (1 + skill power)
+       × stacks                      ← never below 2% of the raw amount
+       × (1 + DMG dealt) × (1 − target's DMG reduction)
+       × each "DMG to bosses / non-heroes / race" effect
+       × each "target takes more / less DMG" effect</pre>
+    <p class="note">The rule of thumb: <b>inside one bracket things add, separate brackets multiply.</b> That is why stacking one kind of buff gets weaker the more you have, and a new kind of buff is worth more.</p>
+  </div>
+
+  <div class="steps">
+    <div class="card step"><span class="sn">1</span><div><h3>ATK</h3>
+      <p>Base ATK (hero, gear, UW, soul weapon, runes, pet) × (1 + all %ATK buffs and debuffs) + flat ATK.</p>
+      <p class="note">All %ATK is added <b>before</b> it is applied: +40% and −30% make +10%, not 1.4 × 0.7. A net debuff past −50% is softened and never reaches −100% (−100% applies as −75%).</p></div></div>
+    <div class="card step"><span class="sn">2</span><div><h3>Raw amount</h3>
+      <p>ATK × the skill's % + its flat damage. Skill books, perks, transcendence and UW changes all edit the skill's % directly.</p></div></div>
+    <div class="card step"><span class="sn">3</span><div><h3>DEF and penetration</h3>
+      <p>Effective DEF = target DEF × (1 − %shred, net of DEF buffs) − flat shred, then × (1 − pen). Pen points go through a curve: 45% at 450, 67.5% at 1,000, 81.9% at 2,000, capped at 90%.</p>
+      <p>DEF multiplier = 1 − 0.98 × DEF ÷ (DEF + K). At level 80 vs level 80, K is 19,248: a target with 19,248 effective DEF takes 51%. Hits that ignore DEF skip this and are multiplied by "DMG that ignores DEF" instead.</p>
+      <p class="note">Net DEF shred past −50% is softened the same way as ATK debuffs.</p></div></div>
+    <div class="card step"><span class="sn">4</span><div><h3>Weakness and Tough</h3>
+      <p>One bracket: × (1 + Weakness − Tough). P. and M. versions only count for that damage type.</p></div></div>
+    <div class="card step"><span class="sn">5</span><div><h3>Crit</h3>
+      <p>× (2 + Crit DMG + the target's Crit DMG taken). Base crit is 200%. Crit chance over 100% only helps against Crit Resistance.</p></div></div>
+    <div class="card step"><span class="sn">6</span><div><h3>Skill power and stacks</h3>
+      <p>× (1 + Skill power + skill-specific bonuses such as Mana Charge) + flat skill power, then × stack count. The Skill power stat does not count on normal attacks; skill-specific bonuses do. The result is never less than 2% of the raw amount.</p></div></div>
+    <div class="card step"><span class="sn">7</span><div><h3>DMG dealt and DMG reduction (AMP)</h3>
+      <p>× (1 + P./M. DMG dealt) × (1 − the target's P./M. DMG reduction). A boss's negative "DMG reduction" is why some raid bosses take several times the damage.</p></div></div>
+    <div class="card step"><span class="sn">8</span><div><h3>Boss, race and DMG-taken effects</h3>
+      <p>Each separate effect is its own multiplier: two different "+30% DMG to bosses" effects give 1.3 × 1.3. Stacks of <b>one</b> effect add inside it: 1 + 0.3 × stacks.</p>
+      <p class="note">After this come shields, damage caps and damage transfer (below).</p></div></div>
+  </div>
+
+  <div class="card">
+    <h2>Damage transfer: Velkazar and Xanadus</h2>
+    <p>In these raids you can hit a second target to damage the boss: Velkazar's <b>Executioner's Casket</b>, and Xanadus's <b>Abyssal Curse Stone</b> and <b>Abyssal Soul Stone</b>. The game does this with an effect called <code>PropagateDamage</code> on that target, set by the boss. When a hit lands, after all the steps above:</p>
+    <ol class="q">
+      <li>The Casket or Stone takes only part of the hit. The rest is taken off it.</li>
+      <li>A share of what was taken off is dealt to the boss as a new hit. That hit can't miss and can't crit.</li>
+    </ol>
+    <div class="scroll"><table class="xfer">
+      <thead><tr><th>Boss</th><th>Target</th><th>Target keeps</th><th>Taken off</th><th>Share passed to boss</th><th>Boss gets</th><th>Extra rules on the boss's hit</th></tr></thead>
+      <tbody>
+        <tr><td>Velkazar</td><td>Executioner's Casket</td><td>30%</td><td>70%</td><td>24% <span class="lbl">or 36%</span></td><td><b>16.8%</b> <span class="lbl">or 25.2%</span></td><td>Ignores Velkazar's DEF, ignores race (non-hero) bonuses</td></tr>
+        <tr><td>Xanadus</td><td>Abyssal Curse / Soul Stone</td><td>10%</td><td>90%</td><td>3%</td><td><b>2.7%</b></td><td>None; lasts 15 sec each time it's applied</td></tr>
+      </tbody></table></div>
+    <p class="note">"Boss gets" is the share of your hit's final damage on the Casket or Stone. Only direct damage is passed on; damage that was itself passed on or reflected isn't passed on again. The Casket also takes no DEF effects, and Xanadus's Stones take only 1 damage per hit while their shield is up (outside [Abyssal Nightmare]).</p>
+    <h3>Try it</h3>
+    <div class="fields"><label class="fld">Damage your hit deals to the Casket / Stone<input id="xIn" type="number" value="1000000000" min="0"></label></div>
+    <div class="out" id="xOut"></div>
+  </div>
+
+  <div class="card">
+    <h2>Things that trip people up</h2>
+    <ul class="q">
+      <li><b>Same-kind buffs add, different kinds multiply.</b> Ten %ATK buffs share one bracket, so each new one is worth less. A Crit DMG or boss-damage buff starts its own bracket.</li>
+      <li><b>DEF shred and ATK debuffs soften past −50%.</b> Going from −50% to −100% only adds 25 points.</li>
+      <li><b>Pen has a curve.</b> The first 450 points are worth full value; past 1,000 each point adds little.</li>
+      <li><b>Ignore-DEF hits</b> skip DEF entirely, so shred and pen do nothing for them. "DMG that ignores DEF +X%" boosts them instead.</li>
+      <li><b>Skill power ≠ books.</b> The Skill power stat skips normal attacks; skill-specific power (books, Mana Charge) doesn't.</li>
+      <li><b>Level matters.</b> Fighting a higher-level target lowers K, so the same DEF cuts more.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>Open questions</h2>
+    <p class="note" style="margin-top:0">These aren't settled from the game files yet, so the calculator doesn't use them. In-game numbers or patch notes would settle them.</p>
+    <ul class="q">
+      <li><b>Does the boss's share go through its own DMG reduction and DMG-taken effects?</b> The game deals it as a new hit with the rules above. Velkazar's is marked "ignores DEF" and Xanadus's isn't, so Xanadus's fixed 280,000 / 300,000 DEF probably shrinks its share further. The code that would confirm this isn't in the decoded files.</li>
+      <li><b>Velkazar: 24% or 36%?</b> The tables have two versions of the Casket link. Which one is used when (difficulty, or later Caskets) isn't stated.</li>
+      <li><b>Xanadus: when is the 15-second link applied?</b> The tables give the duration but not the trigger.</li>
+    </ul>
+  </div>
+
+  <details class="card"><summary><h2>About this calculator</h2></summary>
+    <p>Built on Dunavin's v1.3 sheet. The sheet's hidden "Formula Module" was ported first and checked against the sheet's own results (114 values, all equal); the maths then follows the game client as above.</p>
+    <h3>Game formula changes from the sheet</h3><ul class="q" id="formula"></ul>
+    <h3>Fixed sheet bugs</h3><ul class="q" id="quirks"></ul>
+    <h3>Left out</h3><ul class="q"><li>The hidden WB1 artifact comparison: its damage figures were typed in by hand for one Laudia build, so they can't follow your inputs.</li><li>The unused "%DMG on World Boss" box, which no formula read.</li></ul>
+    <h3>World boss reference</h3><div id="bossRef"></div>
+    <h3>Original changelog</h3>
+    <ul class="q"><li>1.0: full revamp</li><li>1.0.1–1.0.8: Lewisia stacks, Mediana and May ATK buffs, TM and artifact graphs, penetration and DEF calculators, Kasel AA values</li><li>1.1–1.2: sheet reset script, new layout, ATK⇄CDMG comparison</li><li>1.3: 4-man comparison, knights in the skill script</li></ul>
+    <p class="note" id="dataVer"></p>
+    <p class="note">Portraits and icons come from faber's <a href="https://github.com/faberuser/kingsraid-data">kingsraid-data</a>. King's Raid art belongs to Vespa Inc.; this is an unofficial fan tool.</p>
+  </details>
   </div>
 </section>
 </main>
@@ -476,6 +559,9 @@ $('#ioClose').onclick = () => dlg.close();
 $('#ioCopy').onclick = async () => { try { await navigator.clipboard.writeText($('#ioTxt').value); $('#ioMsg').textContent = 'Copied.'; } catch { $('#ioTxt').select(); $('#ioMsg').textContent = 'Select all and copy with Ctrl+C.'; } };
 $('#ioLoad').onclick = () => { try { const v = JSON.parse($('#ioTxt').value); snap(); S = load(v); rebuild(); dlg.close(); toast('Setup loaded'); } catch { $('#ioMsg').textContent = 'That text is not a saved setup.'; } };
 
+const xfer = () => { const d = Math.max(0, +($('#xIn') || {}).value || 0), f = v => full(Math.floor(v));
+  $('#xOut').innerHTML = outs([['Velkazar gets (24%)', f(d * .7 * .24), 1], ['Velkazar gets (36%)', f(d * .7 * .36)], ['Casket keeps', f(d * .3)], ['Xanadus gets, before its DEF', f(d * .9 * .03), 1], ['Stone keeps', f(d * .1)]]); };
+document.addEventListener('input', e => { if (e.target.id === 'xIn') xfer(); }); xfer();
 $('#quirks').innerHTML = KR.QUIRKS.map(q => `<li>${esc(q)}</li>`).join('');
 $('#formula').innerHTML = KR.FORMULA.map(q => `<li>${esc(q)}</li>`).join('');
 $('#bossRef').innerHTML = KR.BOSSES.map(b => `<p style="margin:0 0 8px"><b>${esc(b[0])}</b><br><span class="lbl">${esc(b[1])}</span></p>`).join('');
