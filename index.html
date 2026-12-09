@@ -73,6 +73,8 @@ td.num{font-variant-numeric:tabular-nums}
 svg text{font:12px Inter,sans-serif;fill:var(--mute);paint-order:stroke;stroke:var(--panel);stroke-width:4px}
 .tmbar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;min-width:80px}.tmbar i{display:block;height:100%;background:linear-gradient(90deg,var(--red),var(--gold));border-radius:4px}
 #tmBest{border-top:0;margin-top:0;padding-top:0;grid-template-columns:minmax(0,3fr) minmax(0,1fr)}#tmBest b{white-space:normal}
+.mod { display: flex; gap: 10px; align-items: flex-start; padding: 6px 0; border-top: 1px solid var(--line, #3335); } .mod select { min-width: 92px; }
+.mlab { font-size: 13px; } .mfx { font-size: 12px; opacity: .85; } .fxhit { color: var(--accent, #f5b942); font-weight: 600; } .fxoff { opacity: .45; }
 .flags { margin: 8px 0 0; padding-left: 18px; } .flags li { margin: 2px 0; }
 .pickhead{display:grid;grid-template-columns:150px minmax(0,1fr);gap:14px;align-items:start}
 .pfull{width:100%;max-height:260px;object-fit:contain;filter:drop-shadow(0 6px 10px rgba(0,0,0,.35))}
@@ -204,7 +206,8 @@ const KEY = 'kr-calc-v2', BKEY = 'kr-calc-builds';
 const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
 const merge = (d, s) => { if (s == null || typeof d !== typeof s) return d; if (Array.isArray(d)) return d.map((v, i) => merge(v, s[i])); if (typeof d === 'object') { for (const k in d) d[k] = merge(d[k], s[k]); return d; } return s; };
 // Saves from before books had their own field kept books inside Skill power.
-function load(v) { const s = merge(KR.defaults(), v); if (v && v.hit && !('bookPower' in v.hit)) s.hit.bookPower = 0; s.tm.pieces = Math.max(1, Math.min(4, Math.round(+s.tm.pieces || 4))); return s; }
+function load(v) { const s = merge(KR.defaults(), v); if (v && v.hit && !('bookPower' in v.hit)) s.hit.bookPower = 0; s.tm.pieces = Math.max(1, Math.min(4, Math.round(+s.tm.pieces || 4)));
+  if (v && v.mods) { s.mods.n = { ...(v.mods.n || {}) }; s.mods.g = { ...(v.mods.g || {}) }; s.mods.k = { ...(v.mods.k || {}) }; } return s; }
 let S = load(window.claude?.hot?.data?.S || store.get(KEY)), R, hist = [];
 window.claude?.hot?.snapshot?.(() => ({ S }));
 
@@ -252,6 +255,52 @@ function pickCard() {
     + `</div></div>` + (flags.length ? `<ul class="note flags">${flags.map(x => `<li>${x}</li>`).join('')}</ul>` : '') + grid + `<div class="out" id="pickOut"></div>
      <details style="margin-top:8px"><summary class="lbl">Skill text</summary><p class="note">${esc(s.desc)}</p></details>`;
 }
+/* Hero modifiers card: perks, UW, UT and passives from the game's operations (tools/hero_mods.py). */
+const fxText = (e, star) => {
+  const v = e.perEnemy != null ? e.perEnemy : e.vs && star != null ? (e.vs[star] ?? e.v) : e.v, p = x => (x > 0 ? '+' : '') + +(x * 100).toFixed(1) + '%';
+  const per = e.perEnemy != null ? ' per enemy' : '', ally = e.who === 'team' ? ' (all allies)' : '';
+  const t = { atk: () => `${p(v)} ATK${per}`, atkFlat: () => `+${full(v)} ATK`, cdmg: () => `${p(v)} Crit DMG${per}`, pen: () => `+${Math.round(v * 1000)} DEF penetration`,
+    amp: () => `${p(v)} DMG dealt`, boss: () => `${p(v)} DMG to bosses`, nonHero: () => `${p(v)} DMG to non-hero enemies`,
+    weak: () => `target takes ${p(v)} DMG`, pweak: () => `target takes ${p(v)} P.DMG`, mweak: () => `target takes ${p(v)} M.DMG`,
+    defDown: () => `target ${({ def: 'DEF', pdef: 'P.DEF', mdef: 'M.DEF' })[e.type]} −${+(v * 100).toFixed(1)}%`,
+    sp: () => `${p(v)} skill power on ${e.slot === 'sw' ? 'the soul weapon' : 'S' + e.slot} part ${e.part}`,
+    ign: () => `S${e.slot} part ${e.part} ignores DEF`,
+    on: () => e.gives ? e.gives.map(g => fxText(g, star)).join(', ') : `switches on S${e.slot} part ${e.part}`,
+    extraHit: () => 'adds its own hit (not counted in this hit)' }[e.k];
+  return t ? t() + ally + (e.cond ? ` · when: ${e.cond}` : '') + (e.dur ? ` · ${e.dur}s` : '') : '';
+};
+function modsCard() {
+  const h = HD && HD.heroes.find(x => x.name === S.pick.hero);
+  if (!h || !h.mods || !h.mods.length) return '';
+  if (S.mods.hero !== h.name) S.mods = { hero: h.name, n: {}, g: {}, k: {}, enemies: S.mods.enemies || 1 };
+  S.mods.k = S.mods.k || {};
+  const s = h.skills.find(x => x.slot === +S.pick.slot), part = s && s.ops[Math.min(+S.pick.op || 0, s.ops.length - 1)];
+  const hits = e => part && ['sp', 'ign', 'on'].includes(e.k) && e.skill === part.skill && e.part === part.op;
+  const other = e => ['sp', 'ign'].includes(e.k) || (e.k === 'on' && !e.gives);
+  const fxList = (m, star) => m.fx.filter(e => fxText(e, star)).map(e => `<span class="${hits(e) ? 'fxhit' : other(e) ? 'fxoff' : ''}">${esc(fxText(e, star))}</span>`).join(' · ');
+  const label = m => esc(m.label.replace(/\{\d\}/g, '…').replace(/ \(skill \d+\)/, ''));
+  const row = (ctl, m, star) => `<div class="mod">${ctl}<div><div class="mlab" title="${label(m)}">${label(m)}</div><div class="mfx">${fxList(m, star)}</div></div></div>`;
+  const numSel = (i, opts, lab) => `<select data-p="mods.n.${i}" data-k="sel">${opts.map(o => `<option value="${o}" ${+(S.mods.n[i] || 0) === o ? 'selected' : ''}>${lab(o)}</option>`).join('')}</select>`;
+  const M = h.mods.map((m, i) => ({ m, i }));
+  const groups = [...new Set(h.mods.filter(m => m.group).map(m => m.group))];
+  const grp = g => { const ms = M.filter(x => x.m.group === g), cur = +(S.mods.g[g] || 0);
+    const ctl = `<select data-p="mods.g.${g}" data-k="sel"><option value="0">None</option>${ms.map(x => `<option value="${x.i + 1}" ${cur === x.i + 1 ? 'selected' : ''}>${/l$/.test(x.m.src) ? 'Light' : 'Dark'}</option>`).join('')}</select>`;
+    const shown = ms.find(x => x.i + 1 === cur) || null;
+    return `<div class="mod">${ctl}<div>${ms.map(x => `<div class="${shown && shown !== x ? 'fxoff' : ''}"><div class="mlab">${label(x.m)}</div><div class="mfx">${fxList(x.m)}</div></div>`).join('')}</div></div>`; };
+  const gear = M.filter(x => x.m.src === 'uw' || /^ut\d/.test(x.m.src));
+  const cls = M.filter(x => /^t[12]$/.test(x.m.src)), pas = M.filter(x => x.m.src === 'passive');
+  const starOpt = v => v ? (v - 1) + '★' : 'Not owned';
+  const cnt = x => { const mx = x.m.max || (x.m.stack ? 10 : 1); return Array.from({ length: mx + 1 }, (_, k) => k); };
+  return card('Hero modifiers', `<p class="note" style="margin:0 0 8px">Read from the game's tables for ${esc(h.name)}. Highlighted effects change the damage part you picked; greyed ones change other parts. Don't also type these into the Team buffs "Damage dealer" column, or they count twice.</p>`
+    + `<div class="out" id="modOut"></div>`
+    + `<h3>Skill perks (T3) and T5</h3>` + groups.map(grp).join('')
+    + (gear.length ? `<h3>Unique weapon and treasures</h3>` + gear.map(x => row(numSel(x.i, [0, 1, 2, 3, 4, 5, 6], starOpt)
+        + (x.m.max ? `<select data-p="mods.k.${x.i}" data-k="sel" title="Stacks">${Array.from({ length: x.m.max + 1 }, (_, k) => `<option value="${k}" ${+(S.mods.k[x.i] ?? x.m.max) === k ? 'selected' : ''}>×${k}</option>`).join('')}</select>` : ''),
+        x.m, (+S.mods.n[x.i] || 6) - 1)).join('') : '')
+    + (pas.length ? `<h3>Passives, marks and stacks</h3><p class="note" style="margin:0 0 6px">Set how many are active: 0 is off, 1 is on, higher is stacks.</p>` + pas.map(x => row(numSel(x.i, cnt(x), v => v), x.m)).join('') : '')
+    + (cls.length ? `<details style="margin-top:8px"><summary class="lbl">Class perks (T1, T2)</summary>` + cls.map(x => row(numSel(x.i, [0, 1], v => v ? 'Yes' : 'No'), x.m)).join('') + `</details>` : '')
+    + flds(f('mods.enemies', 'Enemies (for per-enemy effects)')));
+}
 let fineOpen = false;
 function newSkill(heroChanged) { const h = HD.heroes.find(x => x.name === S.pick.hero); const sk = heroChanged ? h.skills[h.skills.length - 1] : h.skills.find(x => x.slot === +S.pick.slot); S.pick.slot = sk.slot; S.pick.op = 0; S.pick.hits = KR.partHits(sk, 0); S.pick.book = Math.min(S.pick.book, sk.books.length); }
 function partChanged() { const h = HD.heroes.find(x => x.name === S.pick.hero), sk = h && h.skills.find(x => x.slot === +S.pick.slot); if (sk) S.pick.hits = KR.partHits(sk, S.pick.op); }
@@ -269,6 +318,7 @@ function buildDamage() {
       + flds(`<label class="fld">Skill<input id="i-skill-name" data-p="skill.name" data-k="text" value="${esc(S.skill.name)}"></label>`, f('skill.ratio', 'Skill ratio, % ATK', 'pct'), f('skill.flat', 'Flat damage'),
       f('hit.bookPower', 'Skill power from books', 'pct'), ...(S.hit.type === 'aa' ? [] : [f('hit.skillPower', 'Other skill power', 'pct'), f('hit.skillPowerFlat', 'Skill power flat')]))
       + `<p class="note">The picker fills these in; changing a picker field writes over them. Ratio and flat cover all hits. Books are skill-specific power (+10% / +15% / +25% for II / III / IV) and, unlike the Skill power stat, also count on normal attacks.</p></details>`)
+  + modsCard()
   + card('Hero ATK', `<h3>Weapon</h3>` + flds(...g('atk', [['base', 'Base ATK'], ['uw', 'Unique weapon ATK'], ['sw', 'Soul weapon ATK'], ['wRune', 'Weapon rune', 'pct']]))
       + `<h3>Armor</h3>` + flds(...g('atk', [['a1Line', 'Primary line', 'pct'], ['a1Ench', 'Primary enchant', 'pct'], ['a1Rune', 'Primary rune', 'pct'], ['a2Line', 'Secondary line', 'pct'], ['a2Ench', 'Secondary enchant', 'pct'], ['a2Rune', 'Secondary rune', 'pct']]))
       + `<h3>Unique treasures, accessory, orb</h3>` + flds(...g('atk', [['ut1', 'UT 1', 'pct'], ['ut2', 'UT 2', 'pct'], ['ut3', 'UT 3', 'pct'], ['ut4', 'UT 4', 'pct'], ['accAtk', 'Accessory ATK'], ['accLine', 'Accessory line', 'pct'], ['accEnch', 'Accessory enchant', 'pct'], ['orbLine', 'Orb line', 'pct'], ['orbEnch', 'Orb enchant', 'pct']])), `<div class="out" id="oAtk"></div>`)
@@ -304,7 +354,9 @@ const COLORS = ['#a3122a', '#e3a012', '#2b6cb0', '#7a5c99', '#2f855a'];
 
 function render() {
   R = KR.compute(S, { heroes: HD }); const b = R.buffs;
-  const q = HD && KR.heroSkill(HD, S.pick), po = $('#pickOut');
+  const q = HD && KR.heroSkill(HD, S.pick), po = $('#pickOut'), mo = $('#modOut'), HM = R.mods;
+  if (mo) mo.innerHTML = HM && HM.lines.length ? `<p class="note" style="grid-column:1/-1;margin:0">Counted: ${esc(HM.lines.map(l => l.replace(/ \(skill \d+\)/, '')).join(', '))}</p>` + outs([['ATK', '+' + pc(HM.atk, 1)], ['Crit DMG', '+' + pc(HM.cdmg, 1)], ['Skill power, this part', '+' + pc(HM.sp, 1)],
+    ['DMG dealt', '+' + pc(HM.amp, 1)], ['Target DEF', '−' + pc(HM.shred, 1)], ['Target takes', '+' + pc(HM.weak, 1)], ['Pen', '+' + Math.round(HM.pen)], ['Ignores DEF', HM.ign ? 'Yes' : 'No']]) : 'Nothing ticked yet.';
   if (po && q) po.innerHTML = outs([['Per hit', `${+(q.perHit.ratio * 100).toFixed(1)}% + ${full(q.perHit.flat)}`], ['× ' + q.hits + (q.hits > 1 ? ' hits' : ' hit'), `${+(q.ratio * 100).toFixed(1)}% + ${full(q.flat)}`, 1], ['Book skill power', '+' + pc(q.books, 0)]]);
   $('#skName').textContent = (S.skill.name || 'Skill') + ', one hit';
   $('#rTotal').textContent = fmt(R.totalDmg); $('#rTotal').title = full(R.totalDmg);
@@ -357,7 +409,7 @@ document.addEventListener('input', e => {
   const el = e.target, p = el.dataset?.p; if (!p) { if (el.id === 'gTime') { S.galg.time = +el.value; save(); drawGalg(); } if (el.id === 'bSearch' || el.id === 'bGroup') buildBosses(); return; }
   const k = el.dataset.k;
   if (k === 'text' || k === 'str') { set(p, el.value); if (p === 'pick.hero' || p === 'pick.slot') newSkill(p === 'pick.hero'); if (p === 'pick.op') partChanged(); if (p.startsWith('pick.')) applyPick(); if (k === 'str') { snap(); save(); buildDamage(); render(); return; } }
-  else { const n = parseFloat(String(el.value).replace(',', '.')); if (!isFinite(n)) return; if (!typing) snap(); clearTimeout(typing); typing = setTimeout(() => typing = null, 800); set(p, k === 'pct' ? n / 100 : n); if (p.startsWith('pick.')) applyPick(); }
+  else { const n = parseFloat(String(el.value).replace(',', '.')); if (!isFinite(n)) return; if (!typing) snap(); clearTimeout(typing); typing = setTimeout(() => typing = null, 800); set(p, k === 'pct' ? n / 100 : n); if (p.startsWith('pick.')) applyPick(); if (k === 'sel' && /^mods\.[ngk]\./.test(p)) { save(); buildDamage(); render(); return; } }
   save(); render();
 });
 document.addEventListener('click', e => {
@@ -408,7 +460,7 @@ const MIXES = [['Skill DPS', [1, 0, 0, 0]], ['Normal attacks', [0, 1, 0, 0]], ['
 function buildTM() {
   $('#tmIn').innerHTML = card('The fight', flds(f('tm.time', 'Fight length (sec)'), f('tm.enemies', 'Enemies on the field'), f('tm.battles', 'Battles (waves)'), yn('tm.hp95', 'Hero stays above 95% HP'), f('tm.mana', 'Mana-line uptime', 'pct'), f('tm.skillStacks', 'Skill-use stacks'), sel('tm.pieces', 'TM pieces on this hero', [1, 2, 3, 4], v => String(v)))
       + '<p class="note">Boss DEF, DMG reduction and weakness come from the Damage tab target: pick a boss on the Bosses tab and it carries over.</p>')
-    + card('Buffs to count', flds(yn('tm.hero', 'Hero’s own buffs (Damage tab: Damage dealer column)'), yn('tm.team', 'Supports, artifacts and normal-attack buffs'))
+    + card('Buffs to count', flds(yn('tm.hero', 'Hero’s own buffs (Damage dealer column + Hero modifiers card)'), yn('tm.team', 'Supports, artifacts and normal-attack buffs'))
       + '<p class="note">The more %ATK, %CDMG or AMP the hero already has, the less a TM line of that kind adds. Leave both on to rank for your real team; turn them off to compare lines on gear alone. The Damage tab’s TM column is never counted here: those are the lines being ranked.</p>')
     + card('Where this hero’s damage comes from', '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">' + MIXES.map(([n], i) => `<button data-tmmix="${i}">${n}</button>`).join('') + '</div>'
       + flds(f('tm.skill', 'Skills', 'pct'), f('tm.aa', 'Normal attacks', 'pct'), f('tm.dot', 'Continuous DMG (DoT)', 'pct'), f('tm.ign', 'Skills that ignore DEF', 'pct'))

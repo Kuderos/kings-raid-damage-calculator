@@ -34,13 +34,15 @@ about ±2%. HP and ATK have not been checked against in-game numbers.
 
 Hero skills come from **SPRK** (faber's server emulator) tables and skill text. What changed from the older data, and the parts where the tables and the text disagree, are in [SPRK_DATA_NOTES.md](SPRK_DATA_NOTES.md).
 
+The Damage tab's **Hero modifiers** card counts each hero's perks (T1/T2/T3/T5), UW, UTs, passives and stacks such as Mana Charge. How they are read, and the lines not read yet, are in [HERO_MODIFIERS.md](HERO_MODIFIERS.md).
+
 ## TM lines tab
 
 Ranks every damage-related Technomagic (TM) gear line for your fight and hero, using the Damage tab setup and target.
 
 - Set the fight: length, enemy count, waves, whether the hero stays above 95% HP, and how many TM pieces the hero wears (up to 4).
 - Set where the hero's damage comes from: skills, normal attacks, continuous damage (DoT), skills that ignore DEF, or a mix.
-- Choose which buffs to count: the hero's own (Damage dealer column) and the supports, artifacts and normal-attack buffs. The more %ATK, %CDMG or AMP is already there, the less a line of that kind adds. The Damage tab's TM column is never counted, since those are the lines being ranked.
+- Choose which buffs to count: the hero's own (Damage dealer column and Hero modifiers card) and the supports, artifacts and normal-attack buffs. The more %ATK, %CDMG or AMP is already there, the less a line of that kind adds. The Damage tab's TM column is never counted, since those are the lines being ranked.
 - Each line shows its average damage gain over the whole fight for 1 piece and for all pieces, plus a suggested best mix.
 
 The line values come from the game tables (EquipOptionTable 8101-8147 and their skill operations). "DMG dealt to enemies" lines count as AMP. Three things are not in the decoded tables and are marked in the tab: the 3%/15 s line's 12-stack cap (fitted exactly to the v1.3 sheet's curve), the skill-use ATK line's max stacks, and the enemy count for the "several enemies" line.
