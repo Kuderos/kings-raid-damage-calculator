@@ -28,6 +28,12 @@ PERM = 999999
 BUFF = {'ModPowerR': 'atk', 'ModPower': 'atkFlat', 'ModCriticalPower': 'cdmg', 'ModPiercePower': 'pen', 'ModAttackPower': 'amp'}
 WEAK = {'ModWeakness': 'weak', 'ModPhysicalWeakness': 'pweak', 'ModMagicalWeakness': 'mweak'}
 DEFR = {'ModDefenceR': 'def', 'ModPhysicalDefenceR': 'pdef', 'ModMagicalDefenceR': 'mdef'}
+# Buffs the skill text gives to one OTHER ally, so they never raise this hero's own damage. The target type can't tell
+# these apart from team buffs, so they are listed from the text:
+#   60008541 Fallen Frey T3 S4 dark: "1 ally with the highest ATK excluding self ... 7% of Fallen Frey's ATK"
+#   8048 Shakmeh T5 dark: "ATK of 1 ally with the highest ATK by 0.1% of own Max HP and takes 20% of All DMG dealt to the target instead"
+#   10226 Isaiah S2 [Touch of Embrace]: placed on "the ally with the highest ATK", "0.1% of Isaiah's Max HP"
+OTHER_ALLY = {60008541, 8048, 10226}
 DMG_OPS = {'GetPhysicalDamageR', 'GetMagicalDamageR', 'GetDamageR', 'GetStateDamageR', 'GetPhysicalDotR', 'GetMagicalDotR'}
 
 
@@ -47,13 +53,21 @@ class Mods:
         return [self.rb.operation_data[f'{s}_{k}'] for k in range(1, 60) if f'{s}_{k}' in self.rb.operation_data]
 
     def value(self, raw):
-        """Permille number, ('perEnemy', n) for $AddByEnemyCount(n), ('perMana', n) for $ByTargetMpOnTime(n), else None."""
+        """Permille number, ('perEnemy', n) for $AddByEnemyCount(n), ('perMana', n) for $ByTargetMpOnTime(n),
+        ('byStat', (stat, share)) for a share of the caster's ATK, P.DEF, M.DEF or Max HP, else None."""
         v = raw if isinstance(raw, str) else self.sv(raw); n = num(v)  # str: already resolved (a SetSkill override)
         if n is not None: return n
         m = re.match(r'\$AddByEnemyCount\((-?\d+)\)', str(v))
         if m: return ('perEnemy', int(m.group(1)))
         m = re.match(r'\$ByTargetMpOnTime\((-?\d+)\)', str(v))  # per point of Mana Recovery/Sec (Lilia S4: 1650 = 0.165%)
-        return ('perMana', int(m.group(1)) / 1000) if m else None
+        if m: return ('perMana', int(m.group(1)) / 1000)
+        # A share of the caster's own stat, checked against the skill text: $ByPhysicalAttack(50) = 5% of ATK (Frey perk),
+        # $ByMagicalDefense(500) = 50% of M.DEF (Ricardo), $ByMaxHp2(10) = 0.1% of Max HP (Isaiah, Shakmeh): per ten thousand.
+        m = re.match(r'\$By(PhysicalAttack|MagicalAttack|PhysicalDefense|MagicalDefense|MaxHp2)\((-?\d+)\)$', str(v))
+        if m:
+            stat = {'PhysicalAttack': 'atk', 'MagicalAttack': 'atk', 'PhysicalDefense': 'pdef', 'MagicalDefense': 'mdef', 'MaxHp2': 'hp'}[m.group(1)]
+            return ('byStat', (stat, int(m.group(2)) / (10000 if m.group(1) == 'MaxHp2' else 1000)))
+        return None
 
     def effects(self, skill, slot_of, only=None, seen=None, override=None):
         """Engine effects of one skill's operations. slot_of(skillIndex) -> skill slot 1-4, 'sw', or None.
@@ -92,7 +106,9 @@ class Mods:
             elif t in BUFF and vals and who != 'enemy':
                 v = self.value(vals[0])
                 scale = 1 if t == 'ModPower' else 1000  # ModPower is flat ATK, the rest are permille
-                if v is not None: e = {'k': BUFF[t], 'who': who, **({'v': v / scale} if not isinstance(v, tuple) else {v[0]: v[1] / scale})}
+                if isinstance(v, tuple) and v[0] == 'byStat':
+                    if t == 'ModPower': e = {'k': 'atkFlat', 'who': who, 'byStat': v[1][0], 'r': v[1][1]}  # flat ATK = share × own stat
+                elif v is not None: e = {'k': BUFF[t], 'who': who, **({'v': v / scale} if not isinstance(v, tuple) else {v[0]: v[1] / scale})}
                 vf = o.get('ValueFactor') or []
                 if e and len(vf) > 1 and vf[1] and 'v' in e: e['vf'] = [vf[0], vf[1] / scale]  # grows with skill level, like damage parts
             elif t == 'ModAttackByRace' and len(sv) > 3 and sv[0] == 'Hero' and sv[3] == 'True' and num(sv[1]) and who != 'enemy':
@@ -117,6 +133,7 @@ class Mods:
             if e is None:
                 self.unmapped[t] = self.unmapped.get(t, 0) + 1
                 continue
+            if skill in OTHER_ALLY and e.get('who') == 'team': e['who'] = 'other'
             if o['ConditionType']: e['cond'] = COND.get(o['ConditionType'], f'condition {o["ConditionType"]}')
             d = o.get('DurationMs') or 0
             if 0 < d < PERM: e['dur'] = d / 1000

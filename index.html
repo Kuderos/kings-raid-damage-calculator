@@ -320,11 +320,11 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
 <div class="toast" id="toast" role="status"></div>
 
 <!-- ?v= makes browsers fetch new scripts after an update (GitHub Pages caches them 10 min): change it whenever a .js file changes -->
-<script src="heroes.js?v=2026-12-09l"></script>
-<script src="icons/index.js?v=2026-12-09l"></script>
-<script src="bosses.js?v=2026-12-09l"></script>
-<script src="engine.js?v=2026-12-09l"></script>
-<script src="ocr/read.js?v=2026-12-09l"></script>
+<script src="heroes.js?v=2026-12-09m"></script>
+<script src="icons/index.js?v=2026-12-09m"></script>
+<script src="bosses.js?v=2026-12-09m"></script>
+<script src="engine.js?v=2026-12-09m"></script>
+<script src="ocr/read.js?v=2026-12-09m"></script>
 <script>
 {
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -392,6 +392,11 @@ const where = e => e.slot === 'sw' ? 'the soul weapon' : e.slot == null ? `a nor
 const fxText = (e, star) => {
   const mana = +(S.mods.mana ?? 120) || 0;
   const v = e.perEnemy != null ? e.perEnemy : e.perMana != null ? e.perMana * mana : e.vs && star != null ? (e.vs[star] ?? e.v) : KR.scaleMod(HD, S.pick, e.v, e.vf), p = x => (x > 0 ? '+' : '') + +(x * 100).toFixed(1) + '%';
+  if (e.byStat) {  // a share of the hero's own stat, added as flat ATK
+    const nm = { atk: 'ATK', pdef: 'P.DEF', mdef: 'M.DEF', hp: 'Max HP' }[e.byStat];  // the amount shows as Flat ATK in the summary above
+    return `+${+(e.r * 100).toFixed(2)}% of own ${nm} as ATK`
+      + (e.who === 'other' ? ' (another ally only; not counted for this hero)' : e.who === 'team' ? ' (all allies)' : '') + (e.cond ? ` · when: ${e.cond}` : '') + (e.dur ? ` · ${e.dur}s` : '');
+  }
   const per = e.perEnemy != null ? ' per enemy' : e.perMana != null ? ` (${+(e.perMana * 100).toFixed(3)}% per Mana Recovery/Sec × ${mana})` : '', ally = e.who === 'team' ? ' (all allies)' : '';
   const t = { atk: () => `${p(v)} ATK${per}`, atkFlat: () => `+${full(v)} ATK`, cdmg: () => `${p(v)} Crit DMG${per}`, pen: () => `+${Math.round(v * 1000)} DEF penetration`,
     amp: () => `${p(v)} DMG dealt`, boss: () => `${p(v)} DMG to bosses`, nonHero: () => `${p(v)} DMG to non-hero enemies`,
@@ -412,8 +417,9 @@ const PERK_COST = { t1: 10, t2: 15, t3: 15, t5: 15 };  // perk point cost shown 
 function modsCard() {
   const h = HD && HD.heroes.find(x => x.name === S.pick.hero);
   if (!h || !h.mods) return '';
-  if (S.mods.hero !== h.name) S.mods = { hero: h.name, n: {}, g: {}, k: {}, t1: [], t2: [], enemies: S.mods.enemies || 1, mana: 120 };
+  if (S.mods.hero !== h.name) S.mods = { hero: h.name, n: {}, g: {}, k: {}, t1: [], t2: [], enemies: S.mods.enemies || 1, mana: 120, pdef: 0, mdef: 0, hp: 0 };
   const usesMana = h.mods.some(m => JSON.stringify(m.fx).includes('"perMana"'));
+  const statsUsed = ['pdef', 'mdef', 'hp'].filter(k => h.mods.some(m => JSON.stringify(m.fx).includes(`"byStat":"${k}"`) && !JSON.stringify(m.fx).includes('"who":"other"')));
   S.mods.k = S.mods.k || {}; S.mods.t1 = S.mods.t1 || []; S.mods.t2 = S.mods.t2 || [];
   const s = h.skills.find(x => x.slot === +S.pick.slot), part = s && s.ops[Math.min(+S.pick.op || 0, s.ops.length - 1)];
   const hits = e => part && ['sp', 'ign', 'on'].includes(e.k) && e.skill === part.skill && e.part === part.op;
@@ -455,7 +461,9 @@ function modsCard() {
         + (x.m.max ? `<select data-p="mods.k.${x.i}" data-k="sel" title="Stacks">${Array.from({ length: x.m.max + 1 }, (_, k) => `<option value="${k}" ${+(S.mods.k[x.i] ?? x.m.max) === k ? 'selected' : ''}>×${k}</option>`).join('')}</select>` : ''),
         x.m, (+S.mods.n[x.i] || 6) - 1)).join('') : '')
     + (pas.length ? `<h3>Passives, marks and stacks</h3><p class="note" style="margin:0 0 6px">Set how many are active: 0 is off, 1 is on, higher is stacks.</p>` + pas.map(x => row(numSel(x.i, cnt(x), v => v), x.m)).join('') : '')
-    + flds(f('mods.enemies', 'Enemies (for per-enemy effects)'), ...(usesMana ? [f('mods.mana', 'Mana Recovery/Sec')] : []))
+    + flds(f('mods.enemies', 'Enemies (for per-enemy effects)'), ...(usesMana ? [f('mods.mana', 'Mana Recovery/Sec')] : []),
+        ...statsUsed.map(k => f('mods.' + k, { pdef: 'P.DEF (stat page)', mdef: 'M.DEF (stat page)', hp: 'Max HP (stat page)' }[k])))
+    + (statsUsed.length ? `<p class="note">Some of ${esc(h.name)}’s effects add ATK equal to a share of P.DEF, M.DEF or Max HP. Type those from the hero’s stat page; left at 0 they add nothing.</p>` : '')
     + (usesMana ? `<p class="note">${esc(h.name)}’s ATK grows with Mana Recovery/Sec (0.165% ATK per point, “+1% per 6”). Type the Mana Recovery/Sec from the hero’s stat page in battle: S4 sets it to 120, and the UW, UT4 and gear add to it.</p>` : ''));
 }
 let fineOpen = false;
@@ -542,7 +550,7 @@ const COLORS = ['#a3122a', '#e3a012', '#2b6cb0', '#7a5c99', '#2f855a'];
 function render() {
   R = KR.compute(S, { heroes: HD }); const b = R.buffs; teamExtras();
   const q = HD && KR.heroSkill(HD, S.pick), po = $('#pickOut'), mo = $('#modOut'), HM = R.mods;
-  if (mo) mo.innerHTML = HM && HM.lines.length ? `<p class="note" style="grid-column:1/-1;margin:0">Counted: ${esc(HM.lines.map(l => l.replace(/ \(skill \d+\)/, '')).join(', '))}</p>` + outs([['ATK', '+' + pc(HM.atk, 1)], ['Crit DMG', '+' + pc(HM.cdmg, 1)], ['Skill power, this part', '+' + pc(HM.sp, 1)],
+  if (mo) mo.innerHTML = HM && HM.lines.length ? `<p class="note" style="grid-column:1/-1;margin:0">Counted: ${esc(HM.lines.map(l => l.replace(/ \(skill \d+\)/, '')).join(', '))}</p>` + outs([['ATK', '+' + pc(HM.atk, 1)], ...(HM.atkFlat ? [['Flat ATK', '+' + full(HM.atkFlat)]] : []), ['Crit DMG', '+' + pc(HM.cdmg, 1)], ['Skill power, this part', '+' + pc(HM.sp, 1)],
     ['DMG dealt', '+' + pc(HM.amp, 1)], ['Target DEF', '−' + pc(HM.shred, 1)], ['Target takes', '+' + pc(HM.weak, 1)], ['Pen', '+' + Math.round(HM.pen)], ['Ignores DEF', HM.ign ? 'Yes' : 'No']]) : 'Nothing ticked yet.';
   if (po && q) po.innerHTML = outs([[q.byHit ? 'First hit' : 'Per hit', `${+(q.perHit.ratio * 100).toFixed(1)}% + ${full(q.perHit.flat)}`], ['× ' + q.hits + (q.hits > 1 ? ' hits' : ' hit'), `${+(q.ratio * 100).toFixed(1)}% + ${full(q.flat)}`, 1], ['Book skill power', '+' + pc(q.books, 0)]])
     + (q.byHit ? stackTable(q) : '');

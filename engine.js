@@ -86,7 +86,7 @@
     galg: { set: 0, wizSieg: 0, pieces25: 0, atkAura: 0, cdmgAura: 0, time: 210, kind: 'phys' },
     tm: { time: 180, enemies: 1, hp95: 1, mana: .3, skillStacks: 10, battles: 1, pieces: 4, hero: 1, team: 1, skill: 1, aa: 0, dot: 0, ign: 0 },
     pick: { hero: 'Laudia', slot: 3, op: 0, level: 100, stars: 5, book: 3, hits: 30, stacks: 0, grow: '' },
-    mods: { hero: '', n: {}, g: {}, k: {}, t1: [], t2: [], enemies: 1, mana: 120 }  // ticked hero modifiers, see modTotals
+    mods: { hero: '', n: {}, g: {}, k: {}, t1: [], t2: [], enemies: 1, mana: 120, pdef: 0, mdef: 0, hp: 0 }  // ticked hero modifiers, see modTotals
   });
 
   // A blank sheet for people to fill in: every stat, buff and support value is 0 (×1 for the multiplying rows).
@@ -184,7 +184,9 @@
     const f = vf[0] === 9999 ? L * 1000 : ((D.factors || {})[vf[0]] || [])[L] || 0;
     return v + fl(fl(vf[1] * f / 1000) * sf / 1000);
   }
-  function modTotals(D, pick, sel) {
+  // ctx.atk: the hero's stat ATK, for buffs worth a share of the caster's own ATK ($ByPhysicalAttack). P.DEF, M.DEF and
+  // Max HP come from the modifier card's fields.
+  function modTotals(D, pick, sel, ctx = {}) {
     const T = { atk: 0, atkFlat: 0, cdmg: 0, pen: 0, amp: 0, boss: 0, nonHero: 0, weak: 0, shred: 0, sp: 0, ign: false, lines: [], partOn: false };
     const h = D && D.heroes.find(x => x.name === pick.hero), s = h && h.skills.find(x => x.slot === +pick.slot);
     if (!h || !s || !sel || sel.hero !== h.name) return T;
@@ -192,8 +194,10 @@
     const isPart = e => e.part === part.op || (part.same || []).includes(e.part);  // same = identical copies merged into this part
     const scaled = (v, vf) => scaleMod(D, pick, v, vf);
     const mana = Math.max(0, sel.mana == null || sel.mana === '' ? 120 : +sel.mana || 0);  // Mana Recovery/Sec, for $ByTargetMpOnTime
-    const val = (e, star) => e.perEnemy != null ? e.perEnemy * enemies : e.perMana != null ? e.perMana * mana : e.vs && star != null ? (e.vs[star] ?? e.v) : scaled(e.v, e.vf);
+    const stat = k => Math.max(0, k === 'atk' ? +ctx.atk || 0 : +sel[k] || 0);
+    const val = (e, star) => e.byStat ? fl(e.r * stat(e.byStat)) : e.perEnemy != null ? e.perEnemy * enemies : e.perMana != null ? e.perMana * mana : e.vs && star != null ? (e.vs[star] ?? e.v) : scaled(e.v, e.vf);
     const apply = (e, n, star, why) => {
+      if (e.who === 'other') return;  // goes to another ally (see OTHER_ALLY in tools/hero_mods.py)
       const v = val(e, star) * n;
       switch (e.k) {
         case 'atk': T.atk += v; break; case 'atkFlat': T.atkFlat += v; break; case 'cdmg': T.cdmg += v; break;
@@ -227,7 +231,7 @@
   function compute(S, opt = {}) {
     const r = computeSheet(S, opt);
     if (opt.legacy) return r;
-    const M = opt.heroes && S.mods ? modTotals(opt.heroes, S.pick, S.mods) : null;  // ticked hero modifiers
+    const M = opt.heroes && S.mods ? modTotals(opt.heroes, S.pick, S.mods, { atk: r.petAtk }) : null;  // ticked hero modifiers
     if (M) { r.atkBuffPct += M.atk; r.flatBuff += M.atkFlat; r.cdmg += M.cdmg; r.amp += M.amp; r.boss *= 1 + M.boss; r.nonHero *= 1 + M.nonHero; r.mods = M; }
     const T = S.team, H = S.hit, G = S.target, D = S.def;
     const base = {
