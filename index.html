@@ -120,6 +120,7 @@ input[type=range]{accent-color:var(--red);padding:0}
 .seg button{border:0;border-radius:0;min-height:38px}.seg button[aria-pressed=true]{background:var(--red);color:#fff}
 dialog{border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);width:min(640px,94vw);padding:18px}
 dialog::backdrop{background:rgba(0,0,0,.45)}
+#scanDlg{width:min(760px,96vw)}#scanDlg .drop{border:2px dashed var(--line);border-radius:10px;padding:14px;margin-top:10px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}#scanDlg .drop.on{border-color:var(--gold)}#scanDlg img{max-height:110px;max-width:220px;border-radius:6px;display:block}#scanDlg table td,#scanDlg table th{text-align:left;vertical-align:middle}#scanDlg td.n{text-align:right;white-space:nowrap}#scanDlg tr.off td{color:var(--mute)}#scanDlg select{max-width:220px}#scanDlg textarea{min-height:110px}#scanMsg{min-height:1.5em}
 textarea{width:100%;min-height:200px;font:13px ui-monospace,Consolas,monospace;background:var(--field);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px}
 ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none}
@@ -306,6 +307,16 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
   <div class="acts" style="margin-top:10px"><button id="ioCopy">Copy</button><button id="ioLoad">Load</button><button id="ioClose">Close</button></div>
   <p class="note" id="ioMsg"></p>
 </dialog>
+<dialog id="scanDlg" aria-labelledby="scanH"><h2 id="scanH">Read from screenshot</h2>
+  <p class="note">Pick the screen the picture shows, then upload, drop or paste (Ctrl+V) a screenshot. Nothing goes into the sheet until you press Write. The first read downloads the text reader (about 7 MB, kept by your browser).</p>
+  <div class="acts" style="margin-top:10px"><label class="fld" style="margin:0">Screen <select id="scanSlot"></select></label></div>
+  <div class="drop" id="scanDrop"><input type="file" id="scanFile" accept="image/*"><img id="scanImg" alt="" hidden></div>
+  <p class="note" id="scanMsg" role="status"></p>
+  <div class="scroll"><table id="scanRows"></table></div>
+  <div id="scanSum"></div>
+  <details style="margin-top:10px"><summary>Text read</summary><textarea id="scanTxt" spellcheck="false"></textarea><div class="acts" style="margin-top:6px"><button id="scanReparse">Use this text</button></div></details>
+  <div class="acts" style="margin-top:12px"><button id="scanWrite" disabled>Write ticked fields</button><button id="scanClose">Close</button></div>
+</dialog>
 <div class="toast" id="toast" role="status"></div>
 
 <!-- ?v= makes browsers fetch new scripts after an update (GitHub Pages caches them 10 min): change it whenever a .js file changes -->
@@ -313,6 +324,7 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
 <script src="icons/index.js?v=2026-12-09g"></script>
 <script src="bosses.js?v=2026-12-09g"></script>
 <script src="engine.js?v=2026-12-09g"></script>
+<script src="ocr/read.js?v=2026-12-09h"></script>
 <script>
 {
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -492,7 +504,7 @@ function buildDamage() {
       f('hit.bookPower', 'Skill power from books', 'pct'), ...(S.hit.type === 'aa' ? [] : [f('hit.skillPower', 'Other skill power', 'pct'), f('hit.skillPowerFlat', 'Skill power flat')]))
       + `<p class="note">The picker fills these in; changing a picker field writes over them. Ratio and flat cover all hits. Books are skill-specific power (+10% / +15% / +25% for II / III / IV) and, unlike the Skill power stat, also count on normal attacks.</p></details>`)
   + modsCard()
-  + card('Hero ATK', `<h3>Weapon</h3>` + flds(...g('atk', [['base', 'Base ATK'], ['uw', 'Unique weapon ATK'], ['sw', 'Soul weapon ATK'], ['wRune', 'Weapon rune', 'pct']]))
+  + card('Hero ATK', `<div class="acts"><button id="scanOpen" type="button">Read from screenshot</button><span class="note" style="margin:0">fills this card and Hero CDMG from a gear screenshot</span></div><h3>Weapon</h3>` + flds(...g('atk', [['base', 'Base ATK'], ['uw', 'Unique weapon ATK'], ['sw', 'Soul weapon ATK'], ['wRune', 'Weapon rune', 'pct']]))
       + `<h3>Armor</h3>` + flds(...g('atk', [['a1Line', 'Primary line', 'pct'], ['a1Ench', 'Primary enchant', 'pct'], ['a1Rune', 'Primary rune', 'pct'], ['a2Line', 'Secondary line', 'pct'], ['a2Ench', 'Secondary enchant', 'pct'], ['a2Rune', 'Secondary rune', 'pct']]))
       + `<h3>Unique treasures, accessory, orb</h3>` + flds(...g('atk', [['ut1', 'UT 1', 'pct'], ['ut2', 'UT 2', 'pct'], ['ut3', 'UT 3', 'pct'], ['ut4', 'UT 4', 'pct'], ['accAtk', 'Accessory ATK'], ['accLine', 'Accessory line', 'pct'], ['accEnch', 'Accessory enchant', 'pct'], ['orbLine', 'Orb line', 'pct'], ['orbEnch', 'Orb enchant', 'pct']])), `<div class="out" id="oAtk"></div>`)
   + card('Hero CDMG', flds(...g('crit', [['base', 'Base CDMG', 'pct'], ['wRune', 'Weapon rune', 'pct'], ['a1Line', 'Primary line', 'pct'], ['a1Ench', 'Primary enchant', 'pct'], ['a1Rune', 'Primary rune', 'pct'], ['a2Line', 'Secondary line', 'pct'], ['a2Ench', 'Secondary enchant', 'pct'], ['a2Rune', 'Secondary rune', 'pct'], ['ut1', 'UT 1', 'pct'], ['ut2', 'UT 2', 'pct'], ['ut3', 'UT 3', 'pct'], ['ut4', 'UT 4', 'pct'], ['accLine', 'Accessory line', 'pct'], ['accEnch', 'Accessory enchant', 'pct'], ['orbLine', 'Orb line', 'pct'], ['orbEnch', 'Orb enchant', 'pct']])))
@@ -584,6 +596,76 @@ document.addEventListener('click', e => {
   if (t.dataset.tmmix) { snap(); const m = MIXES[t.dataset.tmmix][1]; ['skill', 'aa', 'dot', 'ign'].forEach((k, i) => S.tm[k] = m[i]); save(); buildTM(); render(); }
 });
 const rebuild = () => { buildDamage(); buildBuffs(); buildTM(); render(); save(); };
+/* Read from screenshot (ocr/read.js): read a gear screen, show every line and where it would go, write only ticked fields. */
+{
+const SC = window.KRScan, D = $('#scanDlg'), slotSel = $('#scanSlot'), msg = t => $('#scanMsg').textContent = t;
+let rows = [], to = [], busy = false, skip = new Set();
+if (SC) slotSel.innerHTML = SC.SLOTS.map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join('');
+const val = (k, v) => SC.FLAT.includes(k) ? full(v) : pc(v, 4);
+const rowVal = r => !isFinite(r.value) ? '' : r.pct ? pc(r.value, 4) : full(r.value);
+const STAT = { atk: 'ATK', cdmg: 'Crit DMG', crit: 'Crit rate', other: 'Other stat' };
+function draw() {
+  const slot = slotSel.value, hero = slot === 'hero';
+  $('#scanRows').innerHTML = !rows.length ? '' : `<thead><tr><th>Line read</th><th>Stat</th><th class="n">Value</th><th>Goes to</th></tr></thead><tbody>` + rows.map((r, i) => {
+    const ch = hero ? [] : SC.choices(r);
+    return `<tr class="${to[i] ? '' : 'off'}"><td>${esc(r.text)}</td><td>${STAT[r.stat] || '—'}</td><td class="n">${esc(rowVal(r))}</td><td>${ch.length
+      ? `<select data-scanrow="${i}" aria-label="Field for line ${i + 1}"><option value="">Not used</option>${ch.map(k => `<option value="${k}" ${to[i] === k ? 'selected' : ''}>${esc(SC.FIELDS[k])}</option>`).join('')}</select>` : 'Not used'}</td></tr>`;
+  }).join('') + '</tbody>';
+  if (hero) {
+    const atk = rows.filter(r => r.stat === 'atk' && !r.pct).map(r => r.value), cd = rows.filter(r => r.stat === 'cdmg' && r.pct).map(r => r.value);
+    $('#scanSum').innerHTML = `<p class="note">Check only, nothing is written. Game: ATK ${atk.length ? full(Math.max(...atk)) : 'not read'}, Crit DMG ${cd.length ? pc(Math.max(...cd)) : 'not read'}. `
+      + `This sheet: ATK ${full(R.sheetAtk)} (${full(R.petAtk)} with pet), gear Crit DMG ${pc(R.gearCdmg)}. Whether the game's figure includes the pet is an open question.</p>`;
+    $('#scanWrite').disabled = true; return;
+  }
+  const T = SC.totals(rows, to), ks = Object.keys(T);
+  $('#scanSum').innerHTML = !ks.length ? (rows.length ? '<p class="note">No ATK or Crit DMG line to write. Pick a field under “Goes to”, or check the screen picked above.</p>' : '')
+    : `<h3>Will write</h3><div class="scroll"><table><thead><tr><th></th><th>Field</th><th class="n">Now</th><th class="n">New</th></tr></thead><tbody>` + ks.map(k =>
+      `<tr><td><input type="checkbox" data-scanfld="${k}" ${skip.has(k) ? '' : 'checked'} aria-label="Write ${esc(SC.FIELDS[k])}"></td><td>${esc(SC.FIELDS[k])}</td><td class="n">${val(k, get(k))}</td><td class="n"><b>${val(k, T[k])}</b></td></tr>`).join('') + '</tbody></table></div>';
+  $('#scanWrite').disabled = !ks.some(k => !skip.has(k));
+}
+function useText(text) {
+  $('#scanTxt').value = text; rows = SC.parse(text); skip.clear();
+  to = rows.map(r => SC.suggest(slotSel.value, r)); draw();
+  msg(rows.some(r => r.stat === 'atk' || r.stat === 'cdmg') ? 'Check each line and where it goes, then Write.' : 'No ATK or Crit DMG line was read. Try a sharper or cropped screenshot, or fix the text under “Text read”.');
+}
+async function read(blob) {
+  if (!SC || busy || !blob || !/^image\//.test(blob.type)) { if (blob && !/^image\//.test(blob.type)) msg('That is not a picture.'); return; }
+  busy = true; const im = $('#scanImg'); URL.revokeObjectURL(im.src); im.src = URL.createObjectURL(blob); im.hidden = false;
+  rows = []; draw(); msg('Starting the text reader…');
+  try {
+    const text = await SC.recognize(blob, m => { const p = m.progress != null ? ` ${Math.round(m.progress * 100)}%` : ''; msg((/recogniz/.test(m.status) ? 'Reading the picture' : 'Loading the text reader: ' + m.status) + p); });
+    useText(text);
+  } catch (e) { msg('The text reader failed: ' + (e && e.message || e) + '. It needs a browser from 2023 or later (Chrome 91, Firefox 89, Safari 16.4).'); }
+  busy = false;
+}
+document.addEventListener('click', e => {
+  if (e.target.id === 'scanOpen') { if (!SC) return toast('The screenshot reader did not load.'); msg(''); D.showModal(); }
+  if (e.target.id === 'scanClose') D.close();
+  if (e.target.id === 'scanReparse') useText($('#scanTxt').value);
+  if (e.target.id === 'scanWrite') {
+    const T = SC.totals(rows, to), ks = Object.keys(T).filter(k => !skip.has(k)); if (!ks.length) return;
+    snap(); ks.forEach(k => set(k, T[k])); save(); buildDamage(); render(); D.close();
+    toast(`Wrote ${ks.length} field${ks.length > 1 ? 's' : ''} from the screenshot. Undo takes it back.`);
+  }
+});
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.id === 'scanFile') { read(t.files[0]); t.value = ''; }
+  if (t.id === 'scanSlot') { to = rows.map(r => SC.suggest(t.value, r)); skip.clear(); draw(); }
+  if (t.dataset.scanrow) { to[+t.dataset.scanrow] = t.value; draw(); }
+  if (t.dataset.scanfld) { t.checked ? skip.delete(t.dataset.scanfld) : skip.add(t.dataset.scanfld); draw(); }
+});
+// paste a picture anywhere on the page (opens the reader), or drop one on the box
+document.addEventListener('paste', e => {
+  const it = [...(e.clipboardData?.items || [])].find(i => i.type.startsWith('image/')); if (!it || !SC) return;
+  e.preventDefault(); if (!D.open) D.showModal(); read(it.getAsFile());
+});
+const dz = $('#scanDrop');
+dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('on'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('on'));
+dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('on'); read(e.dataTransfer.files[0]); });
+}
+
 const THEME_KEY = 'kr-calc-theme', setTheme = t => { if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; };
 setTheme(store.get(THEME_KEY));
 $('#theme').onclick = () => { const dark = document.documentElement.dataset.theme ? document.documentElement.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; const t = dark ? 'light' : 'dark'; setTheme(t); store.set(THEME_KEY, t); };
