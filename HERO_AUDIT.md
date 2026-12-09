@@ -80,8 +80,20 @@ Hero modifiers card fill it in (left at 0, it adds nothing).
 - **Shakmeh S4:** 1% of Max HP on skill hits, 1.5% with T3 S4 light; can't crit.
 - **Phillop T3 light:** S2 +10% of Max HP, S3 1% of Max HP per sec, S4 1% of Max HP per attack on 5 stacks.
 
-New parts are listed after the existing ones, so saved builds keep their part numbers. Not done: Sonia T5 dark (10% of
-Max HP) and Neraxis's 3% of DEF hit belong to no single skill.
+New parts are listed after the existing ones, so saved builds keep their part numbers.
+
+**Hits outside S1-S4 (added 2026-12-09).** A scan of every damage op with a `$By` stat formula found six owned by a T5
+perk or a soul weapon rather than a skill. They are new Skill picker entries after S1-S4, only for these heroes:
+**T5 dark perk** (slot 5) and **Soul Weapon** (slot 6), with every damage part of that perk or soul weapon.
+
+- **Sonia T5 dark:** 10% of Max HP, can't crit, 15% chance on attack (marked conditional).
+- **Phillop T5 dark:** 10% of Max HP, 10% chance on normal attacks (marked conditional).
+- **Phillop SW:** 1% of Max HP on normal attacks (2% with advancement 2), Collision +100% ATK, Headbutt +10% of Max HP.
+- **Sonia SW:** 300% ATK, and 3% of Max HP every sec in Raging Magnetic Field (advancement 2), can't crit.
+- **Shakmeh SW:** 5% of Max HP every 3 sec, can't crit (two parts, see open questions).
+- **Neraxis SW:** `$ByDefense(30)`, read as 30 x (P.DEF + M.DEF) / 2 (see open questions). Uses both DEF fields.
+
+No other hero has such a hit; the remaining `$By` formulas scale on the target (HP, ATK, distance) or a stack count.
 
 ## Skill books (fixed)
 
@@ -157,6 +169,11 @@ Arena (PvP).
 
 ### Open questions
 
+- **Neraxis SW scale:** `$ByDefense(30)`. Every other stat formula is per thousand (checked against texts), which would
+  make this 3% of average DEF, a few hundred damage. fabeR's text writes it as 30 * (M.DEF + P.DEF) / 2, and the user
+  chose that reading (2026-12-09). Not checked against a real hit in game.
+- **Shakmeh SW, two 5% hits:** each pulse has two identical ops of 5% Max HP (at 0.8 s and 1.0 s). The text says 5%
+  every 3 sec once. Whole-skill totals count both.
 - **Morrah T3 S2 dark:** the game data has it switch on a hit worth 30% of M.DEF on S2's targets each second; the perk
   text only mentions 7% less DMG taken from bosses. The calculator lists the hit as a T3 S2 dark part.
 - **Viska UW counted once:** the Soul debuff (M.DMG taken 25-60%) is listed under the S1 forms and again under skill

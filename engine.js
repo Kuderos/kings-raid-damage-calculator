@@ -160,7 +160,7 @@
     const sc = (v, fac) => !fac ? v : v + fl(fl(fac[1] * (fac[0] === 9999 ? L * 1000 : (D.factors[fac[0]] || [])[L] || 0) / 1000) * sf / 1000);
     // Books are per part in the game tables (part 0 = the whole skill); older data has only the skill's list.
     const hits = Math.max(1, +p.hits || 1), bl = o.bk || s.books, books = +p.book > 0 ? (bl[+p.book - 1] || 0) : 0;
-    const ratio = sc(o.r, o.rf) / 1000, flat = sc(o.f, o.ff) + (o.stat ? fl((o.sr || 0) * (+stats[o.stat] || 0)) : 0);
+    const ratio = sc(o.r, o.rf) / 1000, flat = sc(o.f, o.ff) + (o.stat ? fl((o.sr || 0) * (o.stat === 'adef' ? ((+stats.pdef || 0) + (+stats.mdef || 0)) / 2 : +stats[o.stat] || 0)) : 0);
     // Stacking parts: each hit deals (ratio + perStack × stacks on the target). stacks = the count at the first hit;
     // grow = each hit of this part adds one before the next (Laudia's blades). Default grow: the part's own stacks, or
     // skill text about hitting "the same target/enemy".

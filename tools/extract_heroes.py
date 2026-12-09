@@ -50,10 +50,12 @@ used_types = set()
 ignores_def = lambda vals: any(f in ('IgnoreDefence', 'IgnoreDefense') for v in vals[2:3] if isinstance(v, str) for f in v.split('|'))
 # Damage worth a share of the hero's own stat: $ByMaxHp(50) is 5% of Max HP, $ByPhysicalDefense(1000) 100% of P.DEF,
 # $ByMagicalDefense(2000) 200% of M.DEF (per thousand; checked against Clause S2, Jane S4, Nicky S2, Ricardo T3 S1 text).
-STAT_DMG = {'MaxHp': 'hp', 'PhysicalDefense': 'pdef', 'MagicalDefense': 'mdef'}
+STAT_DMG = {'MaxHp': 'hp', 'PhysicalDefense': 'pdef', 'MagicalDefense': 'mdef', 'Defense': 'adef'}
+# $ByDefense (only Neraxis's soul weapon) is read as fabeR's text writes it: 30 * (M.DEF + P.DEF) / 2, a plain
+# multiplier of average DEF rather than per thousand (user's call, 2026-12-09; unverified in game).
 def stat_term(v):
-    m = re.fullmatch(r'\$By(MaxHp|PhysicalDefense|MagicalDefense)\((\d+)\)', str(v or ''))
-    return (STAT_DMG[m.group(1)], int(m.group(2)) / 1000) if m else None
+    m = re.fullmatch(r'\$By(MaxHp|PhysicalDefense|MagicalDefense|Defense)\((\d+)\)', str(v or ''))
+    return (STAT_DMG[m.group(1)], int(m.group(2)) / (1 if m.group(1) == 'Defense' else 1000)) if m else None
 STAT_HITS = {('Jane', 2546): 5}  # Jane S4 coffin: 5% of Max HP every sec for 5 sec
 FIXED_DMG = {8: 'phys', 9: 'magic'}  # Get*Damage: one fixed amount, here only when it's a stat share
 def damage_ops(skill):
@@ -759,6 +761,23 @@ for idx, c in sorted(rb.creatures_by_index.items()):
                                'parts': [[o['skill'], o['op'], o['kind'], o.get('dot', 0)] for o in dmg]})
         skills.append({'slot': slot, 'name': sk.get('name', f'S{slot}'), 'hits': hits or 1, **({'hitsUnknown': 1} if not hits and 'times' in desc else {}),
                        'books': [round(sum(bk[:i + 1]), 4) for i in range(len(bk))], 'ops': dmg, 'desc': desc[:600]})
+    # Hits outside S1-S4 that are worth a share of a stat: the T5 dark perk's proc (Sonia, Phillop) and the soul
+    # weapon (Phillop, Sonia, Shakmeh, Neraxis). Listed after S1-S4 as slots 5 and 6 (only when such a hit exists),
+    # with every damage part of that perk or soul weapon.
+    if skills:
+        tx = text_files.get(name) or hj
+        t5 = damage_ops(60000000 + idx * 100 + 51)
+        if any(d.get('stat') for d in t5):
+            for d in t5: d.pop('_late', None); d['cond'] = 1  # a chance on attack
+            skills.append({'slot': 5, 'name': 'T5 dark perk', 'hits': 1, 'books': [], 'ops': t5,
+                           'desc': TAGS.sub('', ((tx.get('perks') or {}).get('t5') or {}).get('dark', {}).get('effect', ''))[:600]})
+        swi = c.get('SoulWeaponBasicSkillIndex')
+        swd = [d for s in range(swi // 100 * 100, swi // 100 * 100 + 100) for d in damage_ops(s)] if swi else []
+        if any(d.get('stat') for d in swd):
+            for d in swd: d.pop('_late', None)
+            sw = tx.get('sw') or {}
+            desc = TAGS.sub('', sw.get('description', '')) + ''.join(f' Advancement {k}: {v}' for k, v in (sw.get('advancement') or {}).items())
+            skills.append({'slot': 6, 'name': 'Soul Weapon', 'hits': 1, 'books': [], 'ops': swd, 'desc': desc[:900]})
     if skills:
         cls = rb.get_hero_class_name(c.get('TagType', 0))
         heroes.append({'id': idx, 'name': name, 'class': cls, 'stars': stars, 'skills': skills,

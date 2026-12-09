@@ -324,11 +324,11 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
 <div class="toast" id="toast" role="status"></div>
 
 <!-- ?v= makes browsers fetch new scripts after an update (GitHub Pages caches them 10 min): change it whenever a .js file changes -->
-<script src="heroes.js?v=2026-12-10a"></script>
-<script src="icons/index.js?v=2026-12-10a"></script>
-<script src="bosses.js?v=2026-12-10a"></script>
-<script src="engine.js?v=2026-12-10a"></script>
-<script src="ocr/read.js?v=2026-12-10a"></script>
+<script src="heroes.js?v=2026-12-10b"></script>
+<script src="icons/index.js?v=2026-12-10b"></script>
+<script src="bosses.js?v=2026-12-10b"></script>
+<script src="engine.js?v=2026-12-10b"></script>
+<script src="ocr/read.js?v=2026-12-10b"></script>
 <script>
 {
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -366,7 +366,8 @@ const pslug = n => n.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const CDN = 'https://cdn.jsdelivr.net/gh/faberuser/kingsraid-data@main/assets/heroes/';
 const portrait = (n, full, cls = '', extra = '') => `<img class="${cls}" alt="${esc(n)}" ${extra} src="portraits/${pslug(n)}${full ? '-full' : ''}.webp" data-cdn="${CDN + encodeURIComponent(n) + (full ? '/cos/Basic.png' : '/ico.png')}" onerror="if(this.dataset.cdn){this.src=this.dataset.cdn;this.dataset.cdn=''}else this.style.visibility='hidden'">`;
 let browseOpen = false;
-const STATN = { pdef: 'P.DEF', mdef: 'M.DEF', hp: 'Max HP' };
+const STATN = { pdef: 'P.DEF', mdef: 'M.DEF', hp: 'Max HP', adef: 'average of P.DEF and M.DEF' };
+const SN = s => s.slot > 4 ? s.name : `S${s.slot} ${s.name}`;  // slots 5-6: T5 dark perk, Soul Weapon
 const partText = o => o.dot ? `DoT: ${+(o.r / 10).toFixed(1)}% ATK a tick${o.ticks ? ` ×${o.ticks} ticks (${o.ticks * o.tickMs / 1000} s)` : ''}${o.ign ? ', ignores DEF' : ''}${o.cond ? ', conditional' : ''}` : `${o.kind === 'state' ? 'Effect' : 'Hit'}: ${o.r || (!o.ps && !o.stat) ? +(o.r / 10).toFixed(1) + '% ATK' : ''}${o.ps ? `${o.r ? ' + ' : ''}${+(o.ps / 10).toFixed(1)}% a stack` : ''}${o.f || o.ff ? ' + flat' : ''}${o.stat ? `${o.r || o.f || o.ff ? ' + ' : ''}${+(o.sr * 100).toFixed(1)}% ${STATN[o.stat]}` : ''}${o.n > 1 ? ' ×' + o.n : ''}${o.ign ? ', ignores DEF' : ''}${o.perk ? ', ' + o.perk : o.cond ? ', conditional' : ''}`;
 function pickCard() {
   if (!HD) return '<p class="note">The hero data file did not load, so the hero picker is off. Type the skill values under Fine-tune.</p>';
@@ -380,14 +381,14 @@ function pickCard() {
     o.ign && 'This part ignores DEF, so "Ignores DEF" below is on.', o.cond && !o.perk && (o.dot ? 'This DoT is applied when a condition holds (often: on hit): see the skill text.' : 'This part only fires when a condition holds (marks, HP, enemy count…): see the skill text.'),
     o.fromText && 'Numbers taken from the newer SPRK skill text (the published tables are older).', o.textSays && `The SPRK skill text gives ${esc(o.textSays)}; the table value is used. Check in game.`,
     o.variant && 'This part is a doubled or tripled version of the main hit (a chance or a mode in the skill text).',
-    o.stat && `This part is worth ${+(o.sr * 100).toFixed(1)}% of the hero’s ${STATN[o.stat]}: type it in the ${STATN[o.stat]} field on the Hero modifiers card. Left at 0, this part adds nothing from it.`,
+    o.stat && `This part is worth ${+(o.sr * 100).toFixed(1)}% of the hero’s ${STATN[o.stat]}: type ${o.stat === 'adef' ? 'P.DEF and M.DEF' : STATN[o.stat]} in the field${o.stat === 'adef' ? 's' : ''} on the Hero modifiers card. Left at 0, this part adds nothing from it.`,
     o.perk && `This hit comes from the ${o.perk} perk: count it only if you take that perk.`,
     o.nc && 'This hit can’t crit, so Crits is off.',
     o.sidePart && 'This part is a side effect (summon, enhanced attack…) the skill text gives no formula for; the game table value is used.',
     s.hitsUnknown && !o.dot && 'The skill text gives no hit count: check Hits.'].filter(Boolean);
   const grid = `<details id="browse" ${browseOpen ? 'open' : ''} style="margin-top:10px"><summary class="lbl">Browse heroes (${HD.heroes.length})</summary><div class="hgrid">${classes.map(c => `<h3>${esc(c || 'Other')}</h3>` + HD.heroes.filter(x => x.class === c).sort((a, b) => a.name.localeCompare(b.name)).map(x => `<button data-hero="${esc(x.name)}" aria-pressed="${x.name === h.name}" title="${esc(x.name)}">${portrait(x.name, false, '', 'loading="lazy" width="48" height="48"')}${esc(x.name)}</button>`).join('')).join('')}</div></details>`;
   return `<div class="pickhead">${portrait(h.name, true, 'pfull')}<div>` + flds(heroSel,
-      opt('pick.slot', 'Skill', h.skills.map(x => [String(x.slot), `S${x.slot} ${esc(x.name)}`])),
+      opt('pick.slot', 'Skill', h.skills.map(x => [String(x.slot), esc(SN(x))])),
       opt('pick.op', 'Damage part', s.ops.map((o, i) => [String(i), part(o)])),
       f('pick.level', 'Hero level'), sel('pick.stars', 'Stars', [1, 2, 3, 4, 5], v => v + '★'),
       sel('pick.book', 'Skill book', [0, 1, 2, 3].filter(i => !i || s.books[i - 1] != null), v => ['None', 'II', 'III', 'IV'][v]), f('pick.hits', 'Hits'),
@@ -442,7 +443,7 @@ function modsCard() {
   const usesManaPct = h.mods.some(m => JSON.stringify(m.fx).includes('"manaRatio"')), usesHpLost = h.mods.some(m => JSON.stringify(m.fx).includes('"hpLost"'));
   const stacksUsed = [...new Map(h.mods.flatMap(m => m.fx).filter(e => e.perStack != null).map(e => [e.stack, e.cap])).entries()];
   if (!S.mods.stk) S.mods.stk = {};
-  const statsUsed = ['pdef', 'mdef', 'hp'].filter(k => h.skills.some(s => s.ops.some(o => o.stat === k)) || h.mods.some(m => JSON.stringify(m.fx).includes(`"byStat":"${k}"`) && !JSON.stringify(m.fx).includes('"who":"other"')));
+  const statsUsed = ['pdef', 'mdef', 'hp'].filter(k => h.skills.some(s => s.ops.some(o => o.stat === k || (o.stat === 'adef' && k !== 'hp'))) || h.mods.some(m => JSON.stringify(m.fx).includes(`"byStat":"${k}"`) && !JSON.stringify(m.fx).includes('"who":"other"')));
   S.mods.k = S.mods.k || {}; S.mods.c = S.mods.c || {}; S.mods.t1 = S.mods.t1 || []; S.mods.t2 = S.mods.t2 || [];
   const s = h.skills.find(x => x.slot === +S.pick.slot), part = s && s.ops[Math.min(+S.pick.op || 0, s.ops.length - 1)];
   const hits = e => part && ['sp', 'ign', 'on'].includes(e.k) && e.skill === part.skill && e.part === part.op;
@@ -499,11 +500,11 @@ function modsCard() {
 }
 let fineOpen = false;
 const stackName = st => st === 'self' ? 'this skill' : /^\d+$/.test(st) ? 'skill ' + st : String(st).replace(/_/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2');
-function newSkill(heroChanged) { const h = HD.heroes.find(x => x.name === S.pick.hero); const sk = heroChanged ? [...h.skills].reverse().find(x => x.ops.some(o => !o.dot && !o.perk && (o.r || o.f || o.ps))) || h.skills[h.skills.length - 1] : h.skills.find(x => x.slot === +S.pick.slot); S.pick.slot = sk.slot; S.pick.op = 0; S.pick.parts = {}; S.pick.hits = KR.partHits(sk, 0); S.pick.book = Math.min(S.pick.book, sk.books.length); S.pick.stacks = 0; S.pick.grow = ''; }
+function newSkill(heroChanged) { const h = HD.heroes.find(x => x.name === S.pick.hero); const sk = heroChanged ? [...h.skills].reverse().find(x => x.slot < 5 && x.ops.some(o => !o.dot && !o.perk && (o.r || o.f || o.ps))) || h.skills[h.skills.length - 1] : h.skills.find(x => x.slot === +S.pick.slot); S.pick.slot = sk.slot; S.pick.op = 0; S.pick.parts = {}; S.pick.hits = KR.partHits(sk, 0); S.pick.book = Math.min(S.pick.book, sk.books.length); S.pick.stacks = 0; S.pick.grow = ''; }
 function partChanged() { const h = HD.heroes.find(x => x.name === S.pick.hero), sk = h && h.skills.find(x => x.slot === +S.pick.slot); if (sk) S.pick.hits = KR.partHits(sk, S.pick.op); const o = sk && sk.ops[+S.pick.op]; S.pick.stacks = o && o.ps && !o.r && !o.f ? 1 : 0; S.pick.grow = ''; }
 function applyPick() {
   const q = HD && KR.heroSkill(HD, S.pick, S.mods); if (!q) return;
-  S.skill.name = `${q.hero.name} S${q.skill.slot} ${q.skill.name}`; S.skill.ratio = q.ratio; S.skill.flat = q.flat; S.hit.bookPower = q.books; S.hit.ignoresDef = q.ignoresDef ? 1 : 0;
+  S.skill.name = `${q.hero.name} ${SN(q.skill)}`; S.skill.ratio = q.ratio; S.skill.flat = q.flat; S.hit.bookPower = q.books; S.hit.ignoresDef = q.ignoresDef ? 1 : 0;
   if (q.dot) { S.hit.type = 'dot'; S.hit.crit = 0; } else if (S.hit.type === 'dot') { S.hit.type = 'skill'; S.hit.crit = 1; }
   if (q.noCrit && !q.dot) { S.hit.crit = 0; S.pick.ncOff = 1; } else if (S.pick.ncOff) { if (!q.dot) S.hit.crit = 1; delete S.pick.ncOff; }  // NoCritical hits (Max HP hits)
   for (const [id, v] of [['i-skill-name', S.skill.name], ['i-skill-ratio', +(q.ratio * 100).toFixed(4)], ['i-skill-flat', q.flat], ['i-hit-bookPower', +(q.books * 100).toFixed(4)]]) { const el = document.getElementById(id); if (el && el !== document.activeElement) el.value = v; }
@@ -587,7 +588,7 @@ function render() {
   if (po && q) po.innerHTML = outs([[q.byHit ? 'First hit' : 'Per hit', `${+(q.perHit.ratio * 100).toFixed(1)}% + ${full(q.perHit.flat)}`], ['× ' + q.hits + (q.hits > 1 ? ' hits' : ' hit'), `${+(q.ratio * 100).toFixed(1)}% + ${full(q.flat)}`, 1], ['Book skill power', '+' + pc(q.books, 0)]])
     + (q.byHit ? stackTable(q) : '');
   const ws = q && HD ? wholeSkill(q) : null;
-  $('#wsName').textContent = ws ? `${q.hero.name} S${q.skill.slot} ${q.skill.name}: whole skill (${ws.n} of ${ws.rows.length} part${ws.rows.length > 1 ? 's' : ''})` : '';
+  $('#wsName').textContent = ws ? `${q.hero.name} ${SN(q.skill)}: whole skill (${ws.n} of ${ws.rows.length} part${ws.rows.length > 1 ? 's' : ''})` : '';
   $('#wsTotal').textContent = ws ? fmt(ws.total) : ''; $('#wsTotal').title = ws ? full(ws.total) : '';
   const tag = (t, c = '') => `<span class="tag ${c}">${t}</span>`;
   const short = x => { const o = x.o, n = KR.partHits(q.skill, x.i), pct = v => +(v / 10).toFixed(1) + '%';
@@ -821,8 +822,8 @@ function drawTMParts() {
   h.skills.forEach(sk => {
     const use = sk.ops.map((o, i) => [o, i]).filter(([o]) => !o.off && (o.dot || !o.cond) && !o.variant && !o.sidePart);
     const direct = use.filter(([o]) => !o.dot), dots = use.filter(([o]) => o.dot);
-    if (direct.length) rows.push([`S${sk.slot} ${sk.name}`, 'one cast' + (direct.some(([o]) => o.ign) ? ', ignores DEF' : ''), direct.reduce((t, [, i]) => t + partDamage(sk.slot, i), 0), 0]);
-    dots.forEach(([o, i]) => rows.push([`S${sk.slot} ${sk.name}`, `DoT, one application${o.ticks ? ` (${o.ticks} ticks, ${o.ticks * o.tickMs / 1000} s)` : ''}`, partDamage(sk.slot, i), 1]));
+    if (direct.length) rows.push([SN(sk), 'one cast' + (direct.some(([o]) => o.ign) ? ', ignores DEF' : ''), direct.reduce((t, [, i]) => t + partDamage(sk.slot, i), 0), 0]);
+    dots.forEach(([o, i]) => rows.push([SN(sk), `DoT, one application${o.ticks ? ` (${o.ticks} ticks, ${o.ticks * o.tickMs / 1000} s)` : ''}`, partDamage(sk.slot, i), 1]));
   });
   if (!rows.length) { el.innerHTML = ''; return; }
   const hasDot = rows.some(r => r[3]);
