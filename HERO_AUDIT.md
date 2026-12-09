@@ -243,11 +243,18 @@ effect kind, a cap; any other effect of the same passive counts once. Gear that 
   - Jane UT2 Crit DMG.
   - Nyx UT2 Crit DMG.
 
+- **UT4 star values (fixed):**
+  - Reina's UT4 sets her S4 Crit DMG to 2/2.4/2.9/3.5/4.2/5% a stack by star and raises the cap to 10.
+  - Rehartna's UT4 sets her S4 boss DMG to 3/3.6/4.3/5.2/6.2/7.5% a stack and the cap to 6.
+
+  Both come from SetSkill and ChangeStateValue ops 9100184x and 9100484x in the client tables. They count at the
+  UT4's star now (`vsFrom` in `STACKS`).
+
 ### Open questions
 
-- Reina S4 per-stack Crit DMG (+2% a stack, from UT4) counts at UT4's 0★ value at every star.
 - Phillop S4's table value (ATK 0.8%) doesn't match its text (P.DEF down): left on/off.
-- Rehartna's boss DMG a stack doesn't grow with her UT4 star.
+- Rehartna S4 Crit DMG +12% for allies (op 4840:3): switched off in the tables, and nothing found turns it on. Her UT4
+  raises its MaxStack to 6 in the client, so it may stack once something enables it.
 
 ## Suggested order
 
