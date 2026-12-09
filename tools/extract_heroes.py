@@ -168,7 +168,22 @@ for _l in _ops_src[_ops_src.index('enum OperationType'):].splitlines()[2:]:
     _m = re.match(r'\s*([A-Za-z_]\w*)\s*(?:=\s*(\d+))?\s*,?\s*$', _l)
     if _m: _n = int(_m.group(2)) if _m.group(2) else _n + 1; OPN[_n] = _m.group(1)
     if _l.strip() == '}': break
+_OPS = load('OperationData.json')
+def star_factors(at):
+    """The six star values of a UW/UT op, as factors of its 5-star value; None if it doesn't change by star."""
+    try: oid, part = at.split(':'); oid = int(oid)
+    except ValueError: return None
+    if not (90000000 <= oid < 92000000) or oid % 10 != 5: return None
+    rows = [_OPS.get(f'{oid - 5 + k}_{part}') for k in range(6)]
+    if not all(rows): return None
+    args = [[num(rb._resolve_string_pool_value(v)) for v in (r.get('Value') or [])] for r in rows]
+    if len({len(a) for a in args}) != 1: return None
+    pos = [p for p in range(len(args[5])) if isinstance(args[5][p], (int, float)) and any(a[p] != args[5][p] for a in args[:5])]
+    if len(pos) != 1 or not args[5][pos[0]]: return None
+    return [a[pos[0]] / args[5][pos[0]] for a in args]
 _st = load('SkillTable.json'); MODS = Mods(rb, OPN, _st if isinstance(_st, list) else list(_st.values()))
+# passives that are switched off until something (usually a UW/UT) switches them on
+OFF_BY_DEFAULT = {r['Index'] for r in (_st if isinstance(_st, list) else _st.values()) if r.get('TriggerType') and r.get('TriggerDisabled') is True}
 shared = {}
 if A.text:
     for cl in (json.load(open(Path(A.text).parent / 'shared.json', encoding='utf-8')).get('classes') or {}).values():
@@ -233,7 +248,6 @@ STACKS = {
     'May': {9014: {'stk': {'atkFlat': 8, 'pen': 8, 'nonHero': 10}}, 9015: {'stk': {'atkFlat': 8}}},
     'Valance': {k: {'stk': {'weak': 7}} for k in [*range(11134, 11140), *range(11155, 11159)]},
     'Esker': {6940: {'stk': {'atkFlat': 13, 'nonHero': 13}}, 6939: {'stk': {'sp': 10}}},
-    'Artemia': {k: {'stk': {'atkFlat': 10, 'nonHero': 10}} for k in (6440, 6444, 6445, 6446)},
     'Bernheim': {7840: {'stk': {'atkFlat': 50}}},
     'Yuria': {4744: {'stk': {'mweak': 15}, 'by': [{'src': 'ut4', 'add': 10}]}},
     'Epis': {920: {'stk': {'atkFlat': 100}}, 'uw': {'stk': {'atk': 5}}},
@@ -242,7 +256,7 @@ STACKS = {
     'Shakmeh': {8024: {'stk': {'pweak': 5}, 'by': [{'src': 'ut2', 'set': [6, 7, 8, 9, 10, 12]}]}},
     'Gremory': {8634: {'stk': {'mweak': 10}}},
     'Lewisia': {3240: {'stk': {'atk': 0}, 'by': [{'src': 'ut4', 'set': [10, 12, 14, 17, 20, 25]}]}},
-    'Jane': {2524: {'stk': {'atk': 8, 'cdmg': 8}}, 'ut2': {'stk': {'atk': 8, 'cdmg': 8}, 'vs': {'cdmg': [.1, .12, .14, .17, .21, .25]}}},
+    'Jane': {2524: {'drop': 1}, 'ut2': {'stk': {'atk': 8, 'cdmg': 8}, 'vs': {'cdmg': [.1, .12, .14, .17, .21, .25]}}},
     'Nyx': {'ut2': {'stk': {'cdmg': 5}, 'vs': {'cdmg': [.1, .12, .14, .17, .21, .25]}}},
     'Gladi': {'uw': {'stk': {'cdmg': 10}, 'vs': {'cdmg': [.2, .24, .29, .35, .42, .5]}}},
     'Baudouin': {'uw': {'stk': {'atk': 7}, 'vs': {'atk': _V}}},
@@ -265,10 +279,71 @@ STACKS = {
 # Zafir S1 Crit DMG per use; Naila S2 [Wind Reading] Crit DMG on dodge (passive 2124); Glenwys S1 P.DMG taken.
 SKILL_BUFFS = {4610: [3], 2124: None, 8710: [2]}
 
+# Stacking UW/UT rows (2026-12-09 audit). The engine multiplies every effect on a gear row by its stack count, so each row
+# says, from its text, which effects stack (stk), their star values (vs), and copies to keep once (one). 'norm' first
+# flattens the row: value-setting ops (SetSkill, the 5-star number) are replaced by the effect itself, valued by star.
+# 'nomax': nothing that stacks is modelled (ATK Spd, Heal Rate), so the row counts once.
+_P = lambda *v: list(v)
+GEAR = {
+    'Kasel': {'ut1': {'norm': 1, 'stk': {'sp': 10}, 'vs': {'sp': _P(.04, .048, .058, .07, .084, .1)}}},
+    'Cleo': {'ut1': {'norm': 1, 'stk': {'sp': 10}}},  # +10% a use, no star value
+    'Lakrak': {'uw': {'norm': 1, 'stk': {'atk': 4, 'nonHero': 4}, 'vs': {'atk': _P(.06, .072, .086, .105, .125, .15), 'nonHero': _P(.06, .072, .086, .105, .125, .15)}}},
+    'Epis': {'ut1': {'norm': 1, 'stk': {'cdmg': 3}}, 'ut4': {'norm': 1, 'nomax': 1}},  # Crit DMG +40% a kill, x3; UT4 stacks ATK Spd
+    'Maria': {'uw': {'norm': 1, 'stk': {'cdmg': 20}},
+              'ut4': {'norm': 1, 'stk': {'atk': 10}, 'vs': {'atk': _P(.02, .024, .029, .035, .042, .05)}}},
+    'Miruru': {'ut2': {'norm': 1, 'stk': {'sp': 10}, 'vs': {'sp': _P(.04, .048, .058, .07, .084, .1)}}},
+    'Dimael': {'ut4': {'norm': 1, 'stk': {'sp': 10}, 'vs': {'sp': _P(.02, .024, .029, .035, .042, .05)}}},
+    'Naila': {'uw': {'norm': 1, 'stk': {'boss': 10}}},  # P.DMG taken counts once
+    'Rodina': {'ut1': {'norm': 1, 'stk': {'atk': 4}, 'vs': {'atk': _P(.1, .12, .14, .17, .21, .25)}}},
+    'Jane': {'ut3': {'norm': 1, 'stk': {'defDown': 10}}},  # DMG +20-50% once; the M.DEF -5% stacks
+    'Aisha': {'ut4': {'norm': 1, 'stk': {'cdmg': 20}, 'vs': {'cdmg': _P(.01, .012, .014, .017, .021, .025)}}},
+    'Fluss': {'ut1': {'norm': 1, 'stk': {'sp': 10}, 'vs': {'sp': _P(.04, .048, .058, .07, .084, .1)}}},
+    'Nyx': {'ut4': {'norm': 1, 'stk': {'cdmg': 20}, 'vs': {'cdmg': _P(.01, .012, .014, .017, .021, .025)}}},
+    'Mitra': {'ut4': {'norm': 1, 'stk': {'cdmg': 25}, 'one': ['cdmg']}, 3540: {'drop': 1}, 3544: {'drop': 1}, 3545: {'drop': 1},
+              'uw': {'norm': 1, 'stk': {'pen': 30}}},
+    'Zafir': {'uw': {'norm': 1, 'stk': {'atk': 8, 'cdmg': 8}},
+              'ut1': {'norm': 1, 'stk': {'sp': 20}, 'vs': {'sp': _P(.02, .024, .029, .035, .042, .05)}}},
+    'Yuria': {'uw': {'norm': 1, 'stk': {'atk': 20, 'cdmg': 20}, 'vs': {'atk': _P(.01, .012, .014, .017, .021, .025), 'cdmg': _P(.01, .012, .014, .017, .021, .025)}}},
+    'Seria': {'uw': {'norm': 1, 'nomax': 1}},
+    'Erze': {'ut1': {'norm': 1, 'stk': {'pweak': 10}, 'vs': {'pweak': _P(.01, .012, .014, .017, .021, .025)}}},
+    # Chrisha UT4: one ATK +3% / non-hero DMG buff (listed once per skill), x10; her S1-S3 passive copies are dropped
+    'Chrisha': {'ut4': {'norm': 1, 'stk': {'atk': 10, 'nonHero': 10}, 'one': ['atk', 'nonHero'], 'vs': {'nonHero': _P(.012, .014, .017, .021, .025, .03)}},
+                6016: {'drop': 1}, 6025: {'drop': 1}, 6035: {'drop': 1}},
+    'Cecilia': {'ut3': {'norm': 1, 'stk': {'boss': 10}, 'vs': {'boss': _P(.04, .048, .058, .07, .084, .1)}}},
+    'Pansirone': {'ut3': {'norm': 1, 'stk': {'cdmg': 20}, 'vs': {'cdmg': _P(.02, .024, .029, .035, .042, .05)}},
+                  'uw': {'norm': 1, 'stk': {'atk': 20, 'sp': 20}}},
+    # Kibera UW: Night Sky (normal attacks +20-50%, once) or Veil (ATK and Crit DMG +10-25%, x3); the six per-star rows,
+    # the base rows and copies in other rows are dropped. UT1: DMG +50% once, Crit DMG 1-2.5% a hit, x100.
+    'Kibera': {'uw': {'norm': 1, 'stk': {'atk': 3, 'cdmg': 3}, 'vs': {'sp': _P(.2, .24, .29, .35, .42, .5), 'atk': _P(.1, .12, .14, .17, .21, .25), 'cdmg': _P(.1, .12, .14, .17, .21, .25)}},
+               **{k: {'drop': 1} for k in (7458, 7459, 7460, 7461, 7462, 7463, 7415)},
+               '_stripAt': ['7451', '7453'],
+               'ut1': {'norm': 1, 'stk': {'cdmg': 100}, 'vs': {'cdmg': _P(.01, .012, .014, .017, .021, .025)}}},
+    'Bernheim': {'uw': {'norm': 1, 'stk': {'atk': 4}}},
+    'Shakmeh': {'uw': {'norm': 1, 'nomax': 1, 'vs': {'pweak': _P(.2, .24, .29, .35, .42, .5)}}},  # at 10 stacks, once
+    'Isolet': {'uw': {'norm': 1, 'stk': {'amp': 6}}},
+    'Rebel Clause': {'uw': {'norm': 1, 'stk': {'amp': 5}, 'vs': {'amp': _P(.02, .024, .029, .035, .042, .05), 'pen': _P(.2, .24, .29, .35, .42, .5)}}},
+    'Dark Lord Kasel': {'uw': {'norm': 1, 'nomax': 1}},
+    'Riheet': {'ut4': {'norm': 1, 'stk': {'mweak': 30}, 'one': ['mweak'], 'vs': {'mweak': _P(.005, .006, .007, .008, .009, .01)}}},
+    'Gladi': {'ut4': {'norm': 1, 'stk': {'pweak': 10}, 'vs': {'pweak': _P(.02, .024, .029, .035, .042, .05)}}},
+    'Veronica': {'ut1': {'norm': 1, 'stk': {'boss': 10}, 'vs': {'boss': _P(.02, .024, .029, .035, .042, .05)}}},
+    'Nicky': {'ut3': {'norm': 1, 'stk': {'boss': 10}, 'vs': {'boss': _P(.04, .048, .058, .07, .084, .1)}}, 'uw': {'norm': 1, 'nomax': 1}},
+    'Lucikiel': {'uw': {'norm': 1, 'stk': {'atk': 10}, 'vs': {'atk': _P(.04, .048, .058, .07, .084, .1)}}},
+    # Artemia: S4 Blessings of Light comes from normal attacks and S1-S3 (6440, 6444-6446), all one state (ArtemiaLight)
+    # capped at 10: one row. Priscilla T3 S2 dark: target takes 30% more DMG (the per-form copies and the 15% parts summed
+    # to 120%).
+    'Artemia': {6440: {'stk': {'atkFlat': 10, 'nonHero': 10}, 'label': 'S4 Blessings of Light stacks (normal attacks, S1-S3)'},
+                6444: {'drop': 1}, 6445: {'drop': 1}, 6446: {'drop': 1}},
+    'Priscilla': {'t3s2d': {'fx': [{'k': 'weak', 'v': .3, 'dur': 10, 'at': '4400:4'}]}},
+}
+for _h, _r in GEAR.items():
+    _t = STACKS.setdefault(_h, {})
+    assert not set(_t) & set(_r), (_h, set(_t) & set(_r))
+    _t.update(_r)
+
 def apply_stacks(name, mods, tf):
     # gear that only raises a cap has no damage effect of its own, so it isn't listed yet: add it, to set its star
     for rule in (STACKS.get(name) or {}).values():
-        for b in rule.get('by', []):
+        for b in (rule.get('by', []) if isinstance(rule, dict) else []):
             if not any(m['src'] == b['src'] for m in mods):
                 info = (tf.get('uw') if b['src'] == 'uw' else (tf.get('uts') or {}).get(b['src'][2:])) or {}
                 desc = re.sub(r'\[[0-9a-fA-F]{6}\]|\[-\]', '', info.get('description', ''))
@@ -285,13 +360,32 @@ def apply_stacks(name, mods, tf):
         m['fx'] = [e for e in m['fx'] if e['k'] != 'disable'
                    or any(own(x) == e['skill'] for o in mods if o is not m for x in o['fx'] if x['k'] != 'disable')]
     mods[:] = [m for m in mods if m.get('raisesCap') or (m['fx'] and any(e['k'] != 'disable' for e in m['fx'])) or m['src'] != 'passive' and m['fx']]
+    # a hidden passive (off by default) that a UW/UT switches on is listed on the gear row AND as its own passive row: ticking both
+    # counted it twice, and without the gear it isn't active at all. The gear row keeps it.
+    geared = {e['at'] for m in mods if re.match(r'(uw|ut\d)$', m['src']) for e in m['fx'] if e['k'] not in ('on', 'disable') and not e.get('off')}
+    for m in mods:
+        if m['src'] == 'passive': m['fx'] = [e for e in m['fx'] if e['at'] not in geared or int(e['at'].split(':')[0]) not in OFF_BY_DEFAULT]
+    for pre in (STACKS.get(name) or {}).get('_stripAt', []):  # copies of an item's effect pulled into other rows
+        for m in mods:
+            if m['src'] != 'uw': m['fx'] = [e for e in m['fx'] if not e['at'].startswith(pre + ':')]
+    mods[:] = [m for m in mods if m['fx'] or m.get('raisesCap') or m['src'] != 'passive']
     for key, rule in (STACKS.get(name) or {}).items():
+        if key == '_stripAt': continue
         hit = [m for m in mods if (m['src'] == key if isinstance(key, str) else m['src'] == 'passive' and m['label'].endswith(f'(skill {key})'))]
+        if not hit and rule.get('drop'): continue  # already gone (a gear copy, dropped above)
         assert hit, (name, key)
         for m in hit:
             if rule.get('label'): m['label'] = f"{rule['label']} (skill {key})"
             if rule.get('strip'): m['fx'] = [e for e in m['fx'] if e['k'] not in rule['strip']]
             if rule.get('fx'): m['fx'] = [dict(e) for e in rule['fx']]  # the effects, written out by hand
+            if rule.get('norm'):  # one effect per target part: the plain effect if listed, else what the switch gives
+                tm = {}
+                for e in m['fx']:
+                    if e['k'] != 'on': tm.setdefault(e['at'], dict(e))
+                for e in m['fx']:
+                    for g in (e.get('gives') or []) if e['k'] == 'on' else []: tm.setdefault(g['at'], dict(g))
+                m['fx'] = [{k: v for k, v in e.items() if k != 'off'} for e in tm.values()]
+            if rule.get('nomax'): m.pop('max', None); m.pop('stack', None)
         if rule.get('drop'):
             mods[:] = [m for m in mods if m not in hit]; continue
         for m in hit:
@@ -303,6 +397,8 @@ def apply_stacks(name, mods, tf):
             for k in rule.get('one') or []:  # the same effect listed twice (two linked skills): keep one
                 first = next(i for i, e in enumerate(m['fx']) if e['k'] == k)
                 m['fx'] = [e for i, e in enumerate(m['fx']) if e['k'] != k or i == first]
+                # and its value-setters: the kept copy already takes its value by star
+                m['fx'] = [e for e in m['fx'] if not (e['k'] == 'on' and e.get('gives') and all(g['k'] == k for g in e['gives']))]
             if 'stk' not in rule: continue  # a value fix only (Hilda UW by star)
             m['stk'] = dict(rule['stk'])
             if rule.get('by'): m['capBy'] = rule['by']
@@ -310,6 +406,71 @@ def apply_stacks(name, mods, tf):
             caps = [*m['stk'].values()] + [b['add'] + max(m['stk'].values()) for b in rule.get('by', []) if 'add' in b] \
                 + [max(b['set']) if isinstance(b['set'], list) else b['set'] for b in rule.get('by', []) if 'set' in b]
             m['max'] = max(caps)
+    # Effects gated on a UW/UT star (condition 'skill level' = that gear's op for one star): six ops, one per star, of
+    # which one applies. They were counted all at once, with or without the gear (Kasel S4: 30% x6 = 180% non-hero
+    # DMG). Merge each set into one effect on the gear row, valued by the gear's star.
+    for m in mods:
+        keep, sets = [], {}
+        for e in m['fx']:
+            if not e.get('gear') or e['k'] in ('on', 'disable'): keep.append(e); continue
+            key = (e['gear'][0], e['k'], e.get('slot'), e.get('skill'), e.get('part'), e.get('type'), e.get('who'))
+            sets.setdefault(key, []).append(e)
+        m['fx'] = keep
+        for (src, *_), es in sets.items():
+            by = {x['gear'][1]: x for x in es}
+            base = dict(by[max(by)]); base.pop('gear', None); base.pop('cond', None)
+            base['vs'] = [by[k]['v'] if k in by else 0 for k in range(6)]
+            g = next((x for x in mods if x['src'] == src), None)
+            if g is None:
+                info = (tf.get('uw') if src == 'uw' else (tf.get('uts') or {}).get(src[2:])) or {}
+                g = {'src': src, 'fx': [], 'label': f"{src.upper()} {info.get('name', '')}: {re.sub(r'\[[0-9a-fA-F]{6}\]|\[-\]', '', info.get('description', ''))}"}
+                mods.append(g)
+            g['fx'].append(base)
+    mods[:] = [m for m in mods if m['fx'] or m.get('raisesCap') or m['src'] != 'passive']
+    # One debuff switched on once per skill or form (Hilda T3 S4 light: M.DMG taken +2% per [Void] stack, from three skills)
+    # is one effect: identical switched-on values in one row count once.
+    held = {e['at'] for m in mods for e in m['fx'] if e['k'] != 'on'}
+    for m in mods:
+        seen, fx = set(), []
+        for e in m['fx']:
+            if e['k'] == 'on' and e.get('gives') and not any(g['at'] in held for g in e['gives']):
+                key = tuple((g['k'], g.get('v'), g.get('type'), g.get('who')) for g in e['gives'])
+                if key in seen and all(g.get('v') for g in e['gives']): continue
+                seen.add(key)
+            fx.append(e)
+        m['fx'] = fx
+    # One row per effect. A skill that links another copies its effects, and the linked skill has its own row too,
+    # so ticking every row counted some buffs twice or more. Keep each effect on one row: the row that stacks it, a
+    # hand-checked gear row, the skill's own row when it is on by default, a perk or gear row, its own row, the first.
+    own_no = lambda m: (lambda x: int(x.group(1)) if x else None)(re.search(r'\(skill (\d+)\)$', m['label']))
+    def rank(m, e):
+        sk = int(e['at'].split(':')[0])
+        if e['k'] in (m.get('stk') or {}): return 0
+        if re.match(r'(uw|ut\d)$', m['src']) and (STACKS.get(name) or {}).get(m['src'], {}).get('norm'): return 1
+        if m['src'] == 'passive' and own_no(m) == sk and sk not in OFF_BY_DEFAULT: return 2
+        if m['src'] != 'passive': return 3
+        if own_no(m) == sk: return 4
+        return 5
+    best = {}
+    for mi, m in enumerate(mods):
+        for e in m['fx']:
+            if e['k'] in ('on', 'disable') or e.get('off'): continue
+            key = (e['at'], e['k'])
+            r = (rank(m, e), mi)
+            if key not in best or r < best[key]: best[key] = r
+    for mi, m in enumerate(mods):
+        m['fx'] = [e for e in m['fx'] if e['k'] in ('on', 'disable') or e.get('off') or best[(e['at'], e['k'])][1] == mi]
+    mods[:] = [m for m in mods if m.get('raisesCap') or m['src'] != 'passive' or any(e['k'] not in ('disable',) for e in m['fx'])]
+    # Gear values by star. A UW/UT has one op per star (91002510..91002515); the effects are read from the 5-star op.
+    # Where the op's one changing number differs by star, the effect takes those six values (Gau UT2 Crit DMG 20-50%).
+    for m in mods:
+        if not re.match(r'(uw|ut\d)$', m['src']): continue
+        for x in m['fx']:
+            f = star_factors(x['at'])
+            if not f: continue
+            for e in [x] + list(x.get('gives') or []) if x['k'] == 'on' else [x]:
+                if 'vs' in e or not isinstance(e.get('v'), (int, float)) or not e['v'] or e['k'] in ('on', 'extraHit', 'disable'): continue
+                e['vs'] = [round(e['v'] * k, 6) for k in f]
     return mods
 
 def hero_mods(idx, c, tf, skills):

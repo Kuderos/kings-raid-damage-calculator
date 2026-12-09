@@ -176,6 +176,10 @@ class Mods:
                 continue
             if skill in OTHER_ALLY and e.get('who') == 'team': e['who'] = 'other'
             if o['ConditionType']: e['cond'] = COND.get(o['ConditionType'], f'condition {o["ConditionType"]}')
+            if o['ConditionType'] == 17:  # 'skill level': only while this UW/UT op (its star) is equipped
+                cv = [num(self.sv(v)) for v in (o.get('ConditionValue') or [])]
+                g = int(cv[0]) if cv and cv[0] else 0
+                if 90000000 <= g < 92000000: e['gear'] = ['uw' if g < 91000000 else f'ut{g // 10 % 10}', g % 10]
             d = o.get('DurationMs') or 0
             if 0 < d < PERM: e['dur'] = d / 1000
             e['at'] = f"{skill}:{o['OperationNo']}"  # which operation this is, so a ModSkillEnabled can find it
