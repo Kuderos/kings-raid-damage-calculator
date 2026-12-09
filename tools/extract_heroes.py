@@ -48,23 +48,41 @@ def ops(skill):
 used_types = set()
 # Damage flags sit in Value[2] as one 'A|B|C' string; the tables spell it both IgnoreDefence and IgnoreDefense.
 ignores_def = lambda vals: any(f in ('IgnoreDefence', 'IgnoreDefense') for v in vals[2:3] if isinstance(v, str) for f in v.split('|'))
+# Damage worth a share of the hero's own stat: $ByMaxHp(50) is 5% of Max HP, $ByPhysicalDefense(1000) 100% of P.DEF,
+# $ByMagicalDefense(2000) 200% of M.DEF (per thousand; checked against Clause S2, Jane S4, Nicky S2, Ricardo T3 S1 text).
+STAT_DMG = {'MaxHp': 'hp', 'PhysicalDefense': 'pdef', 'MagicalDefense': 'mdef'}
+def stat_term(v):
+    m = re.fullmatch(r'\$By(MaxHp|PhysicalDefense|MagicalDefense)\((\d+)\)', str(v or ''))
+    return (STAT_DMG[m.group(1)], int(m.group(2)) / 1000) if m else None
+STAT_HITS = {('Jane', 2546): 5}  # Jane S4 coffin: 5% of Max HP every sec for 5 sec
+FIXED_DMG = {8: 'phys', 9: 'magic'}  # Get*Damage: one fixed amount, here only when it's a stat share
 def damage_ops(skill):
     res = []
     for op in ops(skill):
-        if op['Type'] not in DMG: continue
         vals = [sv(v) for v in (op.get('Value') or [])]
-        ratio, flat = num(vals[0] if vals else None), num(vals[1] if len(vals) > 1 else None)
+        if op['Type'] in FIXED_DMG:
+            st = stat_term(vals[0] if vals else None)
+            if not st: continue
+            ratio, flat = 0, 0
+        elif op['Type'] not in DMG: continue
+        else:
+            ratio, flat = num(vals[0] if vals else None), num(vals[1] if len(vals) > 1 else None)
+            st = stat_term(vals[1] if len(vals) > 1 else None)
         if ratio is None: continue
         # State damage (Type 16): Value = [ratio, flat, flags, stack source, ratio per stack]. The game text writes it
         # ((ratio + perStack * Stacks) / 10)% of ATK; the source is a state name or a skill index (own stacks).
         ps = num(vals[4]) if op['Type'] == 16 and len(vals) > 4 else None
-        if not ratio and not flat and not ps: continue  # not ATK-based (% of max HP...): nothing to compute
+        if not ratio and not flat and not ps and not st: continue  # not ATK- or stat-based (% of target HP...)
         vf = op.get('ValueFactor') or []
         fac = lambda i: [vf[2 * i], vf[2 * i + 1]] if len(vf) > 2 * i + 1 and vf[2 * i + 1] else None
         rf, ff = fac(0), fac(1)
         for f in (rf, ff):
             if f and f[0] != 9999: used_types.add(f[0])
-        d = {'skill': skill, 'op': op['OperationNo'], 'kind': DMG[op['Type']], 'r': ratio, 'rf': rf, 'f': flat or 0, 'ff': ff}
+        d = {'skill': skill, 'op': op['OperationNo'], 'kind': FIXED_DMG.get(op['Type']) or DMG[op['Type']], 'r': ratio, 'rf': rf, 'f': flat or 0, 'ff': ff}
+        if st:
+            d['stat'], d['sr'] = st
+            if not ratio and not ff: d['_late'] = 1  # new in this build: listed last so saved part numbers hold
+        if any('NoCritical' in str(v).split('|') for v in vals[1:4]): d['nc'] = 1
         if ignores_def(vals): d['ign'] = 1   # the hit skips DEF (damage flag in the operation's values)
         if op.get('ConditionType'): d['cond'] = 1      # only fires while a condition holds (marks, HP, enemy count...)
         if 7 in (op.get('Flags') or []): d['off'] = 1   # OperationFlag.Disabled: off until a perk/UT switches it on
@@ -700,6 +718,10 @@ for idx, c in sorted(rb.creatures_by_index.items()):
         family = [si] + [x for x in (c.get('ExtraSkill') or []) + sum([c.get(f'LinkedSkillIndex{k}') or [] for k in range(1, 6)], [])
                          if x // 10 == si // 10 and x != si]
         dmg = [d for s in dict.fromkeys(family) for d in damage_ops(s)]
+        # T3 perks that add a hit worth a share of a stat (Ricardo T3 S1 dark: +200% of M.DEF): ops 600HHS0 (light), 600HHS1 (dark)
+        for k, side in ((0, 'light'), (1, 'dark')):
+            for d in damage_ops(60000000 + idx * 100 + slot * 10 + k):
+                if d.get('stat'): d.update({'perk': f'T3 S{slot} {side}', 'cond': 1, '_late': 1}); dmg.append(d)
         dots = [d for s in dict.fromkeys(family) for d in dot_ops(s)]
         if not dmg and not dots: continue
         sk = (text_files.get(name) or {}).get('skills', {}).get(str(slot)) or hj.get('skills', {}).get(str(slot), {})
@@ -709,6 +731,13 @@ for idx, c in sorted(rb.creatures_by_index.items()):
         # A plain hit worth exactly a stacking part's per-stack ratio is the skill text's "{3}" number, not a hit (Laudia S3).
         per = {o['ps'] for o in dmg if o.get('ps')}
         dmg = [o for o in dmg if not (o['kind'] != 'state' and not o['f'] and not o['ff'] and o['r'] in per and not o.get('ps'))]
+        for o in dmg:
+            if o.get('stat') and o.get('off') and 'perk' not in o:  # switched on by a T3 perk (Morrah S2: T3 S2 dark)
+                for k, side in ((0, 'light'), (1, 'dark')):
+                    pid = 60000000 + idx * 100 + slot * 10 + k
+                    if any(OPN.get(x['Type']) == 'ModSkillEnabled' and [num(sv(v)) for v in (x.get('Value') or [])[:2]] == [o['skill'], o['op']] for x in ops(pid)):
+                        o['perk'] = f'T3 S{slot} {side}'; o['cond'] = 1
+            if o.get('stat') and (name, o['skill']) in STAT_HITS: o['n'] = STAT_HITS[(name, o['skill'])]
         late = [o for o in dmg if o.pop('_late', None)]
         dmg = [o for o in dmg if o not in late] + dots + late  # after the direct parts, so saved part indices keep pointing at the same parts
         bk = books(c.get(f'SkillExtend{slot}'), si)

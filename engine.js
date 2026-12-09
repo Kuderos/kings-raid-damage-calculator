@@ -152,14 +152,15 @@
     const selfish = o.st === 'self' || /same (?:target|enemy)/i.test(s.desc || '');
     return { ps: o.ps / 1000, source: o.st, start: Math.max(0, +p.stacks || 0), grow: p.grow == null || p.grow === '' ? selfish : !!+p.grow, growDefault: selfish };
   };
-  function heroSkill(D, p) {
+  // stats: the hero's P.DEF, M.DEF and Max HP (the modifier card's fields), for parts worth a share of one (Clause S2)
+  function heroSkill(D, p, stats = {}) {
     const h = D.heroes.find(x => x.name === p.hero), s = h && h.skills.find(x => x.slot === +p.slot);
     if (!s) return null;
     const o = s.ops[Math.min(+p.op || 0, s.ops.length - 1)], L = Math.max(1, Math.min(200, +p.level || 1)), sf = h.stars[Math.max(1, Math.min(5, +p.stars || 5)) - 1];
     const sc = (v, fac) => !fac ? v : v + fl(fl(fac[1] * (fac[0] === 9999 ? L * 1000 : (D.factors[fac[0]] || [])[L] || 0) / 1000) * sf / 1000);
     // Books are per part in the game tables (part 0 = the whole skill); older data has only the skill's list.
     const hits = Math.max(1, +p.hits || 1), bl = o.bk || s.books, books = +p.book > 0 ? (bl[+p.book - 1] || 0) : 0;
-    const ratio = sc(o.r, o.rf) / 1000, flat = sc(o.f, o.ff);
+    const ratio = sc(o.r, o.rf) / 1000, flat = sc(o.f, o.ff) + (o.stat ? fl((o.sr || 0) * (+stats[o.stat] || 0)) : 0);
     // Stacking parts: each hit deals (ratio + perStack × stacks on the target). stacks = the count at the first hit;
     // grow = each hit of this part adds one before the next (Laudia's blades). Default grow: the part's own stacks, or
     // skill text about hitting "the same target/enemy".
@@ -169,7 +170,7 @@
     // flags from the tables: ign = the part skips DEF; cond = it only fires while a condition holds (marks, HP...)
     // dot = damage over time: each tick is one hit, ticks can't crit (NoCritical in the tables), 'Continuous DMG' boosts it
     return { hero: h, skill: s, part: o, perHit: { ratio: byHit ? byHit[0] : ratio, flat }, ratio: total, flat: flat * hits, hits, books,
-      ignoresDef: !!o.ign, conditional: !!o.cond, dot: !!o.dot, stack: st, byHit, base: ratio };
+      ignoresDef: !!o.ign, conditional: !!o.cond, dot: !!o.dot, noCrit: !!o.nc, stat: o.stat || null, stack: st, byHit, base: ratio };
   }
 
   /* Hero modifiers (perks, UW, UT, passives) read from the game's operations by tools/hero_mods.py.
