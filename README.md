@@ -50,11 +50,12 @@ The line values come from the game tables (EquipOptionTable 8101-8147 and their 
 ## Hero picker
 
 The hero picker fills in a skill's ratio and flat damage from the game's skill
-tables: 101 heroes and 284 damage skills, exact for any hero level and star grade.
-Its data, `heroes.js`, comes from the game's tables, decoded with faber's
-[kingsraid-table-data](https://github.com/faberuser/kingsraid-table-data). To rebuild
-it after a data update, run
-`python tools/extract_heroes.py <path to kingsraid-table-data> heroes.js`.
+tables: 103 heroes and 288 damage skills, exact for any hero level and star grade.
+Its data, `heroes.js`, comes from SPRK's tables and skill text; the rebuild command
+is in [SPRK_DATA_NOTES.md](SPRK_DATA_NOTES.md).
+
+Hero portraits (`portraits/`) and perk, UW and UT icons (`icons/`) are from faber's
+[kingsraid-data](https://github.com/faberuser/kingsraid-data) assets.
 
 Hit counts are read from the skill text where it gives one; skills that don't say
 default to 1 hit, so check that field.
