@@ -145,8 +145,11 @@ Arena (PvP).
 
 ### Open questions
 
-- **Gear values set on active skill parts:** most now take their star values from the per-star ops. 272 gear effects
-  still have one value at every star; most are fixed in the text too (for example "+50% DMG"), but not all were checked.
+- **Viska UW counted once:** the Soul debuff (M.DMG taken 25-60%) is listed under the S1 forms and again under skill
+  4346, set off by an S4 perk op. The UW text describes one debuff, so the calculator counts it once. If the two
+  copies stack in game, Viska is under-counted by up to 60%.
+- **Gear effects with one value:** about 150 still have one value at every star. Their texts give that part a fixed
+  number; the star changes something the calculator doesn't model (duration, mana, a stack cap, ATK Spd).
 - **Ten effects still marked "skill level"** (Priscilla, Crow, Shamilla, Seria, Lilia, Kara, Glenwys S4) are gated on
   something other than a gear star; they count as always on.
 - **Erze "[Soaking Blood] per stack":** +25% DMG dealt ×6, which the S4 text doesn't describe.
@@ -289,6 +292,15 @@ effect kind, a cap; any other effect of the same passive counts once. Gear that 
     effect now sits on one row; passives that only a UW/UT turns on stay on that gear row.
   - **Kibera's UW:** you equip one of three swords. The row has a sword picker (default Veil); Night Sky and Veil were
     counted together before.
+  - **Gear values written into skill parts (2026-12-09):** a gear also sets or adds to a skill part's value per star
+    (`SetSkill`, `SetSkillValue`, `ModSkill`, `ModSkillValue`). 92 effects kept the skill's own value at every star:
+    Isolet UT3 P.DMG taken 10% (25% at 5★), Crow UW ATK/Crit DMG 30% (75%), Viska UW 10% (25-60%). They now follow
+    the star, and so do the passive-row copies the gear switches on (60 more). Where a gear both switched a part on and
+    set its value, both counted (Gau UT2 Crit DMG 70% at 5★, 40% at 0★); the set value wins now.
+  - **Copies of switched-on parts:** a part a gear or perk switches on was copied onto every row linking it, so all
+    rows ticked counted it up to four times (Ezekiel S1 Crit DMG, Scarlet penetration, Taily S2 ATK, Shea, Annette).
+    One copy now. Viska UT4's five per-Soul ops (1-5 Souls) were summed; it's one effect, up to 5 stacks. Glenwys
+    UT4's buff counted 60% Crit DMG without the UT4; it's on the UT4 row now, for Glenwys herself.
   - **Shared counters:** Artemia's four Blessings of Light rows are one state, capped at 10 (was up to 40). Debuffs
     switched on per skill or form count once (Priscilla T3 S2 dark 30%, was 120%; Hilda T3 S4 light 2% per Void stack).
 - **Skills switching other skills off (fixed, all heroes):** `EnablePassiveSkill …, False` is now read as "turns off that
