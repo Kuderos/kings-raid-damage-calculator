@@ -142,3 +142,13 @@ Lucikiel S2 Annihilation Wave: hits 2 -> 1
 Isaiah S1 Light of Salvation: hits 1 -> 5
 Valance S3 Ultimate Laser Cannon – NCE: hits 7 -> 1
 ```
+
+## Stacking damage parts (2026-12-09)
+
+State damage operations (Type 16) carry `Value = [ratio, flat, flags, stack source, ratio per stack]`; the game text
+writes them `((ratio + perStack * Stacks) / 10)% of ATK`. The extractor now keeps the per-stack ratio as `ps` and the
+source as `st` (`self` when the source is the part's own skill, so each hit adds a stack: Laudia S3, Reina S1).
+44 parts stack. 12 parts that deal damage only per stack (Cleo's Burn, Riheet/Ripine's Curse, Hilda S3) were skipped
+before and are listed last now. Five plain "hits" that were really the text's per-stack number were dropped: Laudia S3
+(7.7%), Pansirone S3 (30%) and S4 (92%), Ripine S1 (15%) and S3 (25%).
+Laudia S3's 30 blades on one target: 4,042.5% of ATK (0 to 29 stacks) instead of 693%.

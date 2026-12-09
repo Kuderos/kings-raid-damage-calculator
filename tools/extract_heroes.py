@@ -55,7 +55,10 @@ def damage_ops(skill):
         vals = [sv(v) for v in (op.get('Value') or [])]
         ratio, flat = num(vals[0] if vals else None), num(vals[1] if len(vals) > 1 else None)
         if ratio is None: continue
-        if not ratio and not flat: continue  # not ATK-based (% of max HP, bursting a stacked state): nothing to compute
+        # State damage (Type 16): Value = [ratio, flat, flags, stack source, ratio per stack]. The game text writes it
+        # ((ratio + perStack * Stacks) / 10)% of ATK; the source is a state name or a skill index (own stacks).
+        ps = num(vals[4]) if op['Type'] == 16 and len(vals) > 4 else None
+        if not ratio and not flat and not ps: continue  # not ATK-based (% of max HP...): nothing to compute
         vf = op.get('ValueFactor') or []
         fac = lambda i: [vf[2 * i], vf[2 * i + 1]] if len(vf) > 2 * i + 1 and vf[2 * i + 1] else None
         rf, ff = fac(0), fac(1)
@@ -65,6 +68,10 @@ def damage_ops(skill):
         if ignores_def(vals): d['ign'] = 1   # the hit skips DEF (damage flag in the operation's values)
         if op.get('ConditionType'): d['cond'] = 1      # only fires while a condition holds (marks, HP, enemy count...)
         if 7 in (op.get('Flags') or []): d['off'] = 1   # OperationFlag.Disabled: off until a perk/UT switches it on
+        if ps:
+            d['ps'] = ps; src = str(vals[3])
+            d['st'] = 'self' if src == str(skill) else src   # self: each hit of this part adds a stack (Laudia's blades)
+            if not ratio and not flat: d['_late'] = 1         # new in this build: listed last so saved part numbers hold
         res.append(d)
     return res
 
@@ -294,7 +301,11 @@ for idx, c in sorted(rb.creatures_by_index.items()):
         desc = TAGS.sub('', sk.get('description', ''))
         hits = hit_count(desc)
         if text_files: reconcile(dmg, desc)
-        dmg += dots  # after the direct parts, so saved part indices keep pointing at the same parts
+        # A plain hit worth exactly a stacking part's per-stack ratio is the skill text's "{3}" number, not a hit (Laudia S3).
+        per = {o['ps'] for o in dmg if o.get('ps')}
+        dmg = [o for o in dmg if not (o['kind'] != 'state' and not o['f'] and not o['ff'] and o['r'] in per and not o.get('ps'))]
+        late = [o for o in dmg if o.pop('_late', None)]
+        dmg = [o for o in dmg if o not in late] + dots + late  # after the direct parts, so saved part indices keep pointing at the same parts
         bk = books(c.get(f'SkillExtend{slot}'), si)
         skills.append({'slot': slot, 'name': sk.get('name', f'S{slot}'), 'hits': hits or 1, **({'hitsUnknown': 1} if not hits and 'times' in desc else {}),
                        'books': [round(sum(bk[:i + 1]), 4) for i in range(len(bk))], 'ops': dmg, 'desc': desc[:600]})
