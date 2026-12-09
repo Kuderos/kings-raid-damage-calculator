@@ -93,12 +93,17 @@ The line values come from the game tables (EquipOptionTable 8101-8147 and their 
 ## Hero picker
 
 The hero picker fills in a skill's ratio and flat damage from the game's skill
-tables: 103 heroes and 295 damage skills, exact for any hero level and star grade.
+tables: 103 heroes and 294 damage skills, exact for any hero level and star grade.
 Its data, `heroes.js`, comes from SPRK's tables and skill text; the rebuild command
 is in [SPRK_DATA_NOTES.md](SPRK_DATA_NOTES.md).
 
 Hero portraits (`portraits/`) and perk, UW and UT icons (`icons/`) are from faber's
 [kingsraid-data](https://github.com/faberuser/kingsraid-data) assets.
+
+The result card shows the **whole skill** first: every part of the skill, one cast, each
+with its own hit count (a DoT counts one application). Conditional parts, alternative
+versions of the main hit and parts a perk or UT has to switch on start unticked; tick the
+ones that happen in your fight. Below it is the picked part, with the step-by-step details.
 
 Hit counts are read from the skill text where it gives one; skills that don't say
 default to 1 hit, so check that field.
