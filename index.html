@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>King's Raid Damage Calculator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday game tool, dense but friendly: a raid war-room ledger
+   IDEA the damage counter that pops over a raid boss, built up hit by hit
+   PICTURE the live final damage drawn huge, with a ladder of bars climbing step by step to it
+   COLOUR crimson banner #a3122a, white panels, gold #e3a012 marks the result; night ground #150b0e
+   TYPE Cinzel 700 for titles and the big number, Inter for everything else
+   LAYOUT laptop: inputs left, sticky result card right; phone: title, slim sticky result, inputs */
+:root{color-scheme:light dark;--bg:light-dark(#f6f3f1,#150b0e);--panel:light-dark(#fff,#21141a);--ink:light-dark(#1d1215,#f3e9ea);--mute:light-dark(#6c5a5f,#b9a5aa);--line:light-dark(#e6dcdc,#3a272e);--red:#a3122a;--red2:light-dark(#a3122a,#e0485f);--gold:#e3a012;--gold2:light-dark(#9a6a00,#f2c14e);--field:light-dark(#fbf8f7,#1a1014)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:Cinzel,Georgia,serif;letter-spacing:-.01em;line-height:1.05}
+h1{font-size:clamp(26px,4vw,40px);margin:0;text-wrap:balance}
+h2{font-size:20px;margin:0 0 12px}
+h3{font-size:13px;margin:14px 0 6px;color:var(--mute);font-weight:600}
+.top{background:var(--red);color:#fff;padding:20px max(4vw,16px) 0}
+.top .row{display:flex;flex-wrap:wrap;gap:12px;align-items:end;justify-content:space-between;max-width:1280px;margin:0 auto}
+.top p{margin:4px 0 0;opacity:.85;font-size:14px}
+.acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.acts select{width:auto;min-height:40px}
+button,.btn{font:600 14px Inter,sans-serif;min-height:40px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+.top button{background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.35)}
+button:hover{filter:brightness(1.08)}button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offset:1px}
+nav{display:flex;gap:4px;max-width:1280px;margin:16px auto 0;overflow-x:auto}
+nav a{color:#fff;text-decoration:none;padding:10px 16px;border-radius:8px 8px 0 0;font-weight:600;white-space:nowrap;opacity:.8}
+nav a[aria-current]{background:var(--bg);color:var(--ink);opacity:1}
+main{max-width:1280px;margin:0 auto;padding:20px max(4vw,16px) 60px}
+.view{display:none}.view.on{display:block}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,380px);gap:20px;align-items:start}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:16px}
+.fields{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px 12px}
+.fld{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--mute)}
+.u{position:relative;display:block}
+input,select{font:16px Inter,sans-serif;width:100%;min-height:40px;padding:6px 10px;border:1px solid var(--line);border-radius:7px;background:var(--field);color:var(--ink);font-variant-numeric:tabular-nums}
+.u[data-unit]::after{content:attr(data-unit);position:absolute;right:10px;top:50%;transform:translateY(-50%);color:var(--mute);font-size:13px;pointer-events:none}
+.u[data-unit] input{padding-right:26px}
+.res{position:sticky;top:12px}
+.res .card{border-top:4px solid var(--gold)}
+.lbl{font-size:13px;color:var(--mute)}
+.big{font-size:clamp(34px,4.4vw,50px);color:var(--red2);margin:2px 0 4px;white-space:nowrap}
+.kv{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+.kv b{display:block;font-size:18px;white-space:nowrap}
+.ladder{display:grid;gap:5px;margin-top:10px}
+.lad{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;font-size:13px}
+.lad .bar{grid-column:1/-1;height:8px;border-radius:4px;background:var(--line);overflow:hidden}
+.lad .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--red),var(--gold));border-radius:4px;transition:width .35s}
+.lad span:nth-child(2){font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--mute)}
+.scroll{overflow-x:auto;position:relative}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:5px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-size:12px;color:var(--mute);font-weight:600}
+.team input{min-width:84px;min-height:34px;font-size:14px;padding:4px 6px;text-align:right}
+td.num{font-variant-numeric:tabular-nums}
+.out{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px 12px;margin-top:12px;padding-top:12px;border-top:1px dashed var(--line)}
+.out div{font-size:13px;color:var(--mute)}.out b{display:block;color:var(--ink);font-size:17px;white-space:nowrap}
+.out .hi b{color:var(--red2)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px;align-items:start}
+.cols .card{margin:0}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chips button{min-height:34px;font-size:13px}
+.note{font-size:13px;color:var(--mute);margin:8px 0 0}
+.fig{position:relative;height:360px}.fig svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:12px Inter,sans-serif;fill:var(--mute);paint-order:stroke;stroke:var(--panel);stroke-width:4px}
+.legend{display:grid;gap:4px;margin-top:10px}
+.legend div{display:grid;grid-template-columns:14px minmax(0,1fr) auto auto;gap:10px;align-items:center;font-size:14px;padding:4px 6px;border-radius:6px}
+.legend div.best{background:color-mix(in srgb,var(--gold) 18%,transparent)}
+.legend i{width:14px;height:4px;border-radius:2px}
+.legend span:last-child,.legend span:nth-child(3){font-variant-numeric:tabular-nums;white-space:nowrap}
+input[type=range]{accent-color:var(--red);padding:0}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;border-radius:0;min-height:38px}.seg button[aria-pressed=true]{background:var(--red);color:#fff}
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);width:min(640px,94vw);padding:18px}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+textarea{width:100%;min-height:200px;font:13px ui-monospace,Consolas,monospace;background:var(--field);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px}
+ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+@media (max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}.res{position:sticky;top:0;z-index:5;order:-1}.res .card{margin:0 0 12px}.res .more{display:none}.res.open .more{display:block}}
+@media (max-width:600px){.fields{grid-template-columns:repeat(2,minmax(0,1fr))}.top{padding-top:14px}.kv b{font-size:16px}}
+@media (prefers-reduced-motion:reduce){.lad .bar i{transition:none}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="row">
+    <div><h1>King's Raid Damage Calculator</h1><p>Built on Dunavin's v1.3 sheet, with the game's damage formula from faber's research.</p></div>
+    <div class="acts">
+      <select id="build" aria-label="Saved builds" style="min-width:170px"></select>
+      <button id="saveB">Save build</button><button id="undo" disabled>Undo</button><button id="reset">Reset</button><button id="io">Import / export</button>
+    </div>
+  </div>
+  <nav id="tabs"><a href="#damage">Damage</a><a href="#buffs">Support buffs</a><a href="#galgoria">Galgoria TM</a><a href="#about">About</a></nav>
+</header>
+
+<main>
+<section class="view" id="v-damage">
+  <div class="grid">
+    <div id="dmgIn"></div>
+    <aside class="res" id="res"><div class="card">
+      <div class="lbl" id="skName"></div>
+      <div class="big" id="rTotal" title=""></div>
+      <div class="lbl"><span id="rAfterL"></span> <b id="rAfter"></b> <button id="more" style="min-height:30px;font-size:12px;margin-left:6px" aria-expanded="false">Details</button></div>
+      <div class="more">
+        <div class="kv" id="rKv"></div>
+        <div class="ladder" id="ladder" aria-label="How the damage builds up"></div>
+      </div>
+    </div></aside>
+  </div>
+</section>
+
+<section class="view" id="v-buffs"><div class="cols" id="buffIn"></div></section>
+
+<section class="view" id="v-galgoria">
+  <div class="card">
+    <h2 id="gTitle">Galgoria TM enchant mixes over a fight</h2>
+    <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-bottom:12px">
+      <div class="seg" role="group" aria-label="Damage type"><button data-kind="phys">Assassin / Warrior / Archer</button><button data-kind="magic">Wizard / Mechanic</button></div>
+      <label class="fld" style="flex:1 1 220px">Fight time: <b id="gT" style="color:var(--ink)"></b><input type="range" id="gTime" min="15" max="360" step="5"></label>
+    </div>
+    <div class="fig"><svg id="gSvg" role="img" aria-label="Damage per TM mix over time"></svg></div>
+    <div class="legend" id="gLeg"></div>
+    <p class="note">Uses your Damage tab setup. Times are when the hit lands; the 2.5%/200s pieces stop counting after 200 s.</p>
+  </div>
+  <div class="card"><h2>TM bonuses</h2><div class="fields" id="gIn"></div></div>
+</section>
+
+<section class="view" id="v-about">
+  <div class="cols">
+    <div class="card"><h2>What changed from the sheet</h2>
+      <p>The v1.3 sheet's hidden "Formula Module" was ported first and checked against the sheet's own results (114 values, all equal). The damage maths then follows faber's reading of the game client, <a href="https://github.com/faberuser/sprk/blob/main/docs/damage-formula.md">sprk: damage formula</a>, and matches its worked example to the point. Percentages are typed as percentages (32 for 32%), results update live, and your numbers stay in this browser.</p>
+      <h3>Game formula changes</h3><ul class="q" id="formula"></ul>
+      <h3>Fixed sheet bugs</h3><ul class="q" id="quirks"></ul>
+      <h3>Left out</h3><ul class="q"><li>The hidden WB1 artifact comparison: its damage figures were typed in by hand for one Laudia build, so they can't follow your inputs.</li><li>The unused "%DMG on World Boss" box, which no formula read.</li></ul>
+    </div>
+    <div class="card"><h2>World boss reference</h2><div id="bossRef"></div>
+      <h3>Original changelog</h3>
+      <ul class="q"><li>1.0: full revamp</li><li>1.0.1–1.0.8: Lewisia stacks, Mediana and May ATK buffs, TM and artifact graphs, penetration and DEF calculators, Kasel AA values</li><li>1.1–1.2: sheet reset script, new layout, ATK⇄CDMG comparison</li><li>1.3: 4-man comparison, knights in the skill script</li></ul>
+      <p class="note">Original sheet by Dunavin. Values shown on first load are the sheet's example build.</p>
+    </div>
+  </div>
+</section>
+</main>
+
+<dialog id="dlg"><h2>Import / export</h2>
+  <p class="note">Copy this to keep or share your setup. Paste one in and press Load to restore it.</p>
+  <textarea id="ioTxt" spellcheck="false"></textarea>
+  <div class="acts" style="margin-top:10px"><button id="ioCopy">Copy</button><button id="ioLoad">Load</button><button id="ioClose">Close</button></div>
+  <p class="note" id="ioMsg"></p>
+</dialog>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="heroes.js"></script>
+<script src="engine.js"></script>
+<script>
+{
+const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const KEY = 'kr-calc-v2', BKEY = 'kr-calc-builds';
+const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+const merge = (d, s) => { if (s == null || typeof d !== typeof s) return d; if (Array.isArray(d)) return d.map((v, i) => merge(v, s[i])); if (typeof d === 'object') { for (const k in d) d[k] = merge(d[k], s[k]); return d; } return s; };
+// Saves from before books had their own field kept books inside Skill power.
+function load(v) { const s = merge(KR.defaults(), v); if (v && v.hit && !('bookPower' in v.hit)) s.hit.bookPower = 0; return s; }
+let S = load(window.claude?.hot?.data?.S || store.get(KEY)), R, hist = [];
+window.claude?.hot?.snapshot?.(() => ({ S }));
+
+const get = p => p.split('.').reduce((o, k) => o[k], S);
+const set = (p, v) => { const ks = p.split('.'), last = ks.pop(); ks.reduce((o, k) => o[k], S)[last] = v; };
+const fmt = (n, d = 2) => { const a = Math.abs(n); for (const [v, s] of [[1e12, 'T'], [1e9, 'B'], [1e6, 'M']]) if (a >= v) return (n / v).toFixed(d) + s; return Math.round(n).toLocaleString('en-US'); };
+const full = n => Math.round(n).toLocaleString('en-US');
+const pc = (v, d = 2) => +(v * 100).toFixed(d) + '%';
+const toast = m => { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 1800); };
+
+/* field builders: kind pct shows ×100 with a % unit; mult and num are raw */
+const f = (p, label, kind = 'num') => { const v = get(p), shown = kind === 'pct' ? +(v * 100).toFixed(4) : v;
+  return `<label class="fld">${esc(label)}<span class="u" ${kind === 'pct' ? 'data-unit="%"' : kind === 'mult' ? 'data-unit="×"' : ''}><input id="i-${p.replace(/\./g, '-')}" data-p="${p}" data-k="${kind}" inputmode="decimal" value="${esc(shown)}"></span></label>`; };
+const sel = (p, label, opts, lab = v => v === 0 ? 'Off' : (v > 0 ? '+' : '') + pc(v)) => `<label class="fld">${esc(label)}<select id="i-${p.replace(/\./g, '-')}" data-p="${p}" data-k="sel">${opts.map(o => `<option value="${o}" ${+get(p) === o ? 'selected' : ''}>${lab(o)}</option>`).join('')}</select></label>`;
+const opt = (p, label, opts) => `<label class="fld">${esc(label)}<select id="i-${p.replace(/\./g, '-')}" data-p="${p}" data-k="str">${opts.map(([v, l]) => `<option value="${v}" ${String(get(p)) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`;
+const yn = (p, label) => sel(p, label, [1, 0], v => v ? 'Yes' : 'No');
+const card = (title, body, extra = '') => `<div class="card"><h2>${title}</h2>${body}${extra}</div>`;
+const flds = (...xs) => `<div class="fields">${xs.join('')}</div>`;
+
+const HD = window.KR_HEROES;
+function pickCard() {
+  if (!HD) return '<p class="note">The hero data file did not load, so the hero picker is off. Type the skill values under Fine-tune.</p>';
+  const P = S.pick, h = HD.heroes.find(x => x.name === P.hero) || HD.heroes[0], s = h.skills.find(x => x.slot === +P.slot) || h.skills[0];
+  const classes = [...new Set(HD.heroes.map(x => x.class))].sort();
+  const heroSel = `<label class="fld">Hero<select id="i-pick-hero" data-p="pick.hero" data-k="str">${classes.map(c => `<optgroup label="${esc(c || 'Other')}">${HD.heroes.filter(x => x.class === c).sort((a, b) => a.name.localeCompare(b.name)).map(x => `<option ${x.name === h.name ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</optgroup>`).join('')}</select></label>`;
+  const part = o => `${o.kind === 'state' ? 'Effect' : 'Hit'}: ${+(o.r / 10).toFixed(1)}% ATK${o.f || o.ff ? ' + flat' : ''}`;
+  return flds(heroSel,
+      opt('pick.slot', 'Skill', h.skills.map(x => [String(x.slot), `S${x.slot} ${esc(x.name)}`])),
+      opt('pick.op', 'Damage part', s.ops.map((o, i) => [String(i), part(o)])),
+      f('pick.level', 'Hero level'), sel('pick.stars', 'Stars', [1, 2, 3, 4, 5], v => v + '★'),
+      sel('pick.book', 'Skill book', [0, 1, 2, 3].filter(i => !i || s.books[i - 1] != null), v => ['None', 'II', 'III', 'IV'][v]), f('pick.hits', 'Hits'))
+    + `<div class="out" id="pickOut"></div>
+     <details style="margin-top:8px"><summary class="lbl">Skill text</summary><p class="note">${esc(s.desc)}</p></details>`;
+}
+let fineOpen = false;
+function applyPick() {
+  const q = HD && KR.heroSkill(HD, S.pick); if (!q) return;
+  S.skill.name = `${q.hero.name} S${q.skill.slot} ${q.skill.name}`; S.skill.ratio = q.ratio; S.skill.flat = q.flat; S.hit.bookPower = q.books;
+  for (const [id, v] of [['i-skill-name', S.skill.name], ['i-skill-ratio', +(q.ratio * 100).toFixed(4)], ['i-skill-flat', q.flat], ['i-hit-bookPower', +(q.books * 100).toFixed(4)]]) { const el = document.getElementById(id); if (el && el !== document.activeElement) el.value = v; }
+}
+function buildDamage() {
+  const g = (pfx, rows) => rows.map(([k, l, kind]) => f(pfx + '.' + k, l, kind));
+  const T = KR.TEAM_COLS, team = `<div class="scroll"><table class="team"><thead><tr><th></th>${T.map(c => `<th>${c}</th>`).join('')}</tr></thead><tbody>${KR.TEAM_ROWS.map(([k, l, kind]) => `<tr><td>${l}</td>${T.map((_, i) => `<td>${f(`team.${k}.${i}`, '', kind).replace(/<label class="fld">|<\/label>/g, '')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  $('#dmgIn').innerHTML =
+    card('Skill', pickCard() + `<h3>This hit</h3>` + flds(opt('hit.type', 'Hit type', [['skill', 'Skill'], ['aa', 'Normal attack'], ['dot', 'DoT tick']]), yn('hit.crit', 'Crits'), yn('hit.ignoresDef', 'Ignores DEF'), f('hit.stacks', 'Stacks'))
+      + `<details id="fine" ${fineOpen || !HD ? 'open' : ''} style="margin-top:10px"><summary class="lbl">Fine-tune values (soul weapon, transcendence, custom skills)</summary>`
+      + flds(`<label class="fld">Skill<input id="i-skill-name" data-p="skill.name" data-k="text" value="${esc(S.skill.name)}"></label>`, f('skill.ratio', 'Skill ratio, % ATK', 'pct'), f('skill.flat', 'Flat damage'),
+      f('hit.bookPower', 'Skill power from books', 'pct'), ...(S.hit.type === 'aa' ? [] : [f('hit.skillPower', 'Other skill power', 'pct'), f('hit.skillPowerFlat', 'Skill power flat')]))
+      + `<p class="note">The picker fills these in; changing a picker field writes over them. Ratio and flat cover all hits. Books are skill-specific power (+10% / +15% / +25% for II / III / IV) and, unlike the Skill power stat, also count on normal attacks.</p></details>`)
+  + card('Hero ATK', `<h3>Weapon</h3>` + flds(...g('atk', [['base', 'Base ATK'], ['uw', 'Unique weapon ATK'], ['sw', 'Soul weapon ATK'], ['wRune', 'Weapon rune', 'pct']]))
+      + `<h3>Armor</h3>` + flds(...g('atk', [['a1Line', 'Primary line', 'pct'], ['a1Ench', 'Primary enchant', 'pct'], ['a1Rune', 'Primary rune', 'pct'], ['a2Line', 'Secondary line', 'pct'], ['a2Ench', 'Secondary enchant', 'pct'], ['a2Rune', 'Secondary rune', 'pct']]))
+      + `<h3>Unique treasures, accessory, orb</h3>` + flds(...g('atk', [['ut1', 'UT 1', 'pct'], ['ut2', 'UT 2', 'pct'], ['ut3', 'UT 3', 'pct'], ['ut4', 'UT 4', 'pct'], ['accAtk', 'Accessory ATK'], ['accLine', 'Accessory line', 'pct'], ['accEnch', 'Accessory enchant', 'pct'], ['orbLine', 'Orb line', 'pct'], ['orbEnch', 'Orb enchant', 'pct']])), `<div class="out" id="oAtk"></div>`)
+  + card('Hero CDMG', flds(...g('crit', [['base', 'Base CDMG', 'pct'], ['wRune', 'Weapon rune', 'pct'], ['a1Line', 'Primary line', 'pct'], ['a1Ench', 'Primary enchant', 'pct'], ['a1Rune', 'Primary rune', 'pct'], ['a2Line', 'Secondary line', 'pct'], ['a2Ench', 'Secondary enchant', 'pct'], ['a2Rune', 'Secondary rune', 'pct'], ['ut1', 'UT 1', 'pct'], ['ut2', 'UT 2', 'pct'], ['ut3', 'UT 3', 'pct'], ['ut4', 'UT 4', 'pct'], ['accLine', 'Accessory line', 'pct'], ['accEnch', 'Accessory enchant', 'pct'], ['orbLine', 'Orb line', 'pct'], ['orbEnch', 'Orb enchant', 'pct']])))
+  + card('Pet, class and guild', flds(f('pet.atk', 'Pet %ATK', 'pct'), f('pet.flat', 'Pet flat ATK'), f('pet.pen', 'Pet penetration'), f('pet.aspd', 'Pet ATK speed'), f('classAtk', 'Class buff %ATK', 'pct'), f('guildAtk', 'Guild buff %ATK', 'pct')))
+  + card('Team buffs', team + `<h3>Artifacts for the 4-man comparison</h3>` + flds(f('art4.atk', 'Artifact %ATK', 'pct'), f('art4.cdmg', 'Artifact %CDMG', 'pct')), flds(f('bossAmp', 'Other AMP', 'pct')) + `<p class="note">Flat ATK, %ATK, %CDMG and AMP add up. Boss and non-hero (×) multiply. %DMG multiplies across heroes and adds within one cell. Ignore DEF counts only on hits that ignore DEF, Continuous DMG only on DoT ticks, Normal AA only on normal attacks.</p>`)
+  + card('Target', flds(f('target.atkLv', 'Your level'), f('target.defLv', 'Target level'), f('def.target', 'Target DEF'), f('target.defBuff', 'Target DEF buffs', 'pct'),
+      ...S.def.shred.map((_, i) => f('def.shred.' + i, '%DEF shred ' + (i + 1), 'pct')), f('def.flat', 'Flat DEF shred'), f('def.pen', 'Penetration on sheet'), f('target.pctPen', '%Pen (share of target DEF)', 'pct'),
+      f('target.weakness', 'Target weakness', 'pct'), f('target.tough', 'Target tough', 'pct'), f('target.critTaken', 'Target CDMG taken', 'pct'), f('target.dmgRed', 'Target DMG reduction (Def Power)', 'pct')),
+    `<div class="chips">${KR.BOSSES.flatMap(b => b[2]).map(([n, def, red, w], i) => `<button data-boss="${i}">${n}: DEF ${def.toLocaleString('en-US')}${red ? ', DMG red. ' + pc(red, 0) : ''}${w ? ', weakness +' + pc(w, 0) : ''}</button>`).join('')}</div><div class="out" id="oDef"></div>`)
+  + card('Normal attack buffs', flds(...KR.AA_BUFFS.map(([n, o], i) => sel('aa.' + i, n, o))), S.hit.type === 'aa' ? '' : `<p class="note">These count only when the hit type is Normal attack.</p>`)
+  + card('Attack speed', flds(f('aspd.sheet', 'ATK speed on sheet'), ...S.aspd.buffs.map((_, i) => f('aspd.buffs.' + i, 'ATK speed buff ' + (i + 1)))), `<div class="out" id="oSpd"></div>`)
+  + card('ATK or CDMG?', `<p class="note" style="margin:0 0 10px">Try moving gear stats between %ATK and %CDMG. Solo uses only the damage dealer's own buffs; 4-man adds Supports 1–3 and the artifact above.</p>` + flds(f('swap.a.atk', 'A: change %ATK', 'pct'), f('swap.a.cdmg', 'A: change %CDMG', 'pct'), f('swap.b.atk', 'B: change %ATK', 'pct'), f('swap.b.cdmg', 'B: change %CDMG', 'pct')), `<div class="scroll" style="margin-top:12px"><table id="oSwap"></table></div>`);
+}
+
+function buildBuffs() {
+  const lst = (pfx, names, kind) => names.map((n, i) => f(`${pfx}.${i}`, n, kind));
+  const sup = ['Support 1', 'Support 2', 'Support 3', 'Support 4', 'Support 5'], L = KR.LAVRIL_OPTS;
+  $('#buffIn').innerHTML =
+    card('Priscilla', `<h3>Defense</h3>` + flds(f('pris.pdefBase', 'Base PDEF'), f('pris.bracelet', 'Bracelet PDEF'), f('pris.pdefGear', 'PDEF on gear'), f('pris.pdefGearPct', '%PDEF on gear', 'pct'), f('pris.pdefRunePct', '%PDEF runes', 'pct'), f('pris.mdefBase', 'Base MDEF'), f('pris.necklace', 'Necklace MDEF'), f('pris.mdefGear', 'MDEF on gear'), f('pris.mdefGearPct', '%MDEF on gear', 'pct'), f('pris.mdefRunePct', '%MDEF runes', 'pct'), f('pris.petDefPct', 'Pet %DEF', 'pct'), f('pris.petDefFlat', 'Pet flat DEF'))
+      + `<h3>ATK and team buffs</h3>` + flds(f('pris.sheetAtk', 'Sheet ATK'), ...lst('pris.flat', ['Priscilla flat ATK', ...sup, 'Artifact flat ATK']), ...lst('pris.atk', ['Priscilla %ATK', ...sup, 'TM %ATK', 'Artifact %ATK', 'Guild %ATK', 'Class %ATK'], 'pct'), ...lst('pris.def', ['Priscilla %DEF', ...sup, 'TM %DEF', 'Artifact %DEF', 'Guild %DEF'], 'pct')), `<div class="out" id="oPris"></div>`)
+  + card('Veronica', flds(sel('vero.stacks', 'S4 stacks', Array.from({ length: 16 }, (_, i) => i), v => v)), `<div class="out" id="oVero"></div>`)
+  + card('Annette', flds(f('annette.sheetAtk', 'Sheet ATK'), ...lst('annette.flat', ['Annette flat ATK', 'TM flat ATK', 'Artifact flat ATK', 'Guild flat ATK', 'Class flat ATK']), ...lst('annette.atk', ['Annette %ATK', 'TM %ATK', 'Artifact %ATK', 'Guild %ATK', 'Class %ATK'], 'pct')), `<div class="out" id="oAnn"></div>`)
+  + card('Lavril', flds(f('lavril.base', 'Base CDMG', 'pct'), f('lavril.gear', '%CDMG on gear', 'pct'), f('lavril.rune', '%CDMG runes', 'pct'), sel('lavril.uw', 'Lavril UW', L.uw), sel('lavril.ut2', 'Lavril UT2', L.ut2), sel('lavril.esker', 'Esker S2', L.esker), sel('lavril.vero', 'Veronica UT4', L.vero), f('lavril.mechT2', 'Mechanic T2', 'pct'), sel('lavril.sheaSW', 'Shea SW', L.sheaSW), sel('lavril.sheaUT3', 'Shea UT3', L.sheaUT3), f('lavril.artifact', 'Artifact %CDMG', 'pct'), sel('lavril.medUT', 'Mediana UT2', L.medUT)), `<div class="out" id="oLav"></div>`)
+  + card('Mediana', flds(f('mediana.sheetAtk', 'Sheet ATK'), ...lst('mediana.flat', ['Mediana flat ATK', ...sup, 'Artifact flat ATK']), ...lst('mediana.atk', ['Mediana %ATK', ...sup, 'TM %ATK', 'Artifact %ATK', 'Guild %ATK', 'Class %ATK'], 'pct')), `<div class="out" id="oMed"></div>`)
+  + card('May', flds(f('may.sheetAtk', 'Sheet ATK'), f('may.petAtk', 'Pet %ATK', 'pct'), f('may.petFlat', 'Pet flat ATK'), sel('may.stacks', 'S1 stacks', [1, 2, 3, 4, 5, 6, 7, 8], v => v), ...lst('may.flat', ['May flat ATK', ...sup, 'Artifact flat ATK']), ...lst('may.atk', ['May %ATK', ...sup, 'TM %ATK', 'Artifact %ATK', 'Guild %ATK', 'Class %ATK'], 'pct')), `<div class="out" id="oMay"></div>`);
+  $('#gIn').innerHTML = flds(sel('galg.wizSieg', 'Wizard wears Siegfried set', [0, 1], v => v ? 'Yes' : 'No'), sel('galg.pieces25', '2.5%/200s pieces', [0, 1, 2, 3, 4], v => v), sel('galg.atkAura', '%ATK aura pieces (5% each)', [0, 1, 2, 3, 4], v => v), sel('galg.cdmgAura', '%CDMG aura pieces (10% each)', [0, 1, 2, 3, 4], v => v));
+}
+
+const outs = (rows) => rows.map(([l, v, hi]) => `<div class="${hi ? 'hi' : ''}">${l}<b>${v}</b></div>`).join('');
+const COLORS = ['#a3122a', '#e3a012', '#2b6cb0', '#7a5c99', '#2f855a'];
+
+function render() {
+  R = KR.compute(S); const b = R.buffs;
+  const q = HD && KR.heroSkill(HD, S.pick), po = $('#pickOut');
+  if (po && q) po.innerHTML = outs([['Per hit', `${+(q.perHit.ratio * 100).toFixed(1)}% + ${full(q.perHit.flat)}`], ['× ' + q.hits + (q.hits > 1 ? ' hits' : ' hit'), `${+(q.ratio * 100).toFixed(1)}% + ${full(q.flat)}`, 1], ['Book skill power', '+' + pc(q.books, 0)]]);
+  $('#skName').textContent = (S.skill.name || 'Skill') + ', one hit';
+  $('#rTotal').textContent = fmt(R.totalDmg); $('#rTotal').title = full(R.totalDmg);
+  $('#rAfter').textContent = S.hit.crit ? fmt(R.noCrit) : '';
+  $('#rAfterL').textContent = S.hit.crit ? 'without a crit:' : 'not a crit';
+  $('#rKv').innerHTML = [['Total ATK', fmt(R.totalAtk)], ['%CDMG', pc(R.cdmg)], ['AMP', pc(R.amp)], ['Damage kept after DEF', pc(R.defMult, 1)]].map(([l, v]) => `<div class="lbl">${l}<b style="color:var(--ink)">${v}</b></div>`).join('');
+  const top = Math.log10(Math.max(R.totalDmg, 10)), rows = [['Total ATK', '', R.totalAtk], ...R.steps].map(([l, m, v]) => [l + (m ? ' ' + m : ''), m, v]);
+  $('#ladder').innerHTML = rows.map(([l, m, v]) => `<div class="lad"><span>${l}</span><span title="${full(v)}">${fmt(v)}</span><div class="bar"><i style="width:${Math.max(2, Math.log10(Math.max(v, 1)) / top * 100).toFixed(1)}%"></i></div></div>`).join('');
+  $('#oAtk').innerHTML = outs([['Gear %ATK', pc(R.gearAtkPct)], ['Sheet ATK', full(R.sheetAtk)], ['With pet', full(R.petAtk)], ['Team %ATK', pc(R.atkBuffPct)], ['Total ATK', full(R.totalAtk), 1]]);
+  $('#oDef').innerHTML = outs([['Net DEF change', pc(R.netDef)], ['Target DEF after shred', full(R.finalDef)], ['Pen points', full(R.penTotal)], ['Pen', pc(R.pen, 1)],
+    ['Effective DEF', full(R.effDef)], ['Level constant K', full(R.K)], ['Damage kept', pc(R.defMult, 1), 1]]);
+  $('#oSpd').innerHTML = outs([['Buffs', '+' + full(R.aspdBuffs * 1000)], ['Total ATK speed', full(R.aspdTotal)], ['Actual speed', R.aspd.toFixed(3) + '×', 1]]);
+  const best = i => Math.max(...R.swap.map(s => s[i ? 'team' : 'solo'][2]));
+  $('#oSwap').innerHTML = `<thead><tr><th></th><th>Gear %ATK</th><th>Gear %CDMG</th><th>Solo ATK</th><th>Solo DMG</th><th>4-man ATK</th><th>4-man DMG</th></tr></thead><tbody>` + R.swap.map(s => `<tr><td>${s.name}</td><td class="num">${pc(s.atkPct)}</td><td class="num">${pc(s.cdmgPct)}</td><td class="num">${fmt(s.solo[0])}</td><td class="num" style="${s.solo[2] === best(0) ? 'color:var(--red2);font-weight:700' : ''}">${fmt(s.solo[2])}</td><td class="num">${fmt(s.team[0])}</td><td class="num" style="${s.team[2] === best(1) ? 'color:var(--red2);font-weight:700' : ''}">${fmt(s.team[2])}</td></tr>`).join('') + '</tbody>';
+  const P = b.pris;
+  $('#oPris').innerHTML = outs([['Total PDEF', full(P.pdef)], ['Total MDEF', full(P.mdef)], ['PDEF with pet', full(P.petPdef)], ['MDEF with pet', full(P.petMdef)], ['Buffed DEF', full(P.totDef)], ['T2 self-buff', full(P.t2)], ['Total ATK', full(P.totAtk)], ['T5D ATK buff', full(P.t5Atk)], ['T5D PDEF buff', full(P.t5Def)], ['S2 ATK buff', full(P.s2), 1]]);
+  $('#oVero').innerHTML = outs([['S1 CC', b.vero.s1cc.toFixed(2) + '×'], ['S2 ATK buff', full(b.vero.s2atk), 1], ['S3 AMP', pc(b.vero.s3amp)], ['S3 CC', b.vero.s3cc.toFixed(2) + '×']]);
+  $('#oAnn').innerHTML = outs([['ATK with pet', full(b.annette.atkPet)], ['Total ATK', full(b.annette.totAtk)], ['ATK buff (11.5%)', full(b.annette.buff), 1]]);
+  $('#oLav').innerHTML = outs([['Sheet CDMG', pc(b.lavril.total)], ['S2 CDMG buff', pc(b.lavril.s2), 1]]);
+  const M = b.mediana; $('#oMed').innerHTML = outs([['ATK with pet', full(M.atkPet)], ['Total ATK', full(M.totAtk)], ['S1', pc(M.s1)], ['S3 ATK buff', full(M.s3), 1], ['S4 ATK buff', full(M.s4)], ['T5D', pc(M.t5)], ['SW ATK buff', full(M.sw)]]);
+  const Y = b.may; $('#oMay').innerHTML = outs([['ATK with pet', full(Y.atkPet)], ['Total ATK', full(Y.totAtk)], ['S1 buff on main DD', full(Y.dd), 1], ['S1 buff', full(Y.s1)], ['SW', pc(Y.sw)]]);
+  drawGalg(); $('#undo').disabled = !hist.length;
+}
+
+const gSvg = $('#gSvg');
+function drawGalg() {
+  const k = S.galg.kind, data = R.galg[k], t = S.galg.time, ti = KR.GALG_TIMES.indexOf(t);
+  document.querySelectorAll('.seg button').forEach(x => x.setAttribute('aria-pressed', x.dataset.kind === k));
+  $('#gTime').value = t; $('#gT').textContent = t + ' s';
+  const W = gSvg.clientWidth, H = gSvg.clientHeight; if (!W) return;
+  const m = { l: W < 520 ? 44 : 60, r: 14, t: 14, b: 28 }, all = data.flat(), lo = Math.min(...all), hi = Math.max(...all);
+  const x = v => m.l + (v - 15) / 345 * (W - m.l - m.r), y = v => H - m.b - (v - lo) / (hi - lo || 1) * (H - m.t - m.b);
+  const yt = [0, .25, .5, .75, 1].map(p => lo + p * (hi - lo)), xt = (W < 520 ? [15, 120, 240, 360] : [15, 60, 120, 180, 240, 300, 360]);
+  let s = yt.map(v => `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${m.l - 6}" y="${y(v) + 4}" text-anchor="end">${fmt(v, 2)}</text>`).join('');
+  s += xt.map(v => `<text x="${x(v)}" y="${H - 8}" text-anchor="middle">${v}s</text>`).join('');
+  s += `<line x1="${x(t)}" x2="${x(t)}" y1="${m.t}" y2="${H - m.b}" stroke="var(--ink)" stroke-dasharray="3 4" opacity=".5"/>`;
+  s += KR.GALG_MIXES.map((_, mi) => `<polyline fill="none" stroke="${COLORS[mi]}" stroke-width="2.5" stroke-linejoin="round" points="${data.map((row, i) => x(KR.GALG_TIMES[i]).toFixed(1) + ',' + y(row[mi]).toFixed(1)).join(' ')}"/>`).join('');
+  s += KR.GALG_MIXES.map((_, mi) => `<circle cx="${x(t)}" cy="${y(data[ti][mi])}" r="4.5" fill="${COLORS[mi]}" stroke="var(--panel)" stroke-width="2"/>`).join('');
+  gSvg.innerHTML = s;
+  const row = data[ti], bi = row.indexOf(Math.max(...row));
+  $('#gLeg').innerHTML = KR.GALG_MIXES.map((n, mi) => `<div class="${mi === bi ? 'best' : ''}"><i style="background:${COLORS[mi]}"></i><span>${n}${mi === bi ? ' <b>best at ' + t + ' s</b>' : ''}</span><span>${fmt(row[mi])}</span><span class="lbl">${mi === bi ? '' : '−' + pc(1 - row[mi] / row[bi], 1)}</span></div>`).join('');
+}
+const gRO = new ResizeObserver(() => R && drawGalg()); gRO.observe(gSvg);
+
+const snap = () => { hist.push(JSON.stringify(S)); if (hist.length > 30) hist.shift(); };
+const save = () => store.set(KEY, S);
+let typing;
+document.addEventListener('toggle', e => { if (e.target.id === 'fine') fineOpen = e.target.open; }, true);
+document.addEventListener('input', e => {
+  const el = e.target, p = el.dataset?.p; if (!p) { if (el.id === 'gTime') { S.galg.time = +el.value; save(); drawGalg(); } return; }
+  const k = el.dataset.k;
+  if (k === 'text' || k === 'str') { set(p, el.value); if (p === 'pick.hero' || p === 'pick.slot') { const h = HD.heroes.find(x => x.name === S.pick.hero); const sk = p === 'pick.hero' ? h.skills[h.skills.length - 1] : h.skills.find(x => x.slot === +S.pick.slot); S.pick.slot = sk.slot; S.pick.op = 0; S.pick.hits = sk.hits; S.pick.book = Math.min(S.pick.book, sk.books.length); } if (p.startsWith('pick.')) applyPick(); if (k === 'str') { snap(); save(); buildDamage(); render(); return; } }
+  else { const n = parseFloat(String(el.value).replace(',', '.')); if (!isFinite(n)) return; if (!typing) snap(); clearTimeout(typing); typing = setTimeout(() => typing = null, 800); set(p, k === 'pct' ? n / 100 : n); if (p.startsWith('pick.')) applyPick(); }
+  save(); render();
+});
+document.addEventListener('click', e => {
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.dataset.boss) { snap(); const [, def, red, w] = KR.BOSSES.flatMap(b => b[2])[t.dataset.boss]; S.def.target = def; S.target.dmgRed = red; S.target.weakness = w || 0; save(); buildDamage(); render(); }
+  if (t.dataset.kind) { S.galg.kind = t.dataset.kind; save(); drawGalg(); }
+});
+const rebuild = () => { buildDamage(); buildBuffs(); render(); save(); };
+$('#reset').onclick = () => { snap(); S = KR.defaults(); rebuild(); toast('Reset to the sheet example. Undo brings yours back.'); };
+$('#undo').onclick = () => { if (!hist.length) return; S = load(JSON.parse(hist.pop())); rebuild(); };
+$('#more').onclick = () => { const o = $('#res').classList.toggle('open'); $('#more').setAttribute('aria-expanded', o); };
+
+const builds = () => store.get(BKEY) || {};
+const fillBuilds = () => { const b = builds(); $('#build').innerHTML = `<option value="">Saved builds (${Object.keys(b).length})</option>` + Object.keys(b).map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join(''); };
+$('#saveB').onclick = () => { const b = builds(), n = S.skill.name || 'Build ' + (Object.keys(b).length + 1); b[n] = S; store.set(BKEY, b); fillBuilds(); toast(`Saved as "${n}"`); };
+$('#build').onchange = e => { const b = builds()[e.target.value]; if (b) { snap(); S = load(b); rebuild(); toast('Loaded ' + e.target.value); } e.target.value = ''; };
+
+const dlg = $('#dlg');
+$('#io').onclick = () => { $('#ioTxt').value = JSON.stringify(S); $('#ioMsg').textContent = ''; dlg.showModal(); };
+$('#ioClose').onclick = () => dlg.close();
+$('#ioCopy').onclick = async () => { try { await navigator.clipboard.writeText($('#ioTxt').value); $('#ioMsg').textContent = 'Copied.'; } catch { $('#ioTxt').select(); $('#ioMsg').textContent = 'Select all and copy with Ctrl+C.'; } };
+$('#ioLoad').onclick = () => { try { const v = JSON.parse($('#ioTxt').value); snap(); S = load(v); rebuild(); dlg.close(); toast('Setup loaded'); } catch { $('#ioMsg').textContent = 'That text is not a saved setup.'; } };
+
+$('#quirks').innerHTML = KR.QUIRKS.map(q => `<li>${esc(q)}</li>`).join('');
+$('#formula').innerHTML = KR.FORMULA.map(q => `<li>${esc(q)}</li>`).join('');
+$('#bossRef').innerHTML = KR.BOSSES.map(b => `<p style="margin:0 0 8px"><b>${esc(b[0])}</b><br><span class="lbl">${esc(b[1])}</span></p>`).join('');
+
+const VIEWS = ['damage', 'buffs', 'galgoria', 'about'];
+const route = () => { const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'damage';
+  VIEWS.forEach(n => $('#v-' + n).classList.toggle('on', n === v));
+  document.querySelectorAll('#tabs a').forEach(a => a.toggleAttribute('aria-current', a.hash === '#' + v)); if (v === 'galgoria') drawGalg(); };
+addEventListener('hashchange', route);
+fillBuilds(); buildDamage(); buildBuffs(); render(); route();
+}
+</script>
+</body>
+</html>

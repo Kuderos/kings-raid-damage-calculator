@@ -1,0 +1,314 @@
+/* King's Raid damage engine — a faithful port of the v1.3 sheet's hidden "Formula Module".
+   compute(state, {legacy}) is pure: same input, same output.
+   legacy:true reproduces the sheet exactly (including its quirks) and is what the tests check;
+   legacy:false (the default) applies the fixes listed in QUIRKS. */
+(function (root) {
+  const fl = Math.floor;
+  const sum = a => Math.round(a.reduce((s, v) => s + (+v || 0), 0) * 1e10) / 1e10; // sheets round sums to 15 digits
+  const prod = a => a.reduce((s, v) => s * (v === '' || v == null ? 1 : +v), 1);
+
+  const TEAM_COLS = ['Damage dealer', 'Support 1', 'Support 2', 'Support 3', 'Support 4', 'Support 5', 'Support 6', 'Support 7', 'Artifacts', 'TM'];
+  const TEAM_ROWS = [
+    ['flat', 'Flat ATK', 'num'], ['atk', '%ATK', 'pct'], ['cdmg', '%CDMG', 'pct'], ['amp', 'AMP', 'pct'],
+    ['dmg', '%DMG', 'pct'], ['nonHero', 'Non-hero ×', 'mult'], ['boss', 'Boss DMG ×', 'mult'],
+    ['ignoreDef', 'Ignore DEF', 'pct'], ['cont', 'Continuous DMG', 'pct'], ['aa', 'Normal AA ×', 'mult']];
+
+  // Auto-attack damage buffs: value added to a ×(1+v) multiplier. Option lists come from the sheet's lookup rows.
+  const UT = [0, .2, .24, .29, .35, .42, .5];
+  const AA_BUFFS = [
+    ['Chase S2', [0, .75]], ['Dark Lord Kasel S3D', [0, .5]], ['Ezekiel S4', [0, 1]], ['Gau S4', [0, 1]],
+    ['Hilda UT2', UT], ['Luna UW', UT], ['Naila S4L', [0, .25]], ['Nyx UW', [0, .3, .36, .43, .52, .62, .75]],
+    ['Requina S3L', [0, 1]], ['Tanya T5D', [0, .5]], ['Yuria UT4', UT], ['Chrisha RL/BL', [-.3, 0, .7, 1]],
+    ['Kasel S3', [0, 1.25]], ['Kibera UW S1 Blade', [0, .2, .24, .29, .35, .42, .5, .7, .74, .79, .85, .92, 1]],
+    ['Fluss T5D/S3D/SW', [0, .35, .5, .85, 1, 1.35]]];
+
+  const LAVRIL_OPTS = {
+    uw: [0, .3, .36, .42, .51, .63, .75], ut2: UT, esker: [0, .07, .14, .21, .28, .35, .42, .49, .56, .63, .7],
+    vero: UT, sheaSW: [0, .5, 1], sheaUT3: UT, medUT: UT };
+
+  // Galgoria TM: %DMG gained per enchant mix, sampled every 5 s from 15 s to 360 s (sheet rows 57–61).
+  const GALG_TIMES = Array.from({ length: 70 }, (_, i) => 15 + i * 5);
+  const GALG_MIXES = ['4× 3%/15s', '3× 3%/15s + 1× 25%/95s', '2× 3%/15s + 2× 25%/95s', '1× 3%/15s + 3× 25%/95s', '4× 25%/95s'];
+  const GALG_TABLE = [
+    [.1,.12,.14,.16,.18,.2,.22,.24,.26,.28,.3,.32,.34,.36,.38,.4,.42,.44,.46,.48,.5,.52,.54,.56,.58,.6,.62,.64,.66,.68,.7,.72,.74,.76,.78,.8,.82,.84,.8555,.871,.886,.901,.916,.929,.942,.955,.966333,.977667,.989,.999333,1.00967,1.02,1.029,1.038,1.047,1.05533,1.06367,1.072,1.07933,1.08667,1.094,1.101,1.108,1.115,1.121,1.127,1.133,1.13867,1.14433,1.15],
+    [.35,.365,.38,.395,.41,.425,.44,.455,.47,.485,.5,.515,.53,.545,.56,.575,.59,.605,.62,.635,.65,.665,.68,.695,.71,.725,.74,.755,.77,.785,.8,.815,.83,.845,.86,.875,.89,.905,.917,.929,.94,.951,.962,.971667,.981333,.991,.999667,1.00833,1.017,1.02467,1.03233,1.04,1.047,1.054,1.061,1.067,1.073,1.079,1.08467,1.09033,1.096,1.101,1.106,1.111,1.11567,1.12033,1.125,1.12933,1.13367,1.138],
+    [.6,.61,.62,.63,.64,.65,.66,.67,.68,.69,.7,.71,.72,.73,.74,.75,.76,.77,.78,.79,.8,.81,.82,.83,.84,.85,.86,.87,.88,.89,.9,.91,.92,.93,.94,.95,.96,.97,.978,.986,.993333,1.00067,1.008,1.01467,1.02133,1.028,1.03367,1.03933,1.045,1.05,1.055,1.06,1.06467,1.06933,1.074,1.078,1.082,1.086,1.08967,1.09333,1.097,1.10033,1.10367,1.107,1.11033,1.11367,1.117,1.11967,1.12233,1.125],
+    [.85,.855,.86,.865,.87,.875,.88,.885,.89,.895,.9,.905,.91,.915,.92,.925,.93,.935,.94,.945,.95,.955,.96,.965,.97,.975,.98,.985,.99,.995,1,1.005,1.01,1.015,1.02,1.025,1.03,1.035,1.039,1.043,1.04667,1.05033,1.054,1.05733,1.06067,1.064,1.06667,1.06933,1.072,1.07467,1.07733,1.08,1.08233,1.08467,1.087,1.089,1.091,1.093,1.095,1.097,1.099,1.10067,1.10233,1.104,1.10533,1.10667,1.108,1.10967,1.11133,1.113],
+    Array(70).fill(1.1)];
+
+  // World boss reference values from the sheet. "Def Power" is the boss's DMG reduction: −700‰ is the sheet's "M.DMG ×1.7".
+  // Quick-fills: [label, DEF, DMG reduction]
+  // [label, DEF, DMG reduction ("Def Power"), weakness]. DEF from the game tables (Lv80, tier ×50); Def Power from the sheet, not yet verified.
+  const BOSSES = [
+    ['WB1 Mountain Fortress', 'M.DEF 75,050 · P.DEF 102,000 · Defensive Mode +20,000 DEF for 15 sec · Knocked down: DEF 725 (sheet) · Def Power −700 vs magic (sheet) → M.DMG ×1.7',
+      [['WB1 magic', 75050, -.7, 0], ['WB1 Defensive Mode', 95050, -.7, 0], ['WB1 knocked down', 725, -.7, 0], ['WB1 physical', 102000, 0, 0]]],
+    ['WB2 Protianus', 'P.DEF 144,350 · M.DEF 157,800 · After knock-down: +100% Weakness and +140% P.Weakness (Skin of Protianus) · Def Power unknown',
+      [['WB2 physical', 144350, 0, 0], ['WB2 knocked down, physical', 144350, 0, 2.4], ['WB2 magic', 157800, 0, 0], ['WB2 knocked down, magic', 157800, 0, 1]]],
+    ['WB3 Xanadus', 'DEF fixed at 300,000 P / 280,000 M (Resistance of Ancient Species) · Crit Resistance 300 · Crystal MDEF 270,000 / PDEF 298,845 (sheet) · Def Power −6,400 / −8,500 (sheet) → ×7.4 / ×9.5 · Crystal DMG transfer 3%',
+      [['WB3 magic', 280000, -6.4, 0], ['WB3 physical', 300000, -8.5, 0]]]];
+
+  const defaults = () => ({
+    // Laudia S3 at Lv100 5★ from the game tables: 30 hits of 34.7% ATK + 12,645. Books give skill power. mod/base/books are the sheet's form, legacy only.
+    skill: { name: 'Laudia S3 Dance of the Desert', ratio: 10.41, flat: 379350, mod: 10.41, base: 377408, books: 2.5 },
+    hit: { type: 'skill', crit: true, ignoresDef: false, stacks: 1, skillPower: 0, bookPower: .5, skillPowerFlat: 0 },
+    target: { atkLv: 80, defLv: 80, defBuff: 0, pctPen: 0, weakness: 0, tough: 0, critTaken: 0, dmgRed: 0 },
+    atk: { base: 24688, uw: 140520, sw: 190422, wRune: .75, a1Line: .32, a1Ench: .04, a1Rune: .11, a2Line: .32, a2Ench: .04, a2Rune: .11,
+      ut1: .14, ut2: .14, ut3: .14, ut4: .14, accAtk: 46659, accLine: .32, accEnch: .08, orbLine: .32, orbEnch: .04 },
+    crit: { base: .3, wRune: 0, a1Line: 0, a1Ench: .04, a1Rune: 0, a2Line: 0, a2Ench: .04, a2Rune: 0,
+      ut1: .28, ut2: .28, ut3: 0, ut4: 0, accLine: 0, accEnch: 0, orbLine: 0, orbEnch: 0 },
+    pet: { atk: .125, flat: 1200, pen: 95, aspd: 0 },
+    classAtk: .24, guildAtk: .1, bossAmp: 0,
+    team: {
+      flat: [75000, 1595899, 0, 170976, 7322345, 3763671, 75000, 0, 0, 0],
+      atk: [1.05, .8, .25, .15, .5, .4, .8, .45, 1.55, .2],
+      cdmg: [1, 0, .7, 1.5, .5, 1.2, 3.18, .8, 1.6, 0],
+      amp: [.5, .55, 0, .75, 0, .4, .78, .59, .5, 0],
+      dmg: [0, 0, 0, 0, 0, .3, 0, .3, 0, 0],
+      nonHero: [1.1, 1.3, 1.15, 1, 1, 1, 1, 1.25, 1.125, 1],
+      boss: [1, 1.2, 1.3325, 1.75, 1, 1, 1, 1, 1.25, 1],
+      ignoreDef: Array(10).fill(0), cont: Array(10).fill(0), aa: Array(10).fill(1) },
+    art4: { atk: 1.75, cdmg: 0 },
+    aa: Array(AA_BUFFS.length).fill(0),
+    def: { shred: [.25, .3, 0, 0, 0, 0, 0, 0], pen: 1400, target: 725, flat: 0 },
+    aspd: { sheet: 100000, buffs: [150, 0, 0, 0, 0, 0, 0, 0] },
+    swap: { a: { atk: -.32, cdmg: .28 }, b: { atk: .32, cdmg: -.28 } },
+    pris: { pdefBase: 7328, bracelet: 0, pdefGear: 67147, pdefGearPct: 1.34, pdefRunePct: .11,
+      mdefBase: 8792, necklace: 0, mdefGear: 40928, mdefGearPct: 0, mdefRunePct: 0, sheetAtk: 1568927,
+      petDefPct: .125, petDefFlat: 600,
+      flat: [0, 0, 170976, 0, 3657462, 527201, 0], atk: [.92, .25, .15, .35, .5, 0, .2, .75, .1, .28], def: [.35, 0, 0, 0, 0, 0, 0, 0, .1] },
+    vero: { stacks: 0 },
+    annette: { sheetAtk: 1704671, flat: [0, 0, 0, 0, 0], atk: [.45, .2, .8, .1, .22] },
+    lavril: { base: 0, gear: 4, rune: 1.38, uw: .75, ut2: .5, esker: 0, vero: .5, mechT2: .3, sheaSW: 0, sheaUT3: 0, artifact: .6, medUT: .5 },
+    mediana: { sheetAtk: 1701655, flat: [0, 0, 170976, 0, 527201, 0, 0], atk: [.85, .25, .15, .35, 0, 0, 1.2, 1.8, .1, .3] },
+    may: { sheetAtk: 1691332, petAtk: .125, petFlat: 1200, stacks: 8, flat: [0, 0, 170976, 0, 0, 0, 0], atk: [.45, .25, .15, .35, .5, 0, .3, .8, .1, .3] },
+    galg: { wizSieg: 0, pieces25: 0, atkAura: 0, cdmgAura: 0, time: 210, kind: 'phys' },
+    pick: { hero: 'Laudia', slot: 3, op: 0, level: 100, stars: 5, book: 3, hits: 30 }
+  });
+
+  const penCurve = p => p <= 450 ? p / 1000 : p <= 1000 ? .45 + ((p - 450) / 100 * (67.5 - 45) / 550) : (900 - 900 * 1e6 / (2 * p * p + 1000 * p + 1e6)) / 1000;
+  const shredCurve = s => s <= .5 ? s : -(-1000 + 1e9 / (2 * s * s * 1e6 + 1e6 * s + 1e6)) / 1000;
+  const aspdCurve = a => a <= 1600 ? a / 1000 : a <= 2400 ? 1.6 + (a - 1600) / 2000 : (2500 - 2500 * 1e6 / (a * a - 733 * a + 1e6)) / 1000;
+
+  /* ---- Game formula, after faber's sprk research (github.com/faberuser/sprk, docs/damage-formula.md) ---- */
+  const defK = (atkLv, defLv) => Math.round(500 * Math.pow(1.047294, 3 * Math.min(atkLv, 80) - 2 * Math.min(defLv, 80) - 1));
+  // Net DEF%/ATK% below −50% bends toward −100% (same curve as the sheet's shred rule, on the signed net value)
+  const soften = m => m >= -.5 ? m : (-1000 + 1e9 / (2 * (m * 1000) ** 2 - 1000 * (m * 1000) + 1e6)) / 1000;
+  const penCap = x => Math.min(penCurve(Math.max(x, 0)), .9);
+
+  // One hit through the pipeline. Every step truncates, as the game's permille integer maths does.
+  function hitDamage(p) {
+    const steps = [], push = (l, m, v) => steps.push([l, m, v]), x = v => '×' + (+v.toFixed(4));
+    const raw = fl(p.atk * p.ratio + p.flat); push('Raw: ATK × skill ratio + flat', '', raw);
+    const defPct = soften(p.defBuff - p.shred);
+    const tgtDef = Math.max(p.targetDef * (1 + defPct) - p.flatShred, 0);
+    const penPts = Math.max(p.pen, 0) + tgtDef * p.pctPen, pen = penCap(penPts);
+    const effDef = p.ignoresDef ? 0 : tgtDef * (1 - pen), K = defK(p.atkLv, p.defLv);
+    const defMult = fl(20 + 980 * K / (K + effDef)) / 1000;
+    let d = fl(raw * defMult); push('× DEF multiplier', x(defMult), d);
+    const wt = 1 + p.weakness - Math.min(penCap(p.tough * 1000), 1);
+    if (wt !== 1) { d = fl(d * wt); push('× (1 + weakness − tough)', x(wt), d); }
+    const crit = 2 + p.cdmg + p.critTaken;
+    if (p.crit) { d = fl(d * crit); push('× crit (2 + CDMG + CDMG taken)', x(crit), d); }
+    // The Skill power stat skips normal attacks; skill-specific power (books, skill effects) does not.
+    const sp = (p.type === 'aa' ? 0 : p.skillPower || 0) + (p.bookPower || 0), spFlat = p.type === 'aa' ? 0 : p.skillPowerFlat || 0;
+    if (sp || spFlat) { d = fl(d * (1 + sp)) + spFlat; push('× skill power', x(1 + sp), d); }
+    if (p.stacks > 1) { d = fl(d * p.stacks); push('× stacks', x(p.stacks), d); }
+    if (d < fl(raw * .02)) { d = fl(raw * .02); push('raised to the 2% floor', '', d); }
+    if (p.ignoresDef && p.ignoreDefPow !== 1) { d = fl(d * p.ignoreDefPow); push('× ignore-DEF power', x(p.ignoreDefPow), d); }
+    if (p.type === 'dot' && p.dotPow !== 1) { d = fl(d * p.dotPow); push('× DoT power', x(p.dotPow), d); }
+    d = fl(d * (1 + p.amp)); push('× (1 + AMP)', x(1 + p.amp), d);
+    if (p.dmgRed) { d = fl(d * (1 - p.dmgRed)); push('× (1 − target DMG reduction)', x(1 - p.dmgRed), d); }
+    if (p.boss !== 1) { d = fl(d * p.boss); push('× boss DMG', x(p.boss), d); }
+    if (p.nonHero !== 1) { d = fl(d * p.nonHero); push('× non-hero DMG', x(p.nonHero), d); }
+    if (p.type === 'aa' && p.aa !== 1) { d = fl(d * p.aa); push('× normal attack DMG', x(p.aa), d); }
+    if (p.dmg !== 1) { d = fl(d * p.dmg); push('× %DMG effects', x(p.dmg), d); }
+    if (p.extra && p.extra !== 1) { d = fl(d * p.extra); push('× TM bonus', x(p.extra), d); }
+    return { steps, total: d, raw, defPct, tgtDef, penPts, pen, effDef, K, defMult, critMult: crit };
+  }
+
+  /* Hero picker: one damage part of a skill at a level and star grade, from the decoded game tables (heroes.js).
+     Game: value + floor(floor(F × LevelFactor(type, level) / 1000) × StarFactor / 1000), ratio in permille. */
+  function heroSkill(D, p) {
+    const h = D.heroes.find(x => x.name === p.hero), s = h && h.skills.find(x => x.slot === +p.slot);
+    if (!s) return null;
+    const o = s.ops[Math.min(+p.op || 0, s.ops.length - 1)], L = Math.max(1, Math.min(200, +p.level || 1)), sf = h.stars[Math.max(1, Math.min(5, +p.stars || 5)) - 1];
+    const sc = (v, fac) => !fac ? v : v + fl(fl(fac[1] * (fac[0] === 9999 ? L * 1000 : (D.factors[fac[0]] || [])[L] || 0) / 1000) * sf / 1000);
+    const hits = Math.max(1, +p.hits || 1), books = +p.book > 0 ? (s.books[+p.book - 1] || 0) : 0;
+    const ratio = sc(o.r, o.rf) / 1000, flat = sc(o.f, o.ff);
+    return { hero: h, skill: s, part: o, perHit: { ratio, flat }, ratio: ratio * hits, flat: flat * hits, hits, books };
+  }
+
+  function compute(S, opt = {}) {
+    const r = computeSheet(S, opt);
+    if (opt.legacy) return r;
+    const T = S.team, H = S.hit, G = S.target, D = S.def;
+    const base = {
+      ratio: S.skill.ratio, flat: S.skill.flat, targetDef: D.target, defBuff: G.defBuff, shred: r.shredSum, flatShred: D.flat,
+      pen: D.pen + S.pet.pen, pctPen: G.pctPen, ignoresDef: H.ignoresDef, atkLv: G.atkLv, defLv: G.defLv,
+      weakness: G.weakness, tough: G.tough, crit: H.crit, critTaken: G.critTaken, type: H.type,
+      skillPower: H.skillPower, bookPower: H.bookPower, skillPowerFlat: H.skillPowerFlat, stacks: H.stacks,
+      ignoreDefPow: r.ignoreDef, dotPow: r.cont, amp: r.amp, dmgRed: G.dmgRed, boss: r.boss, nonHero: r.nonHero,
+      aa: S.aa.reduce((m, v) => m * (1 + (+v || 0)), 1) * prod(T.aa), dmg: T.dmg.reduce((m, v) => m * (1 + (+v || 0)), 1) };
+    // Battle ATK: base × max(1 + Σ%, 0) + Σflat, with the < −50% softening
+    const atkOf = (petAtk, pct, flat) => fl(petAtk * Math.max(1 + soften(pct), 0)) + flat;
+    r.totalAtk = atkOf(r.petAtk, r.atkBuffPct, r.flatBuff);
+    const h = hitDamage({ ...base, atk: r.totalAtk, cdmg: r.cdmg });
+    Object.assign(r, { steps: h.steps, totalDmg: h.total, raw: h.raw, netDef: h.defPct, finalDef: h.tgtDef, penTotal: h.penPts, pen: h.pen,
+      effDef: h.effDef, K: h.K, defMult: h.defMult, reduc: 1 - h.defMult, afterDef: h.total, dmgMult: base.dmg });
+    r.noCrit = hitDamage({ ...base, atk: r.totalAtk, cdmg: r.cdmg, crit: false }).total;
+
+    const P = S.pet, A = S.atk, flatGear = A.base + A.uw + A.sw + A.accAtk;
+    const scen = [['Current', 0, 0], ['Scenario A', S.swap.a.atk, S.swap.a.cdmg], ['Scenario B', S.swap.b.atk, S.swap.b.cdmg]];
+    r.swap = scen.map(([n, da, dc]) => {
+      const pa = r.gearAtkPct + da, pc = r.gearCdmg + dc, pet = fl(flatGear * (1 + pa)) * (1 + P.atk) + P.flat;
+      const soloAtk = atkOf(pet, T.atk[0], T.flat[0]), soloCd = pc + T.cdmg[0];
+      const teamAtk = atkOf(pet, T.atk[0] + T.atk[1] + T.atk[2] + T.atk[3] + S.art4.atk, T.flat[0] + T.flat[1] + T.flat[2] + T.flat[3]);
+      const teamCd = pc + T.cdmg[0] + T.cdmg[1] + T.cdmg[2] + T.cdmg[3] + S.art4.cdmg;
+      const dm = (atk, cdmg) => hitDamage({ ...base, atk, cdmg, crit: true }).total;
+      return { name: n, atkPct: pa, cdmgPct: pc, solo: [soloAtk, soloCd, dm(soloAtk, soloCd)], team: [teamAtk, teamCd, dm(teamAtk, teamCd)] };
+    });
+
+    const Gl = S.galg, cdNoTM = r.gearCdmg + sum(T.cdmg.slice(0, 9)) + r.buffs.lavril.s2;
+    r.galg = { phys: [], magic: [] };
+    GALG_TIMES.forEach((t, i) => {
+      const g = Math.min(.1225 + .0075 * (t - 15) / 5, .25), wz = Math.min(.245 + .015 * (t - 15) / 5, .5);
+      const sieg = t <= 25 ? .02 : .04, pieces = t <= 200 ? Gl.pieces25 * .025 : 0;
+      const f = (atkAdd, cdAdd, mix, dmgAdd) => hitDamage({ ...base,
+        atk: atkOf(r.petAtk, r.atkBuffPct + atkAdd + Gl.atkAura * .05, r.flatBuff), cdmg: cdNoTM + cdAdd + Gl.cdmgAura * .1,
+        extra: 1 + GALG_TABLE[mix][i] + dmgAdd + Gl.wizSieg * sieg + pieces }).total;
+      r.galg.phys.push(GALG_TABLE.map((_, m) => f(g, 0, m, g)));
+      r.galg.magic.push(GALG_TABLE.map((_, m) => f(0, wz, m, 0)));
+    });
+    return r;
+  }
+
+  // The v1.3 sheet's own maths, kept so tests can prove the port; compute(S, {legacy:true}) returns it.
+  function computeSheet(S, opt = {}) {
+    const legacy = !!opt.legacy, A = S.atk, C = S.crit, T = S.team, P = S.pet, r = {};
+    const flatGear = A.base + A.uw + A.sw + A.accAtk;
+    r.gearAtkPct = A.wRune + A.a1Line + A.a1Ench + A.a1Rune + A.a2Line + A.a2Ench + A.a2Rune + A.ut1 + A.ut2 + A.ut3 + A.ut4 + A.accLine + A.accEnch + A.orbLine + A.orbEnch;
+    r.gearCdmg = C.base + C.wRune + C.a1Line + C.a1Ench + C.a1Rune + C.a2Line + C.a2Ench + C.a2Rune + C.ut1 + C.ut2 + C.ut3 + C.ut4 + C.accLine + C.accEnch + C.orbLine + C.orbEnch;
+    r.sheetAtk = fl(flatGear * (1 + r.gearAtkPct));
+    r.petAtk = r.sheetAtk * (1 + P.atk) + P.flat;
+    r.atkBuffPct = sum(T.atk) + S.classAtk + S.guildAtk;
+    r.flatBuff = sum(T.flat);
+    r.buffedAtk = fl(r.petAtk * (1 + r.atkBuffPct));
+    r.totalAtk = r.buffedAtk + r.flatBuff;
+    r.cdmg = r.gearCdmg + sum(T.cdmg);
+    r.amp = sum(T.amp) + S.bossAmp;
+    r.boss = prod(T.boss); r.nonHero = prod(T.nonHero);
+    r.dmg = 1 + sum(T.dmg); r.ignoreDef = 1 + sum(T.ignoreDef); r.cont = 1 + sum(T.cont);
+    const aaBuffs = S.aa.reduce((m, v) => m * (1 + (+v || 0)), 1);
+    r.aa = (legacy ? T.aa[9] : prod(T.aa)) * aaBuffs;
+
+    const sk = S.skill, steps = [];
+    let d = fl(r.totalAtk * sk.mod); steps.push(['× skill modifier', '×' + sk.mod, d]);
+    d = fl(d + sk.base); steps.push(['+ skill base damage', '+' + sk.base, d]);
+    d = fl(d * sk.books); steps.push(['× skill books', '×' + sk.books, d]);
+    d = fl(d * (2 + r.cdmg)); steps.push(['× crit (2 + %CDMG)', '×' + (2 + r.cdmg), d]);
+    d = fl(d * (1 + r.amp)); steps.push(['× (1 + AMP)', '×' + (1 + r.amp), d]);
+    d = fl(d * r.boss); steps.push(['× boss DMG', '×' + r.boss, d]);
+    d = fl(d * r.nonHero); steps.push(['× non-hero DMG', '×' + r.nonHero, d]);
+    d = fl(d * r.dmg); steps.push(['× (1 + %DMG)', '×' + r.dmg, d]);
+    d = fl(d * r.ignoreDef); steps.push(['× (1 + ignore DEF)', '×' + r.ignoreDef, d]);
+    d = fl(d * r.cont); steps.push(['× (1 + continuous DMG)', '×' + r.cont, d]);
+    d = fl(d * r.aa); steps.push(['× normal AA', '×' + r.aa, d]);
+    r.steps = steps; r.totalDmg = d;
+
+    const D = S.def;
+    r.shredSum = sum(D.shred); r.shred = shredCurve(r.shredSum);
+    r.penTotal = D.pen + P.pen; r.pen = penCurve(r.penTotal);
+    r.finalDef = (D.target * (1 - r.shred) - D.flat) * (1 - r.pen);
+    r.reduc = .98 * r.finalDef / (r.finalDef + 19205);
+    r.afterDef = d * (1 - r.reduc);
+
+    r.aspdBuffs = sum(S.aspd.buffs) / 1000;
+    r.aspdTotal = S.aspd.sheet * (1 + P.aspd / 1000) * (1 + r.aspdBuffs);
+    r.aspd = aspdCurve(r.aspdTotal);
+
+    // ATK ⇄ CDMG trade-off for the damage dealer alone, and with the first three supports (4-man team)
+    const scen = [['Current', 0, 0], ['Scenario A', S.swap.a.atk, S.swap.a.cdmg], ['Scenario B', S.swap.b.atk, S.swap.b.cdmg]];
+    const dmgOf = (atk, cd) => ((atk * sk.mod) + sk.base) * sk.books * (2 + cd);
+    r.swap = scen.map(([n, da, dc]) => {
+      const pa = r.gearAtkPct + da, pc = r.gearCdmg + dc;
+      const base = (flatGear * (1 + pa)) * (1 + P.atk) + P.flat;
+      const soloAtk = base * (1 + T.atk[0]) + T.flat[0], soloCd = pc + T.cdmg[0];
+      const teamAtk = base * (1 + T.atk[0] + T.atk[1] + T.atk[2] + T.atk[3] + S.art4.atk) + T.flat[0] + T.flat[1] + T.flat[2] + T.flat[3];
+      const teamCd = pc + T.cdmg[0] + T.cdmg[1] + T.cdmg[2] + T.cdmg[3] + S.art4.cdmg;
+      return { name: n, atkPct: pa, cdmgPct: pc, solo: [soloAtk, soloCd, dmgOf(soloAtk, soloCd)], team: [teamAtk, teamCd, dmgOf(teamAtk, teamCd)] };
+    });
+
+    r.buffs = buffs(S, r);
+    r.galg = galg(S, r, legacy);
+    return r;
+  }
+
+  function buffs(S, r) {
+    const o = {}, Pr = S.pris, pet = S.pet;
+    const pdef = fl((Pr.pdefBase + Pr.bracelet + Pr.pdefGear) * (1 + Pr.pdefGearPct + Pr.pdefRunePct));
+    const mdef = fl((Pr.mdefBase + Pr.necklace + Pr.mdefGear) * (1 + Pr.mdefGearPct + Pr.mdefRunePct));
+    const petPdef = fl(pdef * (1 + Pr.petDefPct) + Pr.petDefFlat), petMdef = fl(mdef * (1 + Pr.petDefPct) + Pr.petDefFlat);
+    const atkPet = fl(Pr.sheetAtk * (1 + pet.atk) + pet.flat);
+    const totDef = fl(petPdef * (1 + sum(Pr.def))), t2 = fl(totDef / 2);
+    const totAtk = fl(atkPet * (1 + sum(Pr.atk)) + sum(Pr.flat) + t2);
+    const s2pct = fl(totAtk * .3), s2flat = fl(18518 * 1.5);
+    o.pris = { pdef, mdef, petPdef, petMdef, atkPet, totDef, t2, totAtk, t5Atk: fl(totAtk * .03), t5Def: fl(totDef * .03), s2pct, s2flat, s2: s2pct + s2flat };
+
+    const st = S.vero.stacks, k = 1 + st / 10;
+    o.vero = { s1cc: 2 * k, s2atk: fl(56992 * (1 + (.5 + st / 10))), s3amp: .3 * k, s3cc: 5 * k };
+
+    const An = S.annette, anPet = fl(An.sheetAtk * (1 + pet.atk) + pet.flat);
+    const anTot = fl(anPet * (1 + sum(An.atk)) + sum(An.flat));
+    o.annette = { atkPet: anPet, totAtk: anTot, buff: fl(anTot * .115) };
+
+    const L = S.lavril, lTot = L.base + L.gear + L.rune;
+    o.lavril = { total: lTot, s2: .5 + L.uw + ((lTot + L.uw + L.esker + L.vero + L.mechT2 + L.sheaSW + L.sheaUT3 + L.artifact + L.medUT) / 100 * 15) + L.ut2 };
+
+    const M = S.mediana, mPet = fl(M.sheetAtk * (1 + pet.atk) + pet.flat), mTot = fl(mPet * (1 + sum(M.atk)) + sum(M.flat));
+    o.mediana = { atkPet: mPet, totAtk: mTot, s1: .1, s3: fl(mTot * .3), s4: fl(5937 * 1.25), t5: .4, sw: fl(mTot * .3) };
+
+    const Y = S.may, yPet = fl(Y.sheetAtk * (1 + Y.petAtk) + Y.petFlat), n = Y.stacks;
+    const yTot = fl(((yPet * (1 + sum(Y.atk)) + sum(Y.flat)) + 7833 * n) * (1 + .0075 * n));
+    o.may = { atkPet: yPet, totAtk: yTot, dd: fl((yTot + 7833 * (2.98475 * n)) * (.0075 * (2.98475 * n))), s1: fl((yTot + 7833 * n) * (.0075 * n)), sw: .8 };
+    return o;
+  }
+
+  function galg(S, r, legacy) {
+    const G = S.galg, T = S.team, sk = S.skill;
+    // CDMG before the TM's own auras. The sheet left out gear CDMG and Support 7 and added Lavril's S2 buff (kept: it comes from the Support buffs tab).
+    const cdNoTM = legacy ? T.cdmg[0] + T.cdmg[1] + T.cdmg[2] + T.cdmg[3] + T.cdmg[4] + T.cdmg[5] + T.cdmg[6] + T.cdmg[8] + r.buffs.lavril.s2
+      : r.gearCdmg + sum(T.cdmg.slice(0, 9)) + r.buffs.lavril.s2;
+    const out = { phys: [], magic: [] };
+    GALG_TIMES.forEach((t, i) => {
+      const g = Math.min(.1225 + .0075 * (t - 15) / 5, .25), wz = Math.min(.245 + .015 * (t - 15) / 5, .5);
+      const sieg = t <= 25 ? .02 : .04, pieces = t <= 200 ? G.pieces25 * .025 : 0;
+      const f = (atkAdd, cdAdd, mix, dmgAdd) => fl(((r.petAtk * (1 + r.atkBuffPct + atkAdd + G.atkAura * .05) + r.flatBuff) * sk.mod + sk.base) * sk.books
+        * (2 + cdNoTM + cdAdd + G.cdmgAura * .1) * (1 + r.amp) * r.boss * r.nonHero
+        * (r.dmg + GALG_TABLE[mix][i] + dmgAdd + G.wizSieg * sieg + pieces) * r.ignoreDef * r.cont * r.aa);
+      out.phys.push(GALG_TABLE.map((_, m) => f(g, 0, m, g)));
+      out.magic.push(GALG_TABLE.map((_, m) => f(0, wz, m, legacy ? g : 0)));
+    });
+    return out;
+  }
+
+  const QUIRKS = [
+    'Normal AA: the sheet multiplied only the TM column of the “Normal AA” row; every column now counts.',
+    'Galgoria comparison: the sheet left your gear CDMG and Support 7 out of the CDMG total and added Lavril’s S2 buff on top; it now uses the main calculator’s CDMG plus Lavril’s S2 buff from the Support buffs tab.',
+    'ATK ⇄ CDMG comparison: the three rows all used your current numbers, so they never differed; each scenario now has its own %ATK and %CDMG change.',
+    'Wizard / Mechanic Galgoria: the sheet also gave magic classes the physical 4-set %DMG bonus; they now get only the CDMG bonus.'];
+
+  // How the game formula (faber's sprk research) differs from the sheet's
+  const FORMULA = [
+    'Skill books are skill power (ModSkillPowerR in the game tables): +10%, +15% and +25% for books II, III and IV, so +50% in total. The sheet multiplied by 2.5 instead.',
+    'DEF: damage kept = 2% + 98% × K ÷ (K + effective DEF), rounded down to 0.1%. K is 19,248 at Lv80 vs Lv80 (the sheet used 19,205) and depends on both levels.',
+    'DEF shred softening now works on net DEF% (DEF buffs minus shreds), and %Pen adds a share of the target’s DEF as pen points. Pen is capped at 90%.',
+    'Boss DEF comes from the game tables: Lv80 base DEF × 50 (monster tier); Xanadus’s DEF is fixed by its passive. Protianus takes +100% (physical +240%) after a knock-down.',
+    'The boss’s “Def Power” is its DMG reduction, a separate × (1 − value) step. WB1’s −700 is the sheet’s “M.DMG ×1.7”.',
+    'A skill’s flat damage grows with hero level and stars: flat + factor × level factor × star factor, from the game’s tables. The hero picker does this for you.',
+    'New steps: weakness and tough, CDMG taken, skill power (skipped on normal attacks), stacks, and the floor of 2% of raw damage.',
+    'The Ignore DEF row only counts on hits that ignore DEF (they skip DEF entirely), Continuous DMG only on DoT ticks, and the normal-attack rows only on normal attacks.',
+    '%DMG from different heroes multiplies, since each is a separate effect; within one hero’s cell it adds.'];
+
+  const api = { compute, defaults, hitDamage, heroSkill, defK, soften, FORMULA, TEAM_COLS, TEAM_ROWS, AA_BUFFS, LAVRIL_OPTS, GALG_TIMES, GALG_MIXES, BOSSES, QUIRKS, penCurve, shredCurve, aspdCurve };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.KR = api;
+})(this);
