@@ -147,6 +147,10 @@ class Mods:
             elif t == 'ModAttackByRace' and len(sv) > 3 and sv[0] == 'Hero' and str(sv[3]).lower() == 'true' and num(sv[1]) and who != 'enemy':
                 # ['Hero', dealt, taken, 'True'] = vs NOT heroes (Gremory T5 dark, Monster Hunting); without 'True' it is vs heroes (PvP)
                 e = {'k': 'nonHero', 'who': who, 'v': num(sv[1]) / 1000}
+            elif t == 'ModAttackByRace' and len(sv) > 1 and sv[0] in ('Dragon', 'Draconian') and (num(sv[1]) or 0) > 0                     and who != 'enemy' and not (len(sv) > 3 and str(sv[3]).lower() == 'true'):
+                # [race, DMG dealt, DMG taken]: more DMG to one race (Yanne S4 +100% to Dragons, UT4 +6-15% for all allies).
+                # Counted only while the Damage tab's target race matches.
+                e = {'k': 'race', 'race': sv[0], 'who': who, 'v': num(sv[1]) / 1000}
             elif t == 'ModAttackByBoss' and len(sv) > 1 and num(sv[1]) and who != 'enemy':
                 e = {'k': 'boss', 'who': who, 'v': num(sv[1]) / 1000}
             elif t in WEAK and vals and who == 'enemy' and num(sv[0]):

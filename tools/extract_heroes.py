@@ -90,7 +90,9 @@ def damage_ops(skill):
             if not ratio and not ff: d['_late'] = 1  # new in this build: listed last so saved part numbers hold
         if any('NoCritical' in str(v).split('|') for v in vals[1:4]): d['nc'] = 1
         if ignores_def(vals): d['ign'] = 1   # the hit skips DEF (damage flag in the operation's values)
-        if op.get('ConditionType'): d['cond'] = 1      # only fires while a condition holds (marks, HP, enemy count...)
+        if op.get('ConditionType') == 19:  # only against a race: 'Dragon', or '!Hero' (any non-Hero enemy, so every raid boss)
+            d['race'] = ('!' if op.get('ConditionReverseCheck') else '') + '|'.join(str(sv(x)) for x in (op.get('ConditionValue') or []))
+        elif op.get('ConditionType'): d['cond'] = 1    # only fires while a condition holds (marks, HP, enemy count...)
         if 7 in (op.get('Flags') or []): d['off'] = 1   # OperationFlag.Disabled: off until a perk/UT switches it on
         if ps:
             d['ps'] = ps; src = str(vals[3])
@@ -794,6 +796,12 @@ for idx, c in sorted(rb.creatures_by_index.items()):
         heroes.append({'id': idx, 'name': name, 'class': cls, 'stars': stars, 'skills': skills,
                        'mods': apply_stacks(name, hero_mods(idx, c, text_files.get(name) or hj, skills), text_files.get(name) or hj, idx),
                        'perks': hero_board(c, text_files.get(name) or hj, cls)})
+
+# Rows added after builds were saved go last: saved builds tick modifier rows by position (Yanne's Dragon rows, 2026-12-09).
+LATE_ROWS = {'Yanne': [('ut4', None), ('passive', '(skill 4544)')]}
+for h in heroes:
+    late = [m for m in h['mods'] if any(m['src'] == src and (lab is None or m['label'].endswith(lab)) for src, lab in LATE_ROWS.get(h['name'], []))]
+    h['mods'] = [m for m in h['mods'] if m not in late] + late
 
 factors = {str(t): [0] + [r.get(f'Factor{t}', 0) for r in sorted(lvl, key=lambda r: r['Level'])] for t in sorted(used_types)}
 if A.scaling:  # that version's own level scaling (multipliers; ×1000 to match the table's permille)
