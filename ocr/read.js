@@ -45,27 +45,60 @@
     atk: /(?:^|[^a-z])(?:[pm]\.?\s*)?(?:atk|attack|at\s?k)\b/i,
     other: /\b(def(?:ense)?|hp|pen(?:etration)?|acc(?:uracy)?|dodge|block|lifesteal|cc\s*res|recovery|mp|tough|dmg)\b/i,
   };
-  const NUM = /([+-]?)\s*(\d{1,3}(?:[.,]\s?\d{3})+|\d+(?:[.,]\d+)?)\s*(%)?/g;
+  const VAL = /^\s*[:：]?\s*([+-]?)\s*(\d{1,3}(?:[.,]\s?\d{3})+|\d+(?:[.,]\d+)?)\s*(%)?/;
+  const STATS = [['cdmg', RX.cdmg], ['other', RX.atkSpd], ['atk', RX.atk], ['crit', RX.crit], ['other', RX.other]];
 
-  /* parse(text) → [{ text, stat: 'atk'|'cdmg'|'crit'|'other'|'', pct, value, section }]
-     section is 'line' until a line names an enchant or rune; that line and the ones after it count as that section. */
-  function parse(text) {
-    const out = []; let section = 'line';
-    for (const rawLine of String(text).split(/\r?\n/)) {
-      const t = fixDigits(rawLine.trim()); if (!t) continue;
-      if (/enchant|ench\b/i.test(t)) section = 'ench';
-      else if (/\brune|rune\b/i.test(t)) section = 'rune';
-      else if (/\b(options?|lines?|base stats?|stats?)\b/i.test(t) && !/\d/.test(t)) section = 'line';
-      const stat = RX.cdmg.test(t) ? 'cdmg' : RX.atkSpd.test(t) ? 'other' : RX.atk.test(t) ? 'atk' : RX.crit.test(t) ? 'crit' : RX.other.test(t) ? 'other' : '';
-      const nums = [...t.matchAll(NUM)].filter(m => /\d/.test(m[2]));
-      if (!stat || !nums.length) { if (stat || nums.length) out.push({ text: rawLine.trim(), stat: '', pct: false, value: NaN, section }); continue; }
-      // the value is the last number after the stat name (skips "Lv 5" and "+15" upgrade marks before it)
-      const at = t.search(stat === 'cdmg' ? RX.cdmg : stat === 'atk' ? RX.atk : /./);
-      const after = nums.filter(m => m.index >= at), m = (after.length ? after : nums).pop();
-      const pct = !!m[3], v = toNumber(m[2]) * (m[1] === '-' ? -1 : 1);
-      out.push({ text: rawLine.trim(), stat, pct, value: pct ? v / 100 : v, section });
+  /* parse(text, section) → [{ text, stat: 'atk'|'cdmg'|'crit'|'other', pct, value, section }]
+     A stat line is a stat name with its number right after it: "Option: ATK +16%", "ATK  +16% / +16%" (the first
+     number is the current value), or a name alone with the number on the next line ("P.ATK" then "140520").
+     Sentences ("…and ATK by 10%") don't count. Headers set the section of the lines after them: Additional Options →
+     line, Enchant Option → ench, Rune → rune, Additional Skill / Set Option → skip. A line's own prefix wins:
+     "Enchant Option: ATK +4%" is ench, "Option: ATK +16%" is line. Rows above "Level Limit" are 'main'. Pass the last section of the previous screenshot
+     of the same piece to carry on where it left off. */
+  function parse(text, section = 'line') {
+    const out = [], lines = String(text).split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    // The panel's top (name, main stat, Level Limit) stays put while the rest scrolls: rows above it are 'main'.
+    const top = lines.findIndex(l => /level\s*limit|class\s*limit/i.test(l)), carry = section;
+    if (top >= 0) section = 'main';
+    for (let i = 0; i < lines.length; i++) {
+      if (i === top) { section = carry; continue; }
+      const raw = lines[i], t = fixDigits(raw), head = !/\d/.test(t);
+      if (head && /additional\s*skill|set\s*option|\bskill\b/i.test(t)) { section = 'skip'; continue; }
+      if (head && /enchant/i.test(t)) { section = 'ench'; continue; }
+      if (head && /\brune/i.test(t)) { section = 'rune'; continue; }
+      if (head && /options?\b|base\s*stats?/i.test(t) && !STATS.some(([, rx]) => rx.test(t))) { section = 'line'; continue; }
+      if (/^\W*\d\s*set\s*:/i.test(t)) { section = 'skip'; continue; }
+      const own = /enchant/i.test(t) ? 'ench' : /\brune/i.test(t) ? 'rune' : /(^|\W)option\s*[:：]/i.test(t) ? 'line' : '';
+      let hit = null;
+      for (const [stat, rx] of STATS) {
+        const m = t.match(rx); if (!m) continue;
+        let rest = t.slice(m.index + m[0].length);
+        // a name alone, its number on the next line: that line may carry icon specks ("275 35809"), so take its last number
+        // (up to two short junk lines without digits, like "ie", may sit between)
+        if (!/\d/.test(rest)) for (let j = i + 1; j < Math.min(i + 4, lines.length); j++) {
+          const nx = fixDigits(lines[j]); if (/[a-z]{3}/i.test(nx)) break;
+          const last = nx.match(/([+-]?\s*(?:\d{1,3}(?:[.,]\s?\d{3})+|\d+(?:[.,]\d+)?)\s*%?)\W*$/);
+          if (last) { rest = last[1]; i = j; break; }
+        }
+        const v = rest.match(VAL); if (v) hit = [stat, v]; break;
+      }
+      if (!hit) continue;
+      const sec = own || section; if (sec === 'skip') continue;
+      const [stat, v] = hit, pct = !!v[3], n = toNumber(v[2]) * (v[1] === '-' ? -1 : 1);
+      out.push({ text: raw, stat, pct, value: pct ? +(n / 100).toFixed(6) : n, section: sec });
     }
-    return out;
+    out.section = section; return out;
+  }
+
+  /* Several screenshots of one scrolled panel: add the new rows, dropping the ones the two pictures share
+     (the longest run at the end of the old list that the new list starts with). */
+  const key = r => [r.stat, r.pct, r.value, r.section].join('|');
+  function merge(old, add) {
+    const seen = new Set(old.filter(r => r.section === 'main').map(key));
+    add = add.filter(r => r.section !== 'main' || !seen.has(key(r)));
+    for (let k = Math.min(old.length, add.length); k > 0; k--)
+      if (old.slice(-k).every((r, j) => key(r) === key(add[j]))) return old.concat(add.slice(k));
+    return old.concat(add);
   }
 
   // The field a read line most likely belongs to on this slot's screen; '' = don't use.
@@ -78,7 +111,7 @@
     }
     if (slot === 'uw' || slot === 'sw') return S + '.wRune';
     if (/^ut\d$/.test(slot)) return S + '.' + slot;
-    if (slot === 'a1' || slot === 'a2') return S + '.' + slot + { line: 'Line', ench: 'Ench', rune: 'Rune' }[row.section];
+    if (slot === 'a1' || slot === 'a2') return S + '.' + slot + { main: 'Line', line: 'Line', ench: 'Ench', rune: 'Rune' }[row.section];
     if (slot === 'acc' || slot === 'orb') return S + '.' + slot + (row.section === 'ench' ? 'Ench' : 'Line');
     return '';
   }
@@ -125,6 +158,6 @@
     return data.text;
   }
 
-  const api = { FIELDS, FLAT, SLOTS, parse, suggest, choices, totals, toNumber, recognize };
+  const api = { FIELDS, FLAT, SLOTS, parse, merge, suggest, choices, totals, toNumber, recognize };
   if (typeof module === 'object' && module.exports) module.exports = api; else root.KRScan = api;
 })(typeof window !== 'undefined' ? window : globalThis);
