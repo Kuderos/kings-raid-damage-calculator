@@ -34,6 +34,23 @@ DEFR = {'ModDefenceR': 'def', 'ModPhysicalDefenceR': 'pdef', 'ModMagicalDefenceR
 #   8048 Shakmeh T5 dark: "ATK of 1 ally with the highest ATK by 0.1% of own Max HP and takes 20% of All DMG dealt to the target instead"
 #   10226 Isaiah S2 [Touch of Embrace]: placed on "the ally with the highest ATK", "0.1% of Isaiah's Max HP"
 OTHER_ALLY = {60008541, 8048, 10226}
+# Who an operation reaches, where its target type misleads (sub-skills put on a state read Target/Parent as whoever
+# holds the state). Each entry was checked against the skill text, 2026-12-09:
+WHO_FROM_TEXT = {
+    **{(k, 2): 'self' for k in range(91008430, 91008436)},  # Dark Lord Kasel UT3: "Crit DMG by 80% during [Dark Lord] state"
+    (4725, 6): 'self',     # Yuria S2: while the Shield is active, "increases ATK by 30%"
+    (4926, 1): 'self',     # Ophelia S2 [Death]: "DEF Penetration increases by 600" ([Love] shares it with allies)
+    (9214, 1): 'self',     # Veronica UT1: "increases DMG to Bosses by {0}% ... upon Critical Hit", stacks 10 times
+    (8144, 4): 'self',     # Hilda [Void Frenzy] (her own state): +20% ATK; in the tables, not in the text
+    (8144, 5): 'self',     # Hilda [Void Frenzy]: +50% DMG to bosses; in the tables, not in the text
+    (3840, 8): 'self',     # Ezekiel [Fury] (his own state, "enhancing all Skill effects"): +20% DMG to bosses; tables only
+    (8747, 1): 'team',     # Glenwys UT4: "Crit DMG of self and an ally with the highest ATK"
+    (8747, 2): 'team',     # Glenwys UT4: "DMG to Non-Hero enemies"
+    (60004110, 1): 'team', # Mediana T3 S1 light: "Boosts healed ally ATK by 10%"
+    (6829, 4): 'enemy',    # Nia S2 [Enhanced Hunt Mark]: enemies "take 40% increased P.DMG"
+    (8046, 1): 'enemy',    # Shakmeh S3: "increase P.DMG the targets take by 20%"
+    (6637, 1): 'enemy',    # Shea T3 S3 dark: "All enemies take 15% more DMG"
+}
 DMG_OPS = {'GetPhysicalDamageR', 'GetMagicalDamageR', 'GetDamageR', 'GetStateDamageR', 'GetPhysicalDotR', 'GetMagicalDotR'}
 
 
@@ -98,6 +115,7 @@ class Mods:
             on_target = o.get('TargetType') in (1, 3)  # OperationTargetType: 1 Target, 3 Parent (whoever the parent hit struck)
             # A perk or passive 'targets itself', but its operations on Target/Parent land on whoever it hits: an enemy.
             who = 'team' if on_target and who_skill in ALLY else 'enemy' if on_target else 'self'
+            who = WHO_FROM_TEXT.get((skill, o['OperationNo']), who)
             e = None
             if t == 'ModSkillPowerR' and len(sv) > 2 and self.value(vals[2]) is not None:
                 v = self.value(vals[2])  # a number, or ('perEnemy', n) for $AddByEnemyCount(n)
@@ -125,7 +143,7 @@ class Mods:
                 elif v is not None: e = {'k': BUFF[t], 'who': who, **({'v': v / scale} if not isinstance(v, tuple) else {v[0]: v[1] / scale})}
                 vf = o.get('ValueFactor') or []
                 if e and len(vf) > 1 and vf[1] and 'v' in e: e['vf'] = [vf[0], vf[1] / scale]  # grows with skill level, like damage parts
-            elif t == 'ModAttackByRace' and len(sv) > 3 and sv[0] == 'Hero' and sv[3] == 'True' and num(sv[1]) and who != 'enemy':
+            elif t == 'ModAttackByRace' and len(sv) > 3 and sv[0] == 'Hero' and str(sv[3]).lower() == 'true' and num(sv[1]) and who != 'enemy':
                 # ['Hero', dealt, taken, 'True'] = vs NOT heroes (Gremory T5 dark, Monster Hunting); without 'True' it is vs heroes (PvP)
                 e = {'k': 'nonHero', 'who': who, 'v': num(sv[1]) / 1000}
             elif t == 'ModAttackByBoss' and len(sv) > 1 and num(sv[1]) and who != 'enemy':
