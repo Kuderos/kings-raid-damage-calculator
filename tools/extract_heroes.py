@@ -55,6 +55,7 @@ def damage_ops(skill):
         vals = [sv(v) for v in (op.get('Value') or [])]
         ratio, flat = num(vals[0] if vals else None), num(vals[1] if len(vals) > 1 else None)
         if ratio is None: continue
+        if not ratio and not flat: continue  # not ATK-based (% of max HP, bursting a stacked state): nothing to compute
         vf = op.get('ValueFactor') or []
         fac = lambda i: [vf[2 * i], vf[2 * i + 1]] if len(vf) > 2 * i + 1 and vf[2 * i + 1] else None
         rf, ff = fac(0), fac(1)

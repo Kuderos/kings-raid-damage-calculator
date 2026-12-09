@@ -59,7 +59,7 @@ The line values come from the game tables (EquipOptionTable 8101-8147 and their 
 ## Hero picker
 
 The hero picker fills in a skill's ratio and flat damage from the game's skill
-tables: 103 heroes and 296 damage skills, exact for any hero level and star grade.
+tables: 103 heroes and 295 damage skills, exact for any hero level and star grade.
 Its data, `heroes.js`, comes from SPRK's tables and skill text; the rebuild command
 is in [SPRK_DATA_NOTES.md](SPRK_DATA_NOTES.md).
 

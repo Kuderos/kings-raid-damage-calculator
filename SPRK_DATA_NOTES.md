@@ -14,6 +14,7 @@ Rebuild with:
 - **Level scaling** (type 5) is SPRK's curve: 29.561 at level 100 (was 29.7), and 98.031 at level 200 (was 59.7).
 - **Damage over time** parts (28, on 21 heroes) come from the Get*DotR operations: ratio per tick, ticks = duration ÷ tick time. Lorraine's S4 Poison: 70% of ATK a tick × 20 ticks. Identical copies of one DoT are merged, keeping the copy's number so perks aimed at it still count. DoTs based on max HP or target HP are left out.
 - **Skill books** no longer count twice: a book has one entry per damage effect it boosts, and those used to be summed. About 90 skills had book II/III/IV at 2× or 3× the book text (Lorraine S4 showed +20/50/100% instead of +10/25/50%); now the largest entry is used.
+- **Parts with no ATK ratio and no flat** (15: damage from max HP, or bursting a stacked state such as Cleo's Burn) are left out, since the calculator would show 0 for them. Shakmeh S4 has no ATK-based part left, so it is not listed.
 - New heroes: Luna and Rodina.
 
 ## Table vs text: how the differences were handled
