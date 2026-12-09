@@ -86,7 +86,7 @@
     galg: { set: 0, wizSieg: 0, pieces25: 0, atkAura: 0, cdmgAura: 0, time: 210, kind: 'phys' },
     tm: { time: 180, enemies: 1, hp95: 1, mana: .3, skillStacks: 10, battles: 1, pieces: 4, hero: 1, team: 1, skill: 1, aa: 0, dot: 0, ign: 0 },
     pick: { hero: 'Laudia', slot: 3, op: 0, level: 100, stars: 5, book: 3, hits: 30, stacks: 0, grow: '' },
-    mods: { hero: '', n: {}, g: {}, k: {}, t1: [], t2: [], enemies: 1 }  // ticked hero modifiers, see modTotals
+    mods: { hero: '', n: {}, g: {}, k: {}, t1: [], t2: [], enemies: 1, mana: 120 }  // ticked hero modifiers, see modTotals
   });
 
   // A blank sheet for people to fill in: every stat, buff and support value is 0 (×1 for the multiplying rows).
@@ -174,13 +174,24 @@
   /* Hero modifiers (perks, UW, UT, passives) read from the game's operations by tools/hero_mods.py.
      sel.n[i] = how many of mod i: 0 off, 1 on, more = stacks; for UW/UT it is the star + 1 (0 = not owned).
      Returns totals in engine terms for the picked skill part, and one line per ticked mod for the breakdown. */
+  // A modifier value that grows with skill level (vf = [factor type, base]) scales like a damage part's flat value:
+  // + base × level factor × star factor, for the picked hero's level and stars.
+  function scaleMod(D, pick, v, vf) {
+    if (!vf) return v;
+    const h = D.heroes.find(x => x.name === pick.hero); if (!h) return v;
+    const L = Math.max(1, Math.min(200, +pick.level || 1)), sf = h.stars[Math.max(1, Math.min(5, +pick.stars || 5)) - 1];
+    const f = vf[0] === 9999 ? L * 1000 : ((D.factors || {})[vf[0]] || [])[L] || 0;
+    return v + fl(fl(vf[1] * f / 1000) * sf / 1000);
+  }
   function modTotals(D, pick, sel) {
     const T = { atk: 0, atkFlat: 0, cdmg: 0, pen: 0, amp: 0, boss: 0, nonHero: 0, weak: 0, shred: 0, sp: 0, ign: false, lines: [], partOn: false };
     const h = D && D.heroes.find(x => x.name === pick.hero), s = h && h.skills.find(x => x.slot === +pick.slot);
     if (!h || !s || !sel || sel.hero !== h.name) return T;
     const part = s.ops[Math.min(+pick.op || 0, s.ops.length - 1)], magic = part.kind === 'magic', enemies = Math.max(1, +sel.enemies || 1);
     const isPart = e => e.part === part.op || (part.same || []).includes(e.part);  // same = identical copies merged into this part
-    const val = (e, star) => e.perEnemy != null ? e.perEnemy * enemies : e.vs && star != null ? (e.vs[star] ?? e.v) : e.v;
+    const scaled = (v, vf) => scaleMod(D, pick, v, vf);
+    const mana = Math.max(0, sel.mana == null || sel.mana === '' ? 120 : +sel.mana || 0);  // Mana Recovery/Sec, for $ByTargetMpOnTime
+    const val = (e, star) => e.perEnemy != null ? e.perEnemy * enemies : e.perMana != null ? e.perMana * mana : e.vs && star != null ? (e.vs[star] ?? e.v) : scaled(e.v, e.vf);
     const apply = (e, n, star, why) => {
       const v = val(e, star) * n;
       switch (e.k) {
@@ -479,6 +490,6 @@
     return sets.map(x => ({ ...x, gain: times.map(t => tmScore(S, r, x.counts, t) - 1) }));
   }
 
-  const api = { compute, defaults, sheetExample, stackInfo, hitDamage, heroSkill, partHits, modTotals, defK, soften, FORMULA, TEAM_COLS, TEAM_ROWS, AA_BUFFS, LAVRIL_OPTS, GALG_TIMES, GALG_MIXES, BOSSES, QUIRKS, TM_LINES, tmScore, tmRank, tmSetup, tmCurve, penCurve, shredCurve, aspdCurve };
+  const api = { compute, defaults, sheetExample, stackInfo, scaleMod, hitDamage, heroSkill, partHits, modTotals, defK, soften, FORMULA, TEAM_COLS, TEAM_ROWS, AA_BUFFS, LAVRIL_OPTS, GALG_TIMES, GALG_MIXES, BOSSES, QUIRKS, TM_LINES, tmScore, tmRank, tmSetup, tmCurve, penCurve, shredCurve, aspdCurve };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.KR = api;
 })(this);
