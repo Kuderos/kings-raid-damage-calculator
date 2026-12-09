@@ -222,7 +222,14 @@ STACKS = {
     'Erze': {5640: {'stk': {'atkFlat': 25, 'nonHero': 25}}},
     'Isolet': {8225: {'stk': {'atk': 15}}},
     'Talisha': {9940: {'stk': {'atkFlat': 60, 'nonHero': 60}}},
-    'Hanus': {9751: {'stk': {'atk': 15, 'pen': 15}}, 9752: {'stk': {'atk': 15, 'pen': 15}}},
+    # Hanus: S1/S3 use (9751), S2 use with UT2 (9752) and T3 S4 dark (every 10 s) all add to ONE counter
+    # (states Hanus_AttackPower / Hanus_PiercePower), capped at 15: one row, the other sources only fill it faster
+    'Hanus': {9751: {'stk': {'atk': 15, 'pen': 15}, 'label': 'S4 Ammo stacks (from S1/S3, S2 with UT2, T3 S4 dark)'},
+              9752: {'drop': 1}, 't3s4d': {'strip': ['atk', 'pen']},
+              # UW: Crit DMG counts once; only the missile's boss DMG stacks (12), 1-2.5% by star. 9746 is that missile,
+              # already on the UW row. UT2: ATK 1.6-4% by star a stack, 50 stacks (its two value ops counted both).
+              9746: {'drop': 1}, 'uw': {'stk': {'boss': 12}, 'vs': {'boss': [.01, .012, .014, .017, .021, .025]}},
+              'ut2': {'stk': {'atk': 50}, 'fx': [{'k': 'atk', 'who': 'self', 'v': .04, 'at': '9720:7', 'vs': [.016, .02, .024, .028, .034, .04]}]}},
     'May': {9014: {'stk': {'atkFlat': 8, 'pen': 8, 'nonHero': 10}}, 9015: {'stk': {'atkFlat': 8}}},
     'Valance': {k: {'stk': {'weak': 7}} for k in [*range(11134, 11140), *range(11155, 11159)]},
     'Esker': {6940: {'stk': {'atkFlat': 13, 'nonHero': 13}}, 6939: {'stk': {'sp': 10}}},
@@ -281,6 +288,10 @@ def apply_stacks(name, mods, tf):
     for key, rule in (STACKS.get(name) or {}).items():
         hit = [m for m in mods if (m['src'] == key if isinstance(key, str) else m['src'] == 'passive' and m['label'].endswith(f'(skill {key})'))]
         assert hit, (name, key)
+        for m in hit:
+            if rule.get('label'): m['label'] = f"{rule['label']} (skill {key})"
+            if rule.get('strip'): m['fx'] = [e for e in m['fx'] if e['k'] not in rule['strip']]
+            if rule.get('fx'): m['fx'] = [dict(e) for e in rule['fx']]  # the effects, written out by hand
         if rule.get('drop'):
             mods[:] = [m for m in mods if m not in hit]; continue
         for m in hit:
