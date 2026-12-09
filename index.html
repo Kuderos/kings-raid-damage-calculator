@@ -64,6 +64,7 @@ table{border-collapse:collapse;width:100%;font-size:14px}
 th,td{padding:5px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
 th:first-child,td:first-child{text-align:left}
 th{font-size:12px;color:var(--mute);font-weight:600}
+#oSwap td.up{color:var(--green,#4ade80);font-weight:700}#oSwap td.down{color:var(--red2);font-weight:700}#oSwap td[title]{cursor:help}.verdict{margin:4px 0 10px;font-size:15px}
 .team td.ttot{font-weight:600;color:var(--ink);white-space:nowrap;padding-left:10px}
 .team input{min-width:84px;min-height:34px;font-size:14px;padding:4px 6px;text-align:right}
 td.num{font-variant-numeric:tabular-nums}
@@ -306,10 +307,10 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
 <div class="toast" id="toast" role="status"></div>
 
 <!-- ?v= makes browsers fetch new scripts after an update (GitHub Pages caches them 10 min): change it whenever a .js file changes -->
-<script src="heroes.js?v=2026-12-09d"></script>
-<script src="icons/index.js?v=2026-12-09d"></script>
-<script src="bosses.js?v=2026-12-09d"></script>
-<script src="engine.js?v=2026-12-09d"></script>
+<script src="heroes.js?v=2026-12-09e"></script>
+<script src="icons/index.js?v=2026-12-09e"></script>
+<script src="bosses.js?v=2026-12-09e"></script>
+<script src="engine.js?v=2026-12-09e"></script>
 <script>
 {
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -481,14 +482,14 @@ function buildDamage() {
       + `<h3>Unique treasures, accessory, orb</h3>` + flds(...g('atk', [['ut1', 'UT 1', 'pct'], ['ut2', 'UT 2', 'pct'], ['ut3', 'UT 3', 'pct'], ['ut4', 'UT 4', 'pct'], ['accAtk', 'Accessory ATK'], ['accLine', 'Accessory line', 'pct'], ['accEnch', 'Accessory enchant', 'pct'], ['orbLine', 'Orb line', 'pct'], ['orbEnch', 'Orb enchant', 'pct']])), `<div class="out" id="oAtk"></div>`)
   + card('Hero CDMG', flds(...g('crit', [['base', 'Base CDMG', 'pct'], ['wRune', 'Weapon rune', 'pct'], ['a1Line', 'Primary line', 'pct'], ['a1Ench', 'Primary enchant', 'pct'], ['a1Rune', 'Primary rune', 'pct'], ['a2Line', 'Secondary line', 'pct'], ['a2Ench', 'Secondary enchant', 'pct'], ['a2Rune', 'Secondary rune', 'pct'], ['ut1', 'UT 1', 'pct'], ['ut2', 'UT 2', 'pct'], ['ut3', 'UT 3', 'pct'], ['ut4', 'UT 4', 'pct'], ['accLine', 'Accessory line', 'pct'], ['accEnch', 'Accessory enchant', 'pct'], ['orbLine', 'Orb line', 'pct'], ['orbEnch', 'Orb enchant', 'pct']])))
   + card('Pet, class and guild', flds(f('pet.atk', 'Pet %ATK', 'pct'), f('pet.flat', 'Pet flat ATK'), f('pet.pen', 'Pet penetration'), f('pet.aspd', 'Pet ATK speed'), f('classAtk', 'Class buff %ATK', 'pct'), f('guildAtk', 'Guild buff %ATK', 'pct')))
-  + card('Team buffs', team + `<h3>Artifacts for the 4-man comparison</h3>` + flds(f('art4.atk', 'Artifact %ATK', 'pct'), f('art4.cdmg', 'Artifact %CDMG', 'pct')), flds(f('bossAmp', 'Other AMP', 'pct')) + `<p class="note">Each column is one hero’s buffs on this hero; leave a cell at 0 (×1 for × rows) if it gives none. Flat ATK, %ATK, %CDMG and AMP add up. Boss and non-hero (×) multiply. %DMG multiplies across heroes and adds within one cell. Ignore DEF counts only on hits that ignore DEF, Continuous DMG only on DoT ticks, Normal AA only on normal attacks.</p>`)
+  + card('Team buffs', team, flds(f('bossAmp', 'Other AMP', 'pct')) + `<p class="note">Each column is one hero’s buffs on this hero; leave a cell at 0 (×1 for × rows) if it gives none. Flat ATK, %ATK, %CDMG and AMP add up. Boss and non-hero (×) multiply. %DMG multiplies across heroes and adds within one cell. Ignore DEF counts only on hits that ignore DEF, Continuous DMG only on DoT ticks, Normal AA only on normal attacks.</p>`)
   + card('Target', flds(f('target.atkLv', 'Your level'), f('target.defLv', 'Target level'), f('def.target', 'Target DEF'), f('target.defBuff', 'Target DEF buffs', 'pct'),
       ...S.def.shred.map((_, i) => f('def.shred.' + i, '%DEF shred ' + (i + 1), 'pct')), f('def.flat', 'Flat DEF shred'), f('def.pen', 'Penetration on sheet'), f('target.pctPen', '%Pen (share of target DEF)', 'pct'),
       f('target.weakness', 'Target weakness', 'pct'), f('target.tough', 'Target tough', 'pct'), f('target.critTaken', 'Target CDMG taken', 'pct'), f('target.dmgRed', 'Target DMG reduction (Def Power)', 'pct')),
     `<div class="chips">${KR.BOSSES.flatMap(b => b[2]).map(([n, def, red, w], i) => `<button data-boss="${i}">${n}: DEF ${def.toLocaleString('en-US')}${red ? ', DMG red. ' + pc(red, 0) : ''}${w ? ', weakness +' + pc(w, 0) : ''}</button>`).join('')}</div><p class="note">Raids, Challenge Raid, Shakmeh and more: pick one on the <a href="#bosses">Bosses</a> tab.</p><div class="out" id="oDef"></div>`)
   + (S.hit.type === 'aa' ? card('Normal attack buffs', flds(...KR.AA_BUFFS.map(([n, o], i) => sel('aa.' + i, n, o)))) : '')
   + card('Attack speed', flds(f('aspd.sheet', 'ATK speed on sheet'), ...S.aspd.buffs.map((_, i) => f('aspd.buffs.' + i, 'ATK speed buff ' + (i + 1)))), `<div class="out" id="oSpd"></div>`)
-  + card('ATK or CDMG?', `<p class="note" style="margin:0 0 10px">Try moving gear stats between %ATK and %CDMG. Solo uses only the damage dealer's own buffs; 4-man adds Supports 1–3 and the artifact above.</p>` + flds(f('swap.a.atk', 'A: change %ATK', 'pct'), f('swap.a.cdmg', 'A: change %CDMG', 'pct'), f('swap.b.atk', 'B: change %ATK', 'pct'), f('swap.b.cdmg', 'B: change %CDMG', 'pct')), `<div class="scroll" style="margin-top:12px"><table id="oSwap"></table></div>`);
+  + card('ATK or CDMG?', `<p class="note" style="margin:0 0 10px">Should your gear roll more %ATK or more %CDMG? This swaps gear lines one way or the other and shows how much more (or less) one critical hit deals. The more ATK or CDMG your buffs already give, the less another line of it is worth.</p>` + flds(f('swap.line.n', 'Lines to swap'), f('swap.line.atk', '%ATK on one line', 'pct'), f('swap.line.cdmg', '%CDMG on one line', 'pct')), `<p id="swapVerdict" class="verdict"></p><div class="scroll"><table id="oSwap"></table></div><p class="note">“Alone”: your gear plus your own buffs (This hero column, class, guild, Hero modifiers). “With your team”: everything entered on this tab. Hover a % to see the ATK, CDMG and damage behind it.</p>`)
 }
 
 function buildBuffs() {
@@ -525,8 +526,14 @@ function render() {
   $('#oDef').innerHTML = outs([['Net DEF change', pc(R.netDef)], ['Target DEF after shred', full(R.finalDef)], ['Pen points', full(R.penTotal)], ['Pen', pc(R.pen, 1)],
     ['Effective DEF', full(R.effDef)], ['Level constant K', full(R.K)], ['Damage kept', pc(R.defMult, 1), 1]]);
   $('#oSpd').innerHTML = outs([['Buffs', '+' + full(R.aspdBuffs * 1000)], ['Total ATK speed', full(R.aspdTotal)], ['Actual speed', R.aspd.toFixed(3) + '×', 1]]);
-  const best = i => Math.max(...R.swap.map(s => s[i ? 'team' : 'solo'][2]));
-  $('#oSwap').innerHTML = `<thead><tr><th></th><th>Gear %ATK</th><th>Gear %CDMG</th><th>Solo ATK</th><th>Solo DMG</th><th>4-man ATK</th><th>4-man DMG</th></tr></thead><tbody>` + R.swap.map(s => `<tr><td>${s.name}</td><td class="num">${pc(s.atkPct)}</td><td class="num">${pc(s.cdmgPct)}</td><td class="num">${fmt(s.solo[0])}</td><td class="num" style="${s.solo[2] === best(0) ? 'color:var(--red2);font-weight:700' : ''}">${fmt(s.solo[2])}</td><td class="num">${fmt(s.team[0])}</td><td class="num" style="${s.team[2] === best(1) ? 'color:var(--red2);font-weight:700' : ''}">${fmt(s.team[2])}</td></tr>`).join('') + '</tbody>';
+  const sg = v => Math.abs(v) < 5e-5 ? '±0%' : (v > 0 ? '+' : '−') + pc(Math.abs(v), 1), cls = v => v > 5e-5 ? 'up' : v < -5e-5 ? 'down' : '';
+  const tip = x => `ATK ${full(Math.round(x[0]))} · CDMG ${pc(x[1])} · one crit ${full(Math.round(x[2]))}`;
+  const lineTxt = (k, x) => k === 0 ? 'your gear now' : (k === 1 ? '−' : '+') + pc(Math.abs(x.atkPct - R.swap[0].atkPct)) + ' ATK, ' + (k === 1 ? '+' : '−') + pc(Math.abs(x.cdmgPct - R.swap[0].cdmgPct)) + ' CDMG';
+  $('#oSwap').innerHTML = `<thead><tr><th></th><th>Gear %ATK / %CDMG</th><th>Alone</th><th>With your team</th></tr></thead><tbody>` + R.swap.map((x, k) => `<tr><td><b>${x.name}</b><br><span class="note">${lineTxt(k, x)}</span></td><td class="num">${pc(x.atkPct)} / ${pc(x.cdmgPct)}</td><td class="num ${k ? cls(x.soloGain) : ''}" title="${tip(x.solo)}">${k ? sg(x.soloGain) : '—'}</td><td class="num ${k ? cls(x.teamGain) : ''}" title="${tip(x.team)}">${k ? sg(x.teamGain) : '—'}</td></tr>`).join('') + '</tbody>';
+  const pickBest = key => { const b = R.swap.reduce((a, x) => x[key] > a[key] + 5e-5 ? x : a, R.swap[0]); return b; };
+  const bs = pickBest('soloGain'), bt = pickBest('teamGain'), say = x => x === R.swap[0] ? 'keep your gear as it is' : x.name.replace('More', 'more') + ' is better';
+  $('#swapVerdict').innerHTML = bs === bt ? `<b>${say(bt)[0].toUpperCase() + say(bt).slice(1)}</b>${bt === R.swap[0] ? ': neither swap gains damage.' : `: ${sg(bt.teamGain)} damage with your team, ${sg(bt.soloGain)} alone.`}`
+    : `<b>With your team, ${say(bt)}</b>${bt === R.swap[0] ? '' : ` (${sg(bt.teamGain)})`}. Alone, ${say(bs)}${bs === R.swap[0] ? '' : ` (${sg(bs.soloGain)})`}.`;
   const P = b.pris;
   $('#oPris').innerHTML = outs([['Total PDEF', full(P.pdef)], ['Total MDEF', full(P.mdef)], ['PDEF with pet', full(P.petPdef)], ['MDEF with pet', full(P.petMdef)], ['Buffed DEF', full(P.totDef)], ['T2 self-buff', full(P.t2)], ['Total ATK', full(P.totAtk)], ['T5D ATK buff', full(P.t5Atk)], ['T5D PDEF buff', full(P.t5Def)], ['S2 ATK buff', full(P.s2), 1]]);
   $('#oVero').innerHTML = outs([['S1 CC', b.vero.s1cc.toFixed(2) + '×'], ['S2 ATK buff', full(b.vero.s2atk), 1], ['S3 AMP', pc(b.vero.s3amp)], ['S3 CC', b.vero.s3cc.toFixed(2) + '×']]);

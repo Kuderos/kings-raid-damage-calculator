@@ -73,7 +73,7 @@
     aa: Array(AA_BUFFS.length).fill(0),
     def: { shred: [.25, .3, 0, 0, 0, 0, 0, 0], pen: 1400, target: 725, flat: 0 },
     aspd: { sheet: 100000, buffs: [150, 0, 0, 0, 0, 0, 0, 0] },
-    swap: { a: { atk: -.32, cdmg: .28 }, b: { atk: .32, cdmg: -.28 } },
+    swap: { a: { atk: -.32, cdmg: .28 }, b: { atk: .32, cdmg: -.28 }, line: { atk: .32, cdmg: .28, n: 1 } },
     pris: { pdefBase: 7328, bracelet: 0, pdefGear: 67147, pdefGearPct: 1.34, pdefRunePct: .11,
       mdefBase: 8792, necklace: 0, mdefGear: 40928, mdefGearPct: 0, mdefRunePct: 0, sheetAtk: 1568927,
       petDefPct: .125, petDefFlat: 600,
@@ -219,15 +219,19 @@
     r.noCrit = hitDamage({ ...base, atk: r.totalAtk, cdmg: r.cdmg, crit: false }).total;
 
     const P = S.pet, A = S.atk, flatGear = A.base + A.uw + A.sw + A.accAtk;
-    const scen = [['Current', 0, 0], ['Scenario A', S.swap.a.atk, S.swap.a.cdmg], ['Scenario B', S.swap.b.atk, S.swap.b.cdmg]];
+    // ATK or CDMG: move some gear lines between %ATK and %CDMG. "Alone" counts the hero's own buffs (This hero column,
+    // class, guild, Hero modifiers); "team" counts everything entered, so its Current equals the Damage tab (as a crit).
+    const L = S.swap.line || { atk: .32, cdmg: .28, n: 1 }, nL = Math.max(+L.n || 0, 0);
+    const own = { pct: T.atk[0] + S.classAtk + S.guildAtk + (M ? M.atk : 0), flat: T.flat[0] + (M ? M.atkFlat : 0), cd: T.cdmg[0] + (M ? M.cdmg : 0) };
+    const scen = [['Keep as is', 0, 0], ['More CDMG', -L.atk * nL, L.cdmg * nL], ['More ATK', L.atk * nL, -L.cdmg * nL]];
     r.swap = scen.map(([n, da, dc]) => {
       const pa = r.gearAtkPct + da, pc = r.gearCdmg + dc, pet = fl(flatGear * (1 + pa)) * (1 + P.atk) + P.flat;
-      const soloAtk = atkOf(pet, T.atk[0], T.flat[0]), soloCd = pc + T.cdmg[0];
-      const teamAtk = atkOf(pet, T.atk[0] + T.atk[1] + T.atk[2] + T.atk[3] + S.art4.atk, T.flat[0] + T.flat[1] + T.flat[2] + T.flat[3]);
-      const teamCd = pc + T.cdmg[0] + T.cdmg[1] + T.cdmg[2] + T.cdmg[3] + S.art4.cdmg;
+      const soloAtk = atkOf(pet, own.pct, own.flat), soloCd = pc + own.cd;
+      const teamAtk = atkOf(pet, r.atkBuffPct, r.flatBuff), teamCd = r.cdmg + dc;
       const dm = (atk, cdmg) => hitDamage({ ...base, atk, cdmg, crit: true }).total;
       return { name: n, atkPct: pa, cdmgPct: pc, solo: [soloAtk, soloCd, dm(soloAtk, soloCd)], team: [teamAtk, teamCd, dm(teamAtk, teamCd)] };
     });
+    r.swap.forEach(x => { x.soloGain = x.solo[2] / r.swap[0].solo[2] - 1; x.teamGain = x.team[2] / r.swap[0].team[2] - 1; });
 
     const Gl = S.galg, cdNoTM = r.gearCdmg + sum(T.cdmg.slice(0, 9)) + r.buffs.lavril.s2;
     r.galg = { phys: [], magic: [] };

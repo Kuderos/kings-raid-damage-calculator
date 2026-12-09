@@ -25,6 +25,12 @@ hero (extra)" is for your own buffs not already in Hero modifiers). Allies 4–7
 values (a × of 0 or 20, a % in the thousands) get a warning. **Load Rezin's sheet
 example** fills in the full World Boss team from the original sheet.
 
+## ATK or CDMG?
+
+Swaps gear lines between %ATK and %CDMG (32% and 28% a line by default) and says which
+way gains damage: alone (your gear and own buffs) and with your team (everything on the
+tab). The more ATK or CDMG your buffs already give, the less another line of it is worth.
+
 ## Bosses tab
 
 The **Bosses** tab lists 46 bosses and 178 stages: World Bosses, Galgoria, Siegfried,
