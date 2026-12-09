@@ -308,9 +308,9 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
   <p class="note" id="ioMsg"></p>
 </dialog>
 <dialog id="scanDlg" aria-labelledby="scanH"><h2 id="scanH">Read from screenshot</h2>
-  <p class="note">Pick the screen the picture shows, then upload, drop or paste (Ctrl+V) a screenshot. Nothing goes into the sheet until you press Write. The first read downloads the text reader (about 7 MB, kept by your browser).</p>
+  <p class="note">Pick the screen the picture shows, then upload, drop or paste (Ctrl+V) a screenshot. A gear panel scrolls: add one picture per scroll of the same piece and the lines add up (lines two pictures share count once). Nothing goes into the sheet until you press Write. The first read downloads the text reader (about 7 MB, kept by your browser).</p>
   <div class="acts" style="margin-top:10px"><label class="fld" style="margin:0">Screen <select id="scanSlot"></select></label></div>
-  <div class="drop" id="scanDrop"><input type="file" id="scanFile" accept="image/*"><img id="scanImg" alt="" hidden></div>
+  <div class="drop" id="scanDrop"><input type="file" id="scanFile" accept="image/*" multiple><img id="scanImg" alt="" hidden><button id="scanNew" type="button">Start a new piece</button></div>
   <p class="note" id="scanMsg" role="status"></p>
   <div class="scroll"><table id="scanRows"></table></div>
   <div id="scanSum"></div>
@@ -324,7 +324,7 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
 <script src="icons/index.js?v=2026-12-09g"></script>
 <script src="bosses.js?v=2026-12-09g"></script>
 <script src="engine.js?v=2026-12-09g"></script>
-<script src="ocr/read.js?v=2026-12-09h"></script>
+<script src="ocr/read.js?v=2026-12-09i"></script>
 <script>
 {
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -623,18 +623,21 @@ function draw() {
       `<tr><td><input type="checkbox" data-scanfld="${k}" ${skip.has(k) ? '' : 'checked'} aria-label="Write ${esc(SC.FIELDS[k])}"></td><td>${esc(SC.FIELDS[k])}</td><td class="n">${val(k, get(k))}</td><td class="n"><b>${val(k, T[k])}</b></td></tr>`).join('') + '</tbody></table></div>';
   $('#scanWrite').disabled = !ks.some(k => !skip.has(k));
 }
+// Each picture's text is kept, split by SEP in "Text read"; rows are rebuilt from all of them, merged in order.
+const SEP = '--- next picture ---';
 function useText(text) {
-  $('#scanTxt').value = text; rows = SC.parse(text); skip.clear();
+  $('#scanTxt').value = text; skip.clear();
+  rows = text.split(SEP).filter(x => x.trim()).reduce((acc, part) => { const r = SC.parse(part, acc.section || 'line'), m = SC.merge(acc, r); m.section = r.section; return m; }, []);
   to = rows.map(r => SC.suggest(slotSel.value, r)); draw();
   msg(rows.some(r => r.stat === 'atk' || r.stat === 'cdmg') ? 'Check each line and where it goes, then Write.' : 'No ATK or Crit DMG line was read. Try a sharper or cropped screenshot, or fix the text under “Text read”.');
 }
 async function read(blob) {
   if (!SC || busy || !blob || !/^image\//.test(blob.type)) { if (blob && !/^image\//.test(blob.type)) msg('That is not a picture.'); return; }
   busy = true; const im = $('#scanImg'); URL.revokeObjectURL(im.src); im.src = URL.createObjectURL(blob); im.hidden = false;
-  rows = []; draw(); msg('Starting the text reader…');
+  msg('Starting the text reader…');
   try {
     const text = await SC.recognize(blob, m => { const p = m.progress != null ? ` ${Math.round(m.progress * 100)}%` : ''; msg((/recogniz/.test(m.status) ? 'Reading the picture' : 'Loading the text reader: ' + m.status) + p); });
-    useText(text);
+    const had = $('#scanTxt').value.trim(); useText(had ? had + '\n' + SEP + '\n' + text : text);
   } catch (e) { msg('The text reader failed: ' + (e && e.message || e) + '. It needs a browser from 2023 or later (Chrome 91, Firefox 89, Safari 16.4).'); }
   busy = false;
 }
@@ -642,15 +645,17 @@ document.addEventListener('click', e => {
   if (e.target.id === 'scanOpen') { if (!SC) return toast('The screenshot reader did not load.'); msg(''); D.showModal(); }
   if (e.target.id === 'scanClose') D.close();
   if (e.target.id === 'scanReparse') useText($('#scanTxt').value);
+  if (e.target.id === 'scanNew') { rows = []; to = []; skip.clear(); $('#scanTxt').value = ''; $('#scanImg').hidden = true; draw(); msg('Cleared. Add the first picture of the next piece.'); }
   if (e.target.id === 'scanWrite') {
     const T = SC.totals(rows, to), ks = Object.keys(T).filter(k => !skip.has(k)); if (!ks.length) return;
     snap(); ks.forEach(k => set(k, T[k])); save(); buildDamage(); render(); D.close();
+    rows = []; to = []; skip.clear(); $('#scanTxt').value = ''; $('#scanImg').hidden = true; draw();
     toast(`Wrote ${ks.length} field${ks.length > 1 ? 's' : ''} from the screenshot. Undo takes it back.`);
   }
 });
 document.addEventListener('change', e => {
   const t = e.target;
-  if (t.id === 'scanFile') { read(t.files[0]); t.value = ''; }
+  if (t.id === 'scanFile') { const fs = [...t.files]; t.value = ''; (async () => { for (const f of fs) await read(f); })(); }
   if (t.id === 'scanSlot') { to = rows.map(r => SC.suggest(t.value, r)); skip.clear(); draw(); }
   if (t.dataset.scanrow) { to[+t.dataset.scanrow] = t.value; draw(); }
   if (t.dataset.scanfld) { t.checked ? skip.delete(t.dataset.scanfld) : skip.add(t.dataset.scanfld); draw(); }
@@ -663,7 +668,7 @@ document.addEventListener('paste', e => {
 const dz = $('#scanDrop');
 dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('on'); });
 dz.addEventListener('dragleave', () => dz.classList.remove('on'));
-dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('on'); read(e.dataTransfer.files[0]); });
+dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('on'); (async () => { for (const f of [...e.dataTransfer.files]) await read(f); })(); });
 }
 
 const THEME_KEY = 'kr-calc-theme', setTheme = t => { if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; };

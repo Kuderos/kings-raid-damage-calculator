@@ -20,7 +20,9 @@ installed. Your settings are saved in your browser.
 
 The **Read from screenshot** button on the Hero ATK card fills Hero ATK and Hero CDMG
 from a gear screenshot. Pick the piece the picture shows (weapon, armor, UT, accessory,
-orb), then upload, drop or paste (Ctrl+V) the screenshot. The page lists every line it
+orb), then upload, drop or paste (Ctrl+V) the screenshot. A gear panel scrolls, so add one
+picture per scroll of the same piece: the lines add up, and lines two pictures share count
+once. The page lists every line it
 read and the field each one goes to; change any of them, untick what you don't want,
 then press Write. Undo takes it back. A hero stat page screenshot is a check only: it
 compares the game's totals with the sheet's.
