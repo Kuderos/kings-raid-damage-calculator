@@ -128,10 +128,30 @@ effects add nothing. The mana bar holds 6 orbs (seen in game, 2026-12-09), so th
   Frenzy fixes penetration at 1000, which isn't modelled.
 - Chase's ATK Spd per HP lost (`$ByHpRatioM(400)`) isn't counted, since the calculator works per hit.
 
+## Hero-specific stack formulas (fixed 2026-12-09)
+
+Each of these formulas counts a stack the hero builds up. The operation names the stack (`RecalculateValueByStates`);
+the per-stack value matches the skill text, and the cap comes from the text:
+
+- **Erze T5 dark** (`$ByErzeSkill1(100)`): +10% ATK per [Sweet Blood] stack, max 5.
+- **Nyx S4** (`$ByNicxPower(100)`): +10% ATK per Blade stack.
+- **Viska T3 S4 dark** (`$ByViskaSoul(100)`): +10% ATK per Soul, max 5.
+- **Viska T5 dark** (`$ByViskaSoul(300)`): +30% Crit DMG per Soul, max 5. Its +50 Crit Chance per Soul isn't counted,
+  since crit chance isn't part of the per-hit damage.
+
+The Hero modifiers card shows one field per stack ("Soul stacks (0–5)", and so on). Left at 0, they add nothing.
+
+**Not counted:** Taily T3 S4 dark (`$ByPiercePower(500)`, extra hit DMG grows with DEF penetration) works only in the
+Arena (PvP).
+
+### Open questions
+
+- **Nyx's Blade stack cap:** the text doesn't give one, and the state table's MaxStack (1) clearly isn't the count.
+  The field accepts any number.
+
 ## Suggested order
 
-1. **A:** the stat-share buffs, Lilia's mana-ratio ATK and Chase's HP-lost Crit DMG are done (see above). The
-   hero-specific formulas (Erze, Nyx, Viska, Taily) are still to do.
+1. **A:** done (see above). Taily's formula is Arena-only and left out.
 2. **B:** check each skill text in the game, then let the confirmed ones count as the hero's own or as team buffs.
 3. **E and G:** list them on the hero's card as "not counted", so nobody is surprised.
 4. Re-run against the SPRK client's newer tables (2026-12-06) and diff.
