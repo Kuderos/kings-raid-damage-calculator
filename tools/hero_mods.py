@@ -47,11 +47,13 @@ class Mods:
         return [self.rb.operation_data[f'{s}_{k}'] for k in range(1, 60) if f'{s}_{k}' in self.rb.operation_data]
 
     def value(self, raw):
-        """Permille number, or ('perEnemy', n) for $AddByEnemyCount(n), or None for other formulas."""
+        """Permille number, ('perEnemy', n) for $AddByEnemyCount(n), ('perMana', n) for $ByTargetMpOnTime(n), else None."""
         v = raw if isinstance(raw, str) else self.sv(raw); n = num(v)  # str: already resolved (a SetSkill override)
         if n is not None: return n
         m = re.match(r'\$AddByEnemyCount\((-?\d+)\)', str(v))
-        return ('perEnemy', int(m.group(1))) if m else None
+        if m: return ('perEnemy', int(m.group(1)))
+        m = re.match(r'\$ByTargetMpOnTime\((-?\d+)\)', str(v))  # per point of Mana Recovery/Sec (Lilia S4: 1650 = 0.165%)
+        return ('perMana', int(m.group(1)) / 1000) if m else None
 
     def effects(self, skill, slot_of, only=None, seen=None, override=None):
         """Engine effects of one skill's operations. slot_of(skillIndex) -> skill slot 1-4, 'sw', or None.
@@ -90,7 +92,9 @@ class Mods:
             elif t in BUFF and vals and who != 'enemy':
                 v = self.value(vals[0])
                 scale = 1 if t == 'ModPower' else 1000  # ModPower is flat ATK, the rest are permille
-                if v is not None: e = {'k': BUFF[t], 'who': who, **({'v': v / scale} if not isinstance(v, tuple) else {'perEnemy': v[1] / scale})}
+                if v is not None: e = {'k': BUFF[t], 'who': who, **({'v': v / scale} if not isinstance(v, tuple) else {v[0]: v[1] / scale})}
+                vf = o.get('ValueFactor') or []
+                if e and len(vf) > 1 and vf[1] and 'v' in e: e['vf'] = [vf[0], vf[1] / scale]  # grows with skill level, like damage parts
             elif t == 'ModAttackByRace' and len(sv) > 3 and sv[0] == 'Hero' and sv[3] == 'True' and num(sv[1]) and who != 'enemy':
                 # ['Hero', dealt, taken, 'True'] = vs NOT heroes (Gremory T5 dark, Monster Hunting); without 'True' it is vs heroes (PvP)
                 e = {'k': 'nonHero', 'who': who, 'v': num(sv[1]) / 1000}

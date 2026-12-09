@@ -152,3 +152,12 @@ source as `st` (`self` when the source is the part's own skill, so each hit adds
 before and are listed last now. Five plain "hits" that were really the text's per-stack number were dropped: Laudia S3
 (7.7%), Pansirone S3 (30%) and S4 (92%), Ripine S1 (15%) and S3 (25%).
 Laudia S3's 30 blades on one target: 4,042.5% of ATK (0 to 29 stacks) instead of 693%.
+
+## Level-scaled modifiers and Mana Recovery/Sec (2026-12-09)
+
+ModPower (flat ATK) operations carry a ValueFactor like damage parts do: 87 in the tables, 68 of them on hero
+modifiers. They were read as the bare base value (Lilia's S4: 175); they now keep `vf` and the engine scales them by
+the picked level and stars (Lilia S4 at Lv100 5★: 41,559, as the game shows). Lilia S4's ATK % is
+`$ByTargetMpOnTime(1650)`: 0.165% of ATK per point of Mana Recovery/Sec ("+1% per 6"). It is kept as `perMana`;
+the Mana Recovery/Sec is typed on the page (default 120, what S4 sets). Her UW's +125 Mana/Sec is not in the
+operations read here, so it is counted only through that typed number.
