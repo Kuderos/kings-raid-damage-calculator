@@ -18,8 +18,8 @@ installed. Your settings are saved in your browser.
 
 ## Team buffs
 
-The calculator starts clean: no team buffs, no DEF shred, so the number is the hero
-alone. Each column of the **Team buffs** table is one hero's buffs on yours ("This
+The calculator starts blank: every stat, buff and support value is 0, ready for your
+own numbers (the hero, skill, levels and fight settings keep a starting choice). Each column of the **Team buffs** table is one hero's buffs on yours ("This
 hero (extra)" is for your own buffs not already in Hero modifiers). Allies 4–7 for an
 8-hero World Boss team are behind a button. A **Total** column sums each row, and odd
 values (a × of 0 or 20, a % in the thousands) get a warning. **Load Rezin's sheet

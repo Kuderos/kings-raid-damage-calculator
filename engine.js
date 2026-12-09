@@ -89,11 +89,16 @@
     mods: { hero: '', n: {}, g: {}, k: {}, t1: [], t2: [], enemies: 1 }  // ticked hero modifiers, see modTotals
   });
 
-  // A clean start: no team buffs (×1 for the multiplying rows) and no DEF shred, so the result is the hero alone.
+  // A blank sheet for people to fill in: every stat, buff and support value is 0 (×1 for the multiplying rows).
+  // Kept: the picked hero and skill, the two levels, gear-line sizes and the fight settings (TM, Galgoria), which
+  // are choices rather than stats. The tests use sheetExample().
   const defaults = () => {
-    const S = sheetExample();
+    const S = sheetExample(), zero = o => { for (const k in o) {
+      if (Array.isArray(o[k])) o[k] = o[k].map(() => 0); else if (typeof o[k] === 'number') o[k] = 0; else if (o[k] && typeof o[k] === 'object') zero(o[k]); } };
+    zero(S.atk); zero(S.crit); zero(S.pet); zero(S.def); zero(S.aspd); zero(S.art4);
+    ['pris', 'vero', 'annette', 'lavril', 'mediana', 'may'].forEach(k => zero(S[k]));
+    S.classAtk = 0; S.guildAtk = 0; S.bossAmp = 0;
     TEAM_ROWS.forEach(([k, , kind]) => { S.team[k] = S.team[k].map(() => kind === 'mult' ? 1 : 0); });
-    S.def.shred = S.def.shred.map(() => 0); S.art4 = { atk: 0, cdmg: 0 };
     return S;
   };
 
@@ -229,9 +234,10 @@
       const soloAtk = atkOf(pet, own.pct, own.flat), soloCd = pc + own.cd;
       const teamAtk = atkOf(pet, r.atkBuffPct, r.flatBuff), teamCd = r.cdmg + dc;
       const dm = (atk, cdmg) => hitDamage({ ...base, atk, cdmg, crit: true }).total;
-      return { name: n, atkPct: pa, cdmgPct: pc, solo: [soloAtk, soloCd, dm(soloAtk, soloCd)], team: [teamAtk, teamCd, dm(teamAtk, teamCd)] };
+      return { name: n, atkPct: pa, cdmgPct: pc, ok: pa >= -1e-9 && pc >= -1e-9, solo: [soloAtk, soloCd, dm(soloAtk, soloCd)], team: [teamAtk, teamCd, dm(teamAtk, teamCd)] };
     });
-    r.swap.forEach(x => { x.soloGain = x.solo[2] / r.swap[0].solo[2] - 1; x.teamGain = x.team[2] / r.swap[0].team[2] - 1; });
+    const gain = (v, b) => b > 0 ? v / b - 1 : 0;  // a blank sheet deals 0: no gain either way
+    r.swap.forEach(x => { x.soloGain = gain(x.solo[2], r.swap[0].solo[2]); x.teamGain = gain(x.team[2], r.swap[0].team[2]); });
 
     const Gl = S.galg, cdNoTM = r.gearCdmg + sum(T.cdmg.slice(0, 9)) + r.buffs.lavril.s2;
     r.galg = { phys: [], magic: [] };

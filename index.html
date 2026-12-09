@@ -307,10 +307,10 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
 <div class="toast" id="toast" role="status"></div>
 
 <!-- ?v= makes browsers fetch new scripts after an update (GitHub Pages caches them 10 min): change it whenever a .js file changes -->
-<script src="heroes.js?v=2026-12-09e"></script>
-<script src="icons/index.js?v=2026-12-09e"></script>
-<script src="bosses.js?v=2026-12-09e"></script>
-<script src="engine.js?v=2026-12-09e"></script>
+<script src="heroes.js?v=2026-12-09f"></script>
+<script src="icons/index.js?v=2026-12-09f"></script>
+<script src="bosses.js?v=2026-12-09f"></script>
+<script src="engine.js?v=2026-12-09f"></script>
 <script>
 {
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -529,10 +529,10 @@ function render() {
   const sg = v => Math.abs(v) < 5e-5 ? '±0%' : (v > 0 ? '+' : '−') + pc(Math.abs(v), 1), cls = v => v > 5e-5 ? 'up' : v < -5e-5 ? 'down' : '';
   const tip = x => `ATK ${full(Math.round(x[0]))} · CDMG ${pc(x[1])} · one crit ${full(Math.round(x[2]))}`;
   const lineTxt = (k, x) => k === 0 ? 'your gear now' : (k === 1 ? '−' : '+') + pc(Math.abs(x.atkPct - R.swap[0].atkPct)) + ' ATK, ' + (k === 1 ? '+' : '−') + pc(Math.abs(x.cdmgPct - R.swap[0].cdmgPct)) + ' CDMG';
-  $('#oSwap').innerHTML = `<thead><tr><th></th><th>Gear %ATK / %CDMG</th><th>Alone</th><th>With your team</th></tr></thead><tbody>` + R.swap.map((x, k) => `<tr><td><b>${x.name}</b><br><span class="note">${lineTxt(k, x)}</span></td><td class="num">${pc(x.atkPct)} / ${pc(x.cdmgPct)}</td><td class="num ${k ? cls(x.soloGain) : ''}" title="${tip(x.solo)}">${k ? sg(x.soloGain) : '—'}</td><td class="num ${k ? cls(x.teamGain) : ''}" title="${tip(x.team)}">${k ? sg(x.teamGain) : '—'}</td></tr>`).join('') + '</tbody>';
-  const pickBest = key => { const b = R.swap.reduce((a, x) => x[key] > a[key] + 5e-5 ? x : a, R.swap[0]); return b; };
+  $('#oSwap').innerHTML = `<thead><tr><th></th><th>Gear %ATK / %CDMG</th><th>Alone</th><th>With your team</th></tr></thead><tbody>` + R.swap.map((x, k) => `<tr><td><b>${x.name}</b><br><span class="note">${lineTxt(k, x)}</span></td><td class="num">${pc(x.atkPct)} / ${pc(x.cdmgPct)}</td>${x.ok ? `<td class="num ${k ? cls(x.soloGain) : ''}" title="${tip(x.solo)}">${k ? sg(x.soloGain) : '—'}</td><td class="num ${k ? cls(x.teamGain) : ''}" title="${tip(x.team)}">${k ? sg(x.teamGain) : '—'}</td>` : `<td colspan="2" class="note">Your gear doesn’t have that much ${k === 1 ? '%ATK' : '%CDMG'} to swap.</td>`}</tr>`).join('') + '</tbody>';
+  const pickBest = key => R.swap.reduce((a, x) => x.ok && x[key] > a[key] + 5e-5 ? x : a, R.swap[0]);
   const bs = pickBest('soloGain'), bt = pickBest('teamGain'), say = x => x === R.swap[0] ? 'keep your gear as it is' : x.name.replace('More', 'more') + ' is better';
-  $('#swapVerdict').innerHTML = bs === bt ? `<b>${say(bt)[0].toUpperCase() + say(bt).slice(1)}</b>${bt === R.swap[0] ? ': neither swap gains damage.' : `: ${sg(bt.teamGain)} damage with your team, ${sg(bt.soloGain)} alone.`}`
+  $('#swapVerdict').innerHTML = !(R.swap[0].team[0] > 0) ? 'Fill in the Hero ATK card first to compare.' : bs === bt ? `<b>${say(bt)[0].toUpperCase() + say(bt).slice(1)}</b>${bt === R.swap[0] ? ': neither swap gains damage.' : `: ${sg(bt.teamGain)} damage with your team, ${sg(bt.soloGain)} alone.`}`
     : `<b>With your team, ${say(bt)}</b>${bt === R.swap[0] ? '' : ` (${sg(bt.teamGain)})`}. Alone, ${say(bs)}${bs === R.swap[0] ? '' : ` (${sg(bs.soloGain)})`}.`;
   const P = b.pris;
   $('#oPris').innerHTML = outs([['Total PDEF', full(P.pdef)], ['Total MDEF', full(P.mdef)], ['PDEF with pet', full(P.petPdef)], ['MDEF with pet', full(P.petMdef)], ['Buffed DEF', full(P.totDef)], ['T2 self-buff', full(P.t2)], ['Total ATK', full(P.totAtk)], ['T5D ATK buff', full(P.t5Atk)], ['T5D PDEF buff', full(P.t5Def)], ['S2 ATK buff', full(P.s2), 1]]);
