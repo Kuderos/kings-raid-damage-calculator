@@ -108,10 +108,6 @@ and `$ByMaxHp2(10)` is 0.1% of Max HP (Isaiah, Shakmeh), so that one is per ten 
 - **Hanus S4, two 5% ATK shares:** skill 9740 has two ops of `$ByPhysicalAttack(50)` (parts 1 and 6), both at the start
   of each wave. The text says "+5% of Hanus' ATK" once. Part 1 carries a requirement (ReqIndex 50000) that part 6
   doesn't, so one may be for allies and one for Hanus, but the tables don't say. Ticking the row counts +10%.
-- **Hanus ammo stacks:** skills 9751 (on using S1 or S3), 9752 (on using S2, switched on by UT2) and his T3 S4 dark
-  (every 10 s) all add to the same two states, `Hanus_AttackPower` and `Hanus_PiercePower`: one counter, capped at 15
-  (+15% ATK, +300 penetration). The calculator lists them as separate rows, so they can count up to 30 stacks plus one.
-  The 300 in the text is the Ammo cap, not the buff cap.
 - **Shakmeh T5 dark:** three buffs of 0.05%, 0.05% and 0.1% under an unnamed condition (20). The text says 0.1%.
   It's moot for her own damage, since it goes to another ally.
 - **Annette:** her S4 passive rows also list the T5 dark 5% buff, which the S4 skill triggers. Ticking both counts it twice.
@@ -149,6 +145,10 @@ Arena (PvP).
 
 ### Open questions
 
+- **Stacking gear multiplies effects that don't stack.** A UW or UT with a stack count but no per-effect caps
+  multiplies every effect by the stack count, and the count defaults to the max. At 5★ and max stacks, for example:
+  Kibera UT1 +5000% skill power, Mitra UT4 +1250% skill power, Rebel Clause UW +2500 penetration, Jane UT3 and
+  Gladi UT4 +500% skill power, Naila UW +500% DMG taken. About 33 rows; each needs its stacking part read from the text.
 - **Values set by perks and gear (SetSkill) are only partly used.** 155 places set a new value for a skill part that
   another row counts at its base value. Many are covered by star values, but some are not: for example Cain T3 S4
   light sets boss DMG 50% → 100% and the calculator counts 50%. Needs a pass of its own.
@@ -269,6 +269,13 @@ effect kind, a cap; any other effect of the same passive counts once. Gear that 
   - In [Void Frenzy], UT4's ATK grows by star (20–50%); it counted 20% at any star.
   - Her UW's ATK (20–50% by star) counted 10% at any star, plus a duplicate row. T3 S4 dark's normal-attack boost was
     also listed twice. Both duplicates are dropped.
+- **Hanus (fixed):**
+  - Ammo stacks: S1/S3 use, S2 use (with UT2) and T3 S4 dark every 10 s all add to one counter (states
+    `Hanus_AttackPower`, `Hanus_PiercePower`), capped at 15: +15% ATK, +300 penetration. They were three rows that
+    could count 31 stacks; now one row. The 300 in the text is the Ammo cap.
+  - UW: its 12-stack count multiplied the Crit DMG too (+600% at 5★); now Crit DMG counts once and only the missile's
+    boss DMG stacks, 1–2.5% by star (30% at 5★ ×12). The missile's duplicate S4 row is dropped.
+  - UT2: both of its value ops counted (5.6% a stack, 280% at 50); now 1.6–4% by star, 80–200% at 50.
 - **Skills switching other skills off (fixed, all heroes):** `EnablePassiveSkill …, False` is now read as "turns off that
   skill's row" instead of "also counts that skill". This removed wrong copies for Kara (−20% ATK on S1–S3) and Chase
   (S2 skill power on four rows). A `SetSkill` to 0 cancels the part it sets.
