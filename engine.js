@@ -85,7 +85,7 @@
     may: { sheetAtk: 1691332, petAtk: .125, petFlat: 1200, stacks: 8, flat: [0, 0, 170976, 0, 0, 0, 0], atk: [.45, .25, .15, .35, .5, 0, .3, .8, .1, .3] },
     galg: { set: 0, wizSieg: 0, pieces25: 0, atkAura: 0, cdmgAura: 0, time: 210, kind: 'phys' },
     tm: { time: 180, enemies: 1, hp95: 1, mana: .3, skillStacks: 10, battles: 1, pieces: 4, hero: 1, team: 1, skill: 1, aa: 0, dot: 0, ign: 0 },
-    pick: { hero: 'Laudia', slot: 3, op: 0, level: 100, stars: 5, book: 3, hits: 30 },
+    pick: { hero: 'Laudia', slot: 3, op: 0, level: 100, stars: 5, book: 3, hits: 30, stacks: 0, grow: '' },
     mods: { hero: '', n: {}, g: {}, k: {}, t1: [], t2: [], enemies: 1 }  // ticked hero modifiers, see modTotals
   });
 
@@ -148,6 +148,10 @@
      Game: value + floor(floor(F × LevelFactor(type, level) / 1000) × StarFactor / 1000), ratio in permille. */
   /* Hits a part lands: its own count from the skill text (o.n), else the skill's. */
   const partHits = (s, i) => { const o = s.ops[Math.min(+i || 0, s.ops.length - 1)]; return (o && o.n) || s.hits; };
+  const stackInfo = (s, o, p) => {
+    const selfish = o.st === 'self' || /same (?:target|enemy)/i.test(s.desc || '');
+    return { ps: o.ps / 1000, source: o.st, start: Math.max(0, +p.stacks || 0), grow: p.grow == null || p.grow === '' ? selfish : !!+p.grow, growDefault: selfish };
+  };
   function heroSkill(D, p) {
     const h = D.heroes.find(x => x.name === p.hero), s = h && h.skills.find(x => x.slot === +p.slot);
     if (!s) return null;
@@ -155,9 +159,16 @@
     const sc = (v, fac) => !fac ? v : v + fl(fl(fac[1] * (fac[0] === 9999 ? L * 1000 : (D.factors[fac[0]] || [])[L] || 0) / 1000) * sf / 1000);
     const hits = Math.max(1, +p.hits || 1), books = +p.book > 0 ? (s.books[+p.book - 1] || 0) : 0;
     const ratio = sc(o.r, o.rf) / 1000, flat = sc(o.f, o.ff);
+    // Stacking parts: each hit deals (ratio + perStack × stacks on the target). stacks = the count at the first hit;
+    // grow = each hit of this part adds one before the next (Laudia's blades). Default grow: the part's own stacks, or
+    // skill text about hitting "the same target/enemy".
+    const st = o.ps ? stackInfo(s, o, p) : null;
+    const byHit = st ? Array.from({ length: hits }, (_, k) => ratio + st.ps * (st.start + (st.grow ? k : 0))) : null;
+    const total = byHit ? byHit.reduce((a, b) => a + b, 0) : ratio * hits;
     // flags from the tables: ign = the part skips DEF; cond = it only fires while a condition holds (marks, HP...)
     // dot = damage over time: each tick is one hit, ticks can't crit (NoCritical in the tables), 'Continuous DMG' boosts it
-    return { hero: h, skill: s, part: o, perHit: { ratio, flat }, ratio: ratio * hits, flat: flat * hits, hits, books, ignoresDef: !!o.ign, conditional: !!o.cond, dot: !!o.dot };
+    return { hero: h, skill: s, part: o, perHit: { ratio: byHit ? byHit[0] : ratio, flat }, ratio: total, flat: flat * hits, hits, books,
+      ignoresDef: !!o.ign, conditional: !!o.cond, dot: !!o.dot, stack: st, byHit, base: ratio };
   }
 
   /* Hero modifiers (perks, UW, UT, passives) read from the game's operations by tools/hero_mods.py.
@@ -468,6 +479,6 @@
     return sets.map(x => ({ ...x, gain: times.map(t => tmScore(S, r, x.counts, t) - 1) }));
   }
 
-  const api = { compute, defaults, sheetExample, hitDamage, heroSkill, partHits, modTotals, defK, soften, FORMULA, TEAM_COLS, TEAM_ROWS, AA_BUFFS, LAVRIL_OPTS, GALG_TIMES, GALG_MIXES, BOSSES, QUIRKS, TM_LINES, tmScore, tmRank, tmSetup, tmCurve, penCurve, shredCurve, aspdCurve };
+  const api = { compute, defaults, sheetExample, stackInfo, hitDamage, heroSkill, partHits, modTotals, defK, soften, FORMULA, TEAM_COLS, TEAM_ROWS, AA_BUFFS, LAVRIL_OPTS, GALG_TIMES, GALG_MIXES, BOSSES, QUIRKS, TM_LINES, tmScore, tmRank, tmSetup, tmCurve, penCurve, shredCurve, aspdCurve };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.KR = api;
 })(this);

@@ -91,6 +91,11 @@ default to 1 hit, so check that field.
 Damage over time (DoT) parts, such as Lorraine's Poison, are listed too: "Hits" is the
 ticks of one application, they never crit, and Continuous DMG boosts them.
 
+Some parts grow with stacks on the target, such as Laudia's Blades of Arlaq
+(23.1% + 7.7% of ATK per stack), Reina's Wound or Lewisia's Blood Curse. For those, set
+the stacks at the first hit and whether each hit adds one; "Each hit by stacks" lists
+every hit, so Laudia's 30 blades show from 0 to 29 stacks.
+
 ## Credits
 
 - Dunavin, for the original v1.3 calculator sheet.

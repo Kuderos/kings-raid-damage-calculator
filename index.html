@@ -278,6 +278,8 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
       <li><b>Xanadus: when is the 15-second link applied?</b> The tables give the duration but not the trigger.</li>
       <li><b>Is the Galgoria set ramp right?</b> The TM tab's "Galgoria set bonus" (physical ATK + DMG 12.25% → 25%, magic Crit DMG 24.5% → 50%, rising every 5 s) comes from Rezin’s sheet. The decoded tables don’t show where it comes from.</li>
       <li><b>Do "DMG ×3" perks add or multiply?</b> Lorraine’s T3 S4 dark ("Poison DMG ×3 against bosses") is a +200% skill power effect in the tables, so here it adds with her skill books (×3.5 with book IV, not ×4.5).</li>
+      <li><b>Laudia S3: does the first blade count 0 stacks or 1?</b> The table deals the damage, then adds the stack, so the first blade gets 0 (23.1%) and the 30th gets 29 (246.4%), 4,042.5% ATK in all on one target. If the game counts the new stack first, every blade gets 7.7% more (4,273.5% in all): set “Target stacks at the first hit” to 1. The stacks last 5 s; whether a long cast lets them drop isn’t in the tables.</li>
+      <li><b>Max stacks for stacking parts.</b> The tables give the damage per stack but not every cap (Frost, Blood Curse, Death Mark…). The calculator uses the count you type.</li>
       <li><b>Yuria S1: DEF or Block?</b> The skill text says the hit "ignores M.Block"; the game table flags it IgnoreDefence and IgnoreBlock. The calculator follows the table.</li>
     </ul>
   </div>
@@ -307,10 +309,10 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
 <div class="toast" id="toast" role="status"></div>
 
 <!-- ?v= makes browsers fetch new scripts after an update (GitHub Pages caches them 10 min): change it whenever a .js file changes -->
-<script src="heroes.js?v=2026-12-09f"></script>
-<script src="icons/index.js?v=2026-12-09f"></script>
-<script src="bosses.js?v=2026-12-09f"></script>
-<script src="engine.js?v=2026-12-09f"></script>
+<script src="heroes.js?v=2026-12-09g"></script>
+<script src="icons/index.js?v=2026-12-09g"></script>
+<script src="bosses.js?v=2026-12-09g"></script>
+<script src="engine.js?v=2026-12-09g"></script>
 <script>
 {
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -353,9 +355,10 @@ function pickCard() {
   const P = S.pick, h = HD.heroes.find(x => x.name === P.hero) || HD.heroes[0], s = h.skills.find(x => x.slot === +P.slot) || h.skills[0];
   const classes = [...new Set(HD.heroes.map(x => x.class))].sort();
   const heroSel = `<label class="fld">Hero<select id="i-pick-hero" data-p="pick.hero" data-k="str">${classes.map(c => `<optgroup label="${esc(c || 'Other')}">${HD.heroes.filter(x => x.class === c).sort((a, b) => a.name.localeCompare(b.name)).map(x => `<option ${x.name === h.name ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</optgroup>`).join('')}</select></label>`;
-  const part = o => o.dot ? `DoT: ${+(o.r / 10).toFixed(1)}% ATK a tick${o.ticks ? ` ×${o.ticks} ticks (${o.ticks * o.tickMs / 1000} s)` : ''}${o.ign ? ', ignores DEF' : ''}${o.cond ? ', conditional' : ''}` : `${o.kind === 'state' ? 'Effect' : 'Hit'}: ${+(o.r / 10).toFixed(1)}% ATK${o.f || o.ff ? ' + flat' : ''}${o.n > 1 ? ' ×' + o.n : ''}${o.ign ? ', ignores DEF' : ''}${o.cond ? ', conditional' : ''}`;
+  const part = o => o.dot ? `DoT: ${+(o.r / 10).toFixed(1)}% ATK a tick${o.ticks ? ` ×${o.ticks} ticks (${o.ticks * o.tickMs / 1000} s)` : ''}${o.ign ? ', ignores DEF' : ''}${o.cond ? ', conditional' : ''}` : `${o.kind === 'state' ? 'Effect' : 'Hit'}: ${o.r || !o.ps ? +(o.r / 10).toFixed(1) + '% ATK' : ''}${o.ps ? `${o.r ? ' + ' : ''}${+(o.ps / 10).toFixed(1)}% a stack` : ''}${o.f || o.ff ? ' + flat' : ''}${o.n > 1 ? ' ×' + o.n : ''}${o.ign ? ', ignores DEF' : ''}${o.cond ? ', conditional' : ''}`;
   const o = s.ops[Math.min(+P.op || 0, s.ops.length - 1)];
-  const flags = [o.dot && 'Damage over time: Hit type is set to DoT tick and Crits is off (DoT ticks can’t crit). "Hits" is the ticks of one application; if it stacks, set Stacks below. Continuous DMG buffs and TM lines boost it.',
+  const flags = [o.dot && 'Damage over time: Hit type is set to DoT tick and Crits is off (DoT ticks can’t crit). "Hits" is the ticks of one application; if several copies stack on the target, set Copies below. Continuous DMG buffs and TM lines boost it.',
+    o.ps && `Stacks: each hit deals ${o.r ? +(o.r / 10).toFixed(1) + '% ATK + ' : ''}${+(o.ps / 10).toFixed(1)}% ATK for every stack of ${esc(stackName(o.st))} on the target. ${o.r || o.f ? '' : 'It deals nothing without stacks, so it starts at 1. '}Set the stacks at the first hit; “Each hit adds a stack” counts them up hit by hit. The table under the result shows every hit.`,
     o.ign && 'This part ignores DEF, so "Ignores DEF" below is on.', o.cond && (o.dot ? 'This DoT is applied when a condition holds (often: on hit): see the skill text.' : 'This part only fires when a condition holds (marks, HP, enemy count…): see the skill text.'),
     o.fromText && 'Numbers taken from the newer SPRK skill text (the published tables are older).', o.textSays && `The SPRK skill text gives ${esc(o.textSays)}; the table value is used. Check in game.`,
     o.variant && 'This part is a doubled or tripled version of the main hit (a chance or a mode in the skill text).',
@@ -366,7 +369,8 @@ function pickCard() {
       opt('pick.slot', 'Skill', h.skills.map(x => [String(x.slot), `S${x.slot} ${esc(x.name)}`])),
       opt('pick.op', 'Damage part', s.ops.map((o, i) => [String(i), part(o)])),
       f('pick.level', 'Hero level'), sel('pick.stars', 'Stars', [1, 2, 3, 4, 5], v => v + '★'),
-      sel('pick.book', 'Skill book', [0, 1, 2, 3].filter(i => !i || s.books[i - 1] != null), v => ['None', 'II', 'III', 'IV'][v]), f('pick.hits', 'Hits'))
+      sel('pick.book', 'Skill book', [0, 1, 2, 3].filter(i => !i || s.books[i - 1] != null), v => ['None', 'II', 'III', 'IV'][v]), f('pick.hits', 'Hits'),
+      ...(o.ps ? [f('pick.stacks', 'Target stacks at the first hit'), opt('pick.grow', 'Each hit adds a stack', [['', `Auto (${KR.stackInfo(s, o, {}).growDefault ? 'yes' : 'no'})`], ['1', 'Yes'], ['0', 'No']])] : []))
     + `</div></div>` + (flags.length ? `<ul class="note flags">${flags.map(x => `<li>${x}</li>`).join('')}</ul>` : '') + grid + `<div class="out" id="pickOut"></div>
      <details style="margin-top:8px"><summary class="lbl">Skill text</summary><p class="note">${esc(s.desc)}</p></details>`;
 }
@@ -440,14 +444,25 @@ function modsCard() {
     + flds(f('mods.enemies', 'Enemies (for per-enemy effects)')));
 }
 let fineOpen = false;
-function newSkill(heroChanged) { const h = HD.heroes.find(x => x.name === S.pick.hero); const sk = heroChanged ? [...h.skills].reverse().find(x => x.ops.some(o => !o.dot)) || h.skills[h.skills.length - 1] : h.skills.find(x => x.slot === +S.pick.slot); S.pick.slot = sk.slot; S.pick.op = 0; S.pick.hits = KR.partHits(sk, 0); S.pick.book = Math.min(S.pick.book, sk.books.length); }
-function partChanged() { const h = HD.heroes.find(x => x.name === S.pick.hero), sk = h && h.skills.find(x => x.slot === +S.pick.slot); if (sk) S.pick.hits = KR.partHits(sk, S.pick.op); }
+const stackName = st => st === 'self' ? 'this skill' : /^\d+$/.test(st) ? 'skill ' + st : String(st).replace(/_/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2');
+function newSkill(heroChanged) { const h = HD.heroes.find(x => x.name === S.pick.hero); const sk = heroChanged ? [...h.skills].reverse().find(x => x.ops.some(o => !o.dot)) || h.skills[h.skills.length - 1] : h.skills.find(x => x.slot === +S.pick.slot); S.pick.slot = sk.slot; S.pick.op = 0; S.pick.hits = KR.partHits(sk, 0); S.pick.book = Math.min(S.pick.book, sk.books.length); S.pick.stacks = 0; S.pick.grow = ''; }
+function partChanged() { const h = HD.heroes.find(x => x.name === S.pick.hero), sk = h && h.skills.find(x => x.slot === +S.pick.slot); if (sk) S.pick.hits = KR.partHits(sk, S.pick.op); const o = sk && sk.ops[+S.pick.op]; S.pick.stacks = o && o.ps && !o.r && !o.f ? 1 : 0; S.pick.grow = ''; }
 function applyPick() {
   const q = HD && KR.heroSkill(HD, S.pick); if (!q) return;
   S.skill.name = `${q.hero.name} S${q.skill.slot} ${q.skill.name}`; S.skill.ratio = q.ratio; S.skill.flat = q.flat; S.hit.bookPower = q.books; S.hit.ignoresDef = q.ignoresDef ? 1 : 0;
   if (q.dot) { S.hit.type = 'dot'; S.hit.crit = 0; } else if (S.hit.type === 'dot') { S.hit.type = 'skill'; S.hit.crit = 1; }
   for (const [id, v] of [['i-skill-name', S.skill.name], ['i-skill-ratio', +(q.ratio * 100).toFixed(4)], ['i-skill-flat', q.flat], ['i-hit-bookPower', +(q.books * 100).toFixed(4)]]) { const el = document.getElementById(id); if (el && el !== document.activeElement) el.value = v; }
 }
+/* Stacking parts: one row per hit with the target's stacks then, its % of ATK and its share of the result.
+   Damage is linear in (ATK × ratio + flat) for one hit setup, so each hit's damage is the total split by that. */
+function stackTable(q) {
+  const per = q.perHit.flat, w = q.byHit.map(r => R.totalAtk * r + per), tw = w.reduce((a, b) => a + b, 0);
+  const rows = q.byHit.map((r, k) => `<tr><td>${k + 1}</td><td>${q.stack.start + (q.stack.grow ? k : 0)}</td><td class="num">${+(r * 100).toFixed(1)}%</td><td class="num">${tw > 0 ? fmt(R.totalDmg * w[k] / tw) : '—'}</td></tr>`).join('');
+  return `<details class="stacks" style="grid-column:1/-1" ${stackOpen ? 'open' : ''}><summary class="lbl">Each hit by stacks (${q.hits} hits${q.stack.grow ? `, ${q.stack.start} → ${q.stack.start + q.hits - 1} stacks` : `, ${q.stack.start} stacks`})</summary>
+    <div class="scroll" style="max-height:320px"><table><thead><tr><th>Hit</th><th>Stacks</th><th>% ATK</th><th>Damage</th></tr></thead><tbody>${rows}</tbody></table></div></details>`;
+}
+let stackOpen = false;
+document.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('stacks')) stackOpen = e.target.open; }, true);
 /* Team buffs table: allies 4-7 (an 8-hero World Boss team) show when asked for or when they hold a value. */
 let showAllAllies = false;
 const teamHas = i => KR.TEAM_ROWS.some(([k, , kind]) => +S.team[k][i] !== (kind === 'mult' ? 1 : 0));
@@ -470,7 +485,7 @@ function buildDamage() {
   const T = KR.TEAM_COLS, cols = teamCols(), team = `<div class="scroll"><table class="team"><thead><tr><th></th>${cols.map(i => `<th>${T[i]}</th>`).join('')}<th>Total</th></tr></thead><tbody>${KR.TEAM_ROWS.map(([k, l, kind]) => `<tr><td>${l}</td>${cols.map(i => `<td>${f(`team.${k}.${i}`, '', kind).replace(/<label class="fld">|<\/label>/g, '')}</td>`).join('')}<td class="num ttot" id="tt-${k}"></td></tr>`).join('')}</tbody></table></div>`
     + `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px"><button data-allies>${cols.includes(4) ? 'Hide allies 4–7' : 'Show allies 4–7 (8-hero World Boss team)'}</button><button data-example>Load Rezin’s sheet example</button></div><ul class="note flags" id="teamWarn"></ul>`;
   $('#dmgIn').innerHTML =
-    card('Skill', pickCard() + `<h3>This hit</h3>` + flds(opt('hit.type', 'Hit type', [['skill', 'Skill'], ['aa', 'Normal attack'], ['dot', 'DoT tick']]), yn('hit.crit', 'Crits'), yn('hit.ignoresDef', 'Ignores DEF'), f('hit.stacks', 'Stacks'))
+    card('Skill', pickCard() + `<h3>This hit</h3>` + flds(opt('hit.type', 'Hit type', [['skill', 'Skill'], ['aa', 'Normal attack'], ['dot', 'DoT tick']]), yn('hit.crit', 'Crits'), yn('hit.ignoresDef', 'Ignores DEF'), f('hit.stacks', 'Copies (× the whole hit)'))
       + (S.hit.type !== 'aa' && S.aa.some(v => +v) ? `<p class="note">${S.aa.filter(v => +v).length} normal attack buff(s) set. They count on normal attacks here and in the TM tab; set Hit type to Normal attack to change them.</p>` : '')
       + `<details id="fine" ${fineOpen || !HD ? 'open' : ''} style="margin-top:10px"><summary class="lbl">Fine-tune values (soul weapon, transcendence, custom skills)</summary>`
       + flds(`<label class="fld">Skill<input id="i-skill-name" data-p="skill.name" data-k="text" value="${esc(S.skill.name)}"></label>`, f('skill.ratio', 'Skill ratio, % ATK', 'pct'), f('skill.flat', 'Flat damage'),
@@ -514,7 +529,8 @@ function render() {
   const q = HD && KR.heroSkill(HD, S.pick), po = $('#pickOut'), mo = $('#modOut'), HM = R.mods;
   if (mo) mo.innerHTML = HM && HM.lines.length ? `<p class="note" style="grid-column:1/-1;margin:0">Counted: ${esc(HM.lines.map(l => l.replace(/ \(skill \d+\)/, '')).join(', '))}</p>` + outs([['ATK', '+' + pc(HM.atk, 1)], ['Crit DMG', '+' + pc(HM.cdmg, 1)], ['Skill power, this part', '+' + pc(HM.sp, 1)],
     ['DMG dealt', '+' + pc(HM.amp, 1)], ['Target DEF', '−' + pc(HM.shred, 1)], ['Target takes', '+' + pc(HM.weak, 1)], ['Pen', '+' + Math.round(HM.pen)], ['Ignores DEF', HM.ign ? 'Yes' : 'No']]) : 'Nothing ticked yet.';
-  if (po && q) po.innerHTML = outs([['Per hit', `${+(q.perHit.ratio * 100).toFixed(1)}% + ${full(q.perHit.flat)}`], ['× ' + q.hits + (q.hits > 1 ? ' hits' : ' hit'), `${+(q.ratio * 100).toFixed(1)}% + ${full(q.flat)}`, 1], ['Book skill power', '+' + pc(q.books, 0)]]);
+  if (po && q) po.innerHTML = outs([[q.byHit ? 'First hit' : 'Per hit', `${+(q.perHit.ratio * 100).toFixed(1)}% + ${full(q.perHit.flat)}`], ['× ' + q.hits + (q.hits > 1 ? ' hits' : ' hit'), `${+(q.ratio * 100).toFixed(1)}% + ${full(q.flat)}`, 1], ['Book skill power', '+' + pc(q.books, 0)]])
+    + (q.byHit ? stackTable(q) : '');
   $('#skName').textContent = (S.skill.name || 'Skill') + ', one hit';
   $('#rTotal').textContent = fmt(R.totalDmg); $('#rTotal').title = full(R.totalDmg);
   $('#rAfter').textContent = S.hit.crit ? fmt(R.noCrit) : '';
