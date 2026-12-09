@@ -73,6 +73,7 @@ td.num{font-variant-numeric:tabular-nums}
 svg text{font:12px Inter,sans-serif;fill:var(--mute);paint-order:stroke;stroke:var(--panel);stroke-width:4px}
 .tmbar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;min-width:80px}.tmbar i{display:block;height:100%;background:linear-gradient(90deg,var(--red),var(--gold));border-radius:4px}
 #tmBest{border-top:0;margin-top:0;padding-top:0;grid-template-columns:minmax(0,3fr) minmax(0,1fr)}#tmBest b{white-space:normal}
+.flags { margin: 8px 0 0; padding-left: 18px; } .flags li { margin: 2px 0; }
 .pickhead{display:grid;grid-template-columns:150px minmax(0,1fr);gap:14px;align-items:start}
 .pfull{width:100%;max-height:260px;object-fit:contain;filter:drop-shadow(0 6px 10px rgba(0,0,0,.35))}
 .hgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(66px,1fr));gap:6px;margin-top:8px}
@@ -178,6 +179,7 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
       <h3>Original changelog</h3>
       <ul class="q"><li>1.0: full revamp</li><li>1.0.1–1.0.8: Lewisia stacks, Mediana and May ATK buffs, TM and artifact graphs, penetration and DEF calculators, Kasel AA values</li><li>1.1–1.2: sheet reset script, new layout, ATK⇄CDMG comparison</li><li>1.3: 4-man comparison, knights in the skill script</li></ul>
       <p class="note">Original sheet by Dunavin. Values shown on first load are the sheet's example build.</p>
+      <p class="note" id="dataVer"></p>
       <p class="note">Hero portraits come from faber's <a href="https://github.com/faberuser/kingsraid-data">kingsraid-data</a>. King's Raid art belongs to Vespa Inc.; this is an unofficial fan tool.</p>
     </div>
   </div>
@@ -223,6 +225,7 @@ const card = (title, body, extra = '') => `<div class="card"><h2>${title}</h2>${
 const flds = (...xs) => `<div class="fields">${xs.join('')}</div>`;
 
 const HD = window.KR_HEROES;
+{ const el = document.getElementById('dataVer'); if (el) el.textContent = HD ? `Hero data: ${HD.version || "King's Raid tables (CBT phase 2)"}. Source: ${HD.source}.` : 'Hero data did not load.'; }
 /* Portraits: small WebP copies beside the page (portraits/); where they are missing, faber's kingsraid-data on jsDelivr. */
 const pslug = n => n.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const CDN = 'https://cdn.jsdelivr.net/gh/faberuser/kingsraid-data@main/assets/heroes/';
@@ -233,21 +236,28 @@ function pickCard() {
   const P = S.pick, h = HD.heroes.find(x => x.name === P.hero) || HD.heroes[0], s = h.skills.find(x => x.slot === +P.slot) || h.skills[0];
   const classes = [...new Set(HD.heroes.map(x => x.class))].sort();
   const heroSel = `<label class="fld">Hero<select id="i-pick-hero" data-p="pick.hero" data-k="str">${classes.map(c => `<optgroup label="${esc(c || 'Other')}">${HD.heroes.filter(x => x.class === c).sort((a, b) => a.name.localeCompare(b.name)).map(x => `<option ${x.name === h.name ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</optgroup>`).join('')}</select></label>`;
-  const part = o => `${o.kind === 'state' ? 'Effect' : 'Hit'}: ${+(o.r / 10).toFixed(1)}% ATK${o.f || o.ff ? ' + flat' : ''}`;
+  const part = o => `${o.kind === 'state' ? 'Effect' : 'Hit'}: ${+(o.r / 10).toFixed(1)}% ATK${o.f || o.ff ? ' + flat' : ''}${o.n > 1 ? ' ×' + o.n : ''}${o.ign ? ', ignores DEF' : ''}${o.cond ? ', conditional' : ''}`;
+  const o = s.ops[Math.min(+P.op || 0, s.ops.length - 1)];
+  const flags = [o.ign && 'This part ignores DEF, so "Ignores DEF" below is on.', o.cond && 'This part only fires when a condition holds (marks, HP, enemy count…): see the skill text.',
+    o.fromText && 'Numbers taken from the newer SPRK skill text (the published tables are older).', o.textSays && `The SPRK skill text gives ${esc(o.textSays)}; the table value is used. Check in game.`,
+    o.variant && 'This part is a doubled or tripled version of the main hit (a chance or a mode in the skill text).',
+    o.sidePart && 'This part is a side effect (summon, enhanced attack…) the skill text gives no formula for; the game table value is used.',
+    s.hitsUnknown && 'The skill text gives no hit count: check Hits.'].filter(Boolean);
   const grid = `<details id="browse" ${browseOpen ? 'open' : ''} style="margin-top:10px"><summary class="lbl">Browse heroes (${HD.heroes.length})</summary><div class="hgrid">${classes.map(c => `<h3>${esc(c || 'Other')}</h3>` + HD.heroes.filter(x => x.class === c).sort((a, b) => a.name.localeCompare(b.name)).map(x => `<button data-hero="${esc(x.name)}" aria-pressed="${x.name === h.name}" title="${esc(x.name)}">${portrait(x.name, false, '', 'loading="lazy" width="48" height="48"')}${esc(x.name)}</button>`).join('')).join('')}</div></details>`;
   return `<div class="pickhead">${portrait(h.name, true, 'pfull')}<div>` + flds(heroSel,
       opt('pick.slot', 'Skill', h.skills.map(x => [String(x.slot), `S${x.slot} ${esc(x.name)}`])),
       opt('pick.op', 'Damage part', s.ops.map((o, i) => [String(i), part(o)])),
       f('pick.level', 'Hero level'), sel('pick.stars', 'Stars', [1, 2, 3, 4, 5], v => v + '★'),
       sel('pick.book', 'Skill book', [0, 1, 2, 3].filter(i => !i || s.books[i - 1] != null), v => ['None', 'II', 'III', 'IV'][v]), f('pick.hits', 'Hits'))
-    + `</div></div>` + grid + `<div class="out" id="pickOut"></div>
+    + `</div></div>` + (flags.length ? `<ul class="note flags">${flags.map(x => `<li>${x}</li>`).join('')}</ul>` : '') + grid + `<div class="out" id="pickOut"></div>
      <details style="margin-top:8px"><summary class="lbl">Skill text</summary><p class="note">${esc(s.desc)}</p></details>`;
 }
 let fineOpen = false;
-function newSkill(heroChanged) { const h = HD.heroes.find(x => x.name === S.pick.hero); const sk = heroChanged ? h.skills[h.skills.length - 1] : h.skills.find(x => x.slot === +S.pick.slot); S.pick.slot = sk.slot; S.pick.op = 0; S.pick.hits = sk.hits; S.pick.book = Math.min(S.pick.book, sk.books.length); }
+function newSkill(heroChanged) { const h = HD.heroes.find(x => x.name === S.pick.hero); const sk = heroChanged ? h.skills[h.skills.length - 1] : h.skills.find(x => x.slot === +S.pick.slot); S.pick.slot = sk.slot; S.pick.op = 0; S.pick.hits = KR.partHits(sk, 0); S.pick.book = Math.min(S.pick.book, sk.books.length); }
+function partChanged() { const h = HD.heroes.find(x => x.name === S.pick.hero), sk = h && h.skills.find(x => x.slot === +S.pick.slot); if (sk) S.pick.hits = KR.partHits(sk, S.pick.op); }
 function applyPick() {
   const q = HD && KR.heroSkill(HD, S.pick); if (!q) return;
-  S.skill.name = `${q.hero.name} S${q.skill.slot} ${q.skill.name}`; S.skill.ratio = q.ratio; S.skill.flat = q.flat; S.hit.bookPower = q.books;
+  S.skill.name = `${q.hero.name} S${q.skill.slot} ${q.skill.name}`; S.skill.ratio = q.ratio; S.skill.flat = q.flat; S.hit.bookPower = q.books; S.hit.ignoresDef = q.ignoresDef ? 1 : 0;
   for (const [id, v] of [['i-skill-name', S.skill.name], ['i-skill-ratio', +(q.ratio * 100).toFixed(4)], ['i-skill-flat', q.flat], ['i-hit-bookPower', +(q.books * 100).toFixed(4)]]) { const el = document.getElementById(id); if (el && el !== document.activeElement) el.value = v; }
 }
 function buildDamage() {
@@ -293,7 +303,7 @@ const outs = (rows) => rows.map(([l, v, hi]) => `<div class="${hi ? 'hi' : ''}">
 const COLORS = ['#a3122a', '#e3a012', '#2b6cb0', '#7a5c99', '#2f855a'];
 
 function render() {
-  R = KR.compute(S); const b = R.buffs;
+  R = KR.compute(S, { heroes: HD }); const b = R.buffs;
   const q = HD && KR.heroSkill(HD, S.pick), po = $('#pickOut');
   if (po && q) po.innerHTML = outs([['Per hit', `${+(q.perHit.ratio * 100).toFixed(1)}% + ${full(q.perHit.flat)}`], ['× ' + q.hits + (q.hits > 1 ? ' hits' : ' hit'), `${+(q.ratio * 100).toFixed(1)}% + ${full(q.flat)}`, 1], ['Book skill power', '+' + pc(q.books, 0)]]);
   $('#skName').textContent = (S.skill.name || 'Skill') + ', one hit';
@@ -346,7 +356,7 @@ document.addEventListener('toggle', e => { if (e.target.id === 'fine') fineOpen 
 document.addEventListener('input', e => {
   const el = e.target, p = el.dataset?.p; if (!p) { if (el.id === 'gTime') { S.galg.time = +el.value; save(); drawGalg(); } if (el.id === 'bSearch' || el.id === 'bGroup') buildBosses(); return; }
   const k = el.dataset.k;
-  if (k === 'text' || k === 'str') { set(p, el.value); if (p === 'pick.hero' || p === 'pick.slot') newSkill(p === 'pick.hero'); if (p.startsWith('pick.')) applyPick(); if (k === 'str') { snap(); save(); buildDamage(); render(); return; } }
+  if (k === 'text' || k === 'str') { set(p, el.value); if (p === 'pick.hero' || p === 'pick.slot') newSkill(p === 'pick.hero'); if (p === 'pick.op') partChanged(); if (p.startsWith('pick.')) applyPick(); if (k === 'str') { snap(); save(); buildDamage(); render(); return; } }
   else { const n = parseFloat(String(el.value).replace(',', '.')); if (!isFinite(n)) return; if (!typing) snap(); clearTimeout(typing); typing = setTimeout(() => typing = null, 800); set(p, k === 'pct' ? n / 100 : n); if (p.startsWith('pick.')) applyPick(); }
   save(); render();
 });
@@ -406,7 +416,7 @@ function buildTM() {
 }
 function drawTM() {
   if (!$('#v-tm').classList.contains('on')) return;
-  const T = KR.tmRank(S), L = KR.TM_LINES, N = T.N, top = Math.max(...T.lines.map(l => l.all), 1e-9);
+  const T = KR.tmRank(S, HD), L = KR.TM_LINES, N = T.N, top = Math.max(...T.lines.map(l => l.all), 1e-9);
   const hero = HD && KR.heroSkill(HD, S.pick)?.hero.name;
   $('#tmFight').textContent = `${hero ? hero + ' · ' : ''}${S.tm.time} s fight · target DEF ${full(S.def.target)}, DMG reduction ${pc(S.target.dmgRed, 1)} · ${S.hit.crit ? 'crits' : 'no crits'} · ${N} piece${N > 1 ? 's' : ''} on this hero.`;
   const grp = Object.entries(T.counts).sort((a, b) => b[1] - a[1]).map(([i, n]) => `${n}× ${esc(L[i].name)}`).join(' + ');

@@ -83,7 +83,8 @@
     may: { sheetAtk: 1691332, petAtk: .125, petFlat: 1200, stacks: 8, flat: [0, 0, 170976, 0, 0, 0, 0], atk: [.45, .25, .15, .35, .5, 0, .3, .8, .1, .3] },
     galg: { wizSieg: 0, pieces25: 0, atkAura: 0, cdmgAura: 0, time: 210, kind: 'phys' },
     tm: { time: 180, enemies: 1, hp95: 1, mana: .3, skillStacks: 10, battles: 1, pieces: 4, hero: 1, team: 1, skill: 1, aa: 0, dot: 0, ign: 0 },
-    pick: { hero: 'Laudia', slot: 3, op: 0, level: 100, stars: 5, book: 3, hits: 30 }
+    pick: { hero: 'Laudia', slot: 3, op: 0, level: 100, stars: 5, book: 3, hits: 30 },
+    mods: { hero: '', n: {}, enemies: 1 }  // ticked hero modifiers, see modTotals
   });
 
   const penCurve = p => p <= 450 ? p / 1000 : p <= 1000 ? .45 + ((p - 450) / 100 * (67.5 - 45) / 550) : (900 - 900 * 1e6 / (2 * p * p + 1000 * p + 1e6)) / 1000;
@@ -130,6 +131,8 @@
 
   /* Hero picker: one damage part of a skill at a level and star grade, from the decoded game tables (heroes.js).
      Game: value + floor(floor(F × LevelFactor(type, level) / 1000) × StarFactor / 1000), ratio in permille. */
+  /* Hits a part lands: its own count from the skill text (o.n), else the skill's. */
+  const partHits = (s, i) => { const o = s.ops[Math.min(+i || 0, s.ops.length - 1)]; return (o && o.n) || s.hits; };
   function heroSkill(D, p) {
     const h = D.heroes.find(x => x.name === p.hero), s = h && h.skills.find(x => x.slot === +p.slot);
     if (!s) return null;
@@ -137,18 +140,53 @@
     const sc = (v, fac) => !fac ? v : v + fl(fl(fac[1] * (fac[0] === 9999 ? L * 1000 : (D.factors[fac[0]] || [])[L] || 0) / 1000) * sf / 1000);
     const hits = Math.max(1, +p.hits || 1), books = +p.book > 0 ? (s.books[+p.book - 1] || 0) : 0;
     const ratio = sc(o.r, o.rf) / 1000, flat = sc(o.f, o.ff);
-    return { hero: h, skill: s, part: o, perHit: { ratio, flat }, ratio: ratio * hits, flat: flat * hits, hits, books };
+    // flags from the tables: ign = the part skips DEF; cond = it only fires while a condition holds (marks, HP...)
+    return { hero: h, skill: s, part: o, perHit: { ratio, flat }, ratio: ratio * hits, flat: flat * hits, hits, books, ignoresDef: !!o.ign, conditional: !!o.cond };
+  }
+
+  /* Hero modifiers (perks, UW, UT, passives) read from the game's operations by tools/hero_mods.py.
+     sel.n[i] = how many of mod i: 0 off, 1 on, more = stacks; for UW/UT it is the star + 1 (0 = not owned).
+     Returns totals in engine terms for the picked skill part, and one line per ticked mod for the breakdown. */
+  function modTotals(D, pick, sel) {
+    const T = { atk: 0, atkFlat: 0, cdmg: 0, pen: 0, amp: 0, boss: 0, nonHero: 0, weak: 0, shred: 0, sp: 0, ign: false, lines: [], partOn: false };
+    const h = D && D.heroes.find(x => x.name === pick.hero), s = h && h.skills.find(x => x.slot === +pick.slot);
+    if (!h || !s || !sel || sel.hero !== h.name) return T;
+    const part = s.ops[Math.min(+pick.op || 0, s.ops.length - 1)], magic = part.kind === 'magic', enemies = Math.max(1, +sel.enemies || 1);
+    const val = (e, star) => e.perEnemy != null ? e.perEnemy * enemies : e.vs && star != null ? (e.vs[star] ?? e.v) : e.v;
+    const apply = (e, n, star, why) => {
+      const v = val(e, star) * n;
+      switch (e.k) {
+        case 'atk': T.atk += v; break; case 'atkFlat': T.atkFlat += v; break; case 'cdmg': T.cdmg += v; break;
+        case 'pen': T.pen += v * 1000; break; case 'amp': T.amp += v; break;
+        case 'boss': T.boss += v; break; case 'nonHero': T.nonHero += v; break;
+        case 'weak': T.weak += v; break; case 'pweak': if (!magic) T.weak += v; break; case 'mweak': if (magic) T.weak += v; break;
+        case 'defDown': if (e.type === 'def' || (e.type === 'mdef') === magic) T.shred += v; break;
+        case 'sp': if (e.skill === part.skill && e.part === part.op) T.sp += v; break;
+        case 'ign': if (e.skill === part.skill && e.part === part.op) T.ign = true; break;
+        case 'on': if (e.skill === part.skill && e.part === part.op) T.partOn = true;
+          (e.gives || []).forEach(g => apply(g, n, star, why)); break;
+      }
+    };
+    h.mods.forEach((m, i) => {
+      const n = +(sel.n || {})[i] || 0; if (!n) return;
+      const gear = m.src === 'uw' || /^ut\d/.test(m.src), star = gear ? n - 1 : null, times = gear ? 1 : n;
+      m.fx.forEach(e => apply(e, times, star));
+      T.lines.push(m.label.split(':')[0] + (gear ? ` ${n - 1}★` : times > 1 ? ` ×${times}` : ''));
+    });
+    return T;
   }
 
   function compute(S, opt = {}) {
     const r = computeSheet(S, opt);
     if (opt.legacy) return r;
+    const M = opt.heroes && S.mods ? modTotals(opt.heroes, S.pick, S.mods) : null;  // ticked hero modifiers
+    if (M) { r.atkBuffPct += M.atk; r.flatBuff += M.atkFlat; r.cdmg += M.cdmg; r.amp += M.amp; r.boss *= 1 + M.boss; r.nonHero *= 1 + M.nonHero; r.mods = M; }
     const T = S.team, H = S.hit, G = S.target, D = S.def;
     const base = {
-      ratio: S.skill.ratio, flat: S.skill.flat, targetDef: D.target, defBuff: G.defBuff, shred: r.shredSum, flatShred: D.flat,
-      pen: D.pen + S.pet.pen, pctPen: G.pctPen, ignoresDef: H.ignoresDef, atkLv: G.atkLv, defLv: G.defLv,
-      weakness: G.weakness, tough: G.tough, crit: H.crit, critTaken: G.critTaken, type: H.type,
-      skillPower: H.skillPower, bookPower: H.bookPower, skillPowerFlat: H.skillPowerFlat, stacks: H.stacks,
+      ratio: S.skill.ratio, flat: S.skill.flat, targetDef: D.target, defBuff: G.defBuff, shred: r.shredSum + (M ? M.shred : 0), flatShred: D.flat,
+      pen: D.pen + S.pet.pen + (M ? M.pen : 0), pctPen: G.pctPen, ignoresDef: H.ignoresDef || !!(M && M.ign), atkLv: G.atkLv, defLv: G.defLv,
+      weakness: G.weakness + (M ? M.weak : 0), tough: G.tough, crit: H.crit, critTaken: G.critTaken, type: H.type,
+      skillPower: H.skillPower, bookPower: H.bookPower + (M ? M.sp : 0), skillPowerFlat: H.skillPowerFlat, stacks: H.stacks,
       ignoreDefPow: r.ignoreDef, dotPow: r.cont, amp: r.amp, dmgRed: G.dmgRed, boss: r.boss, nonHero: r.nonHero,
       aa: S.aa.reduce((m, v) => m * (1 + (+v || 0)), 1) * prod(T.aa), dmg: T.dmg.reduce((m, v) => m * (1 + (+v || 0)), 1) };
     // Battle ATK: base × max(1 + Σ%, 0) + Σflat, with the < −50% softening
@@ -362,12 +400,13 @@
     const S = JSON.parse(JSON.stringify(S0)), keep = i => i === 9 ? 0 : i === 0 ? +S.tm.hero : +S.tm.team;
     TEAM_ROWS.forEach(([k, , kind]) => { S.team[k] = S.team[k].map((v, i) => keep(i) ? v : kind === 'mult' ? 1 : 0); });
     if (!+S.tm.team) S.aa = S.aa.map(() => 0);
+    if (!+S.tm.hero) S.mods = null;  // hero's own perks/UT/UW are hero buffs too
     return S;
   }
 
   // Every line alone (1 piece and N pieces) plus a greedy best mix of N pieces. A hero wears at most 4 TM pieces.
-  function tmRank(S0) {
-    const S = tmSetup(S0), r = compute(S), N = Math.max(1, Math.min(4, Math.round(+S.tm.pieces || 4)));
+  function tmRank(S0, heroes) {
+    const S = tmSetup(S0), r = compute(S, { heroes }), N = Math.max(1, Math.min(4, Math.round(+S.tm.pieces || 4)));
     const lines = TM_LINES.map((L, i) => ({ ...L, one: tmScore(S, r, { [i]: 1 }) - 1, all: tmScore(S, r, { [i]: N }) - 1 }));
     const counts = {}; let cur = 1; const best = [];
     for (let k = 0; k < N; k++) { let bi = 0, bs = -Infinity;
@@ -376,6 +415,6 @@
     return { N, lines, best, bestGain: cur - 1, counts, base: { atk: r.totalAtk, atkPct: r.atkBuffPct, cdmg: r.cdmg, amp: r.amp } };
   }
 
-  const api = { compute, defaults, hitDamage, heroSkill, defK, soften, FORMULA, TEAM_COLS, TEAM_ROWS, AA_BUFFS, LAVRIL_OPTS, GALG_TIMES, GALG_MIXES, BOSSES, QUIRKS, TM_LINES, tmScore, tmRank, tmSetup, penCurve, shredCurve, aspdCurve };
+  const api = { compute, defaults, hitDamage, heroSkill, partHits, modTotals, defK, soften, FORMULA, TEAM_COLS, TEAM_ROWS, AA_BUFFS, LAVRIL_OPTS, GALG_TIMES, GALG_MIXES, BOSSES, QUIRKS, TM_LINES, tmScore, tmRank, tmSetup, penCurve, shredCurve, aspdCurve };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.KR = api;
 })(this);

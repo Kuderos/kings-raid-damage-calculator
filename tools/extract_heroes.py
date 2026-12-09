@@ -1,5 +1,9 @@
 """Build heroes.js for the calculator from faber's decoded King's Raid tables.
-Usage: python -I extract_heroes.py <krtd folder> <out.js>
+Usage: python -I extract_heroes.py <krtd folder> <out.js> [--text <hero text dir>] [--scaling <formula-scaling.json>] [--label <data version>]
+  --text     faber's kingsraid-data heroes folder for the same version (table-data/sprk/en/heroes): rendered skill text,
+             used for names, descriptions and hit counts (the raw tables leave hit counts as {n} placeholders).
+  --scaling  faber's kingsraid-data formula-scaling.json: that version's level-scaling tables (SPRK changed type 5).
+  --label    data version shown on the page, e.g. "SPRK, data of 2026-12-04".
 Damage value in game (OperationData.GetOperationValue + GetOperationLevelValue):
   value[i] + floor(floor(F * LevelFactor(type, skillLevel) / 1000) * StarFactor(hero, star, transcend) / 1000)
 where ValueFactor = [type0, F0, type1, F1, ...] per value index.
@@ -7,7 +11,11 @@ where ValueFactor = [type0, F0, type1, F1, ...] per value index.
 import sys, json, re
 from pathlib import Path
 
-KR = Path(sys.argv[1]); OUT = Path(sys.argv[2])
+import argparse
+ap = argparse.ArgumentParser()
+ap.add_argument('krtd'); ap.add_argument('out'); ap.add_argument('--text'); ap.add_argument('--scaling'); ap.add_argument('--label', default='')
+A = ap.parse_args()
+KR = Path(A.krtd); OUT = Path(A.out)
 sys.path.insert(0, str(KR))
 import hero_tabledata as H  # reviewed: reads decoded tables only
 
@@ -49,7 +57,11 @@ def damage_ops(skill):
         rf, ff = fac(0), fac(1)
         for f in (rf, ff):
             if f and f[0] != 9999: used_types.add(f[0])
-        res.append({'skill': skill, 'op': op['OperationNo'], 'kind': DMG[op['Type']], 'r': ratio, 'rf': rf, 'f': flat or 0, 'ff': ff})
+        d = {'skill': skill, 'op': op['OperationNo'], 'kind': DMG[op['Type']], 'r': ratio, 'rf': rf, 'f': flat or 0, 'ff': ff}
+        if 'IgnoreDefence' in vals[2:]: d['ign'] = 1   # the hit skips DEF (damage flag in the operation's values)
+        if op.get('ConditionType'): d['cond'] = 1      # only fires while a condition holds (marks, HP, enemy count...)
+        if 7 in (op.get('Flags') or []): d['off'] = 1   # OperationFlag.Disabled: off until a perk/UT switches it on
+        res.append(d)
     return res
 
 def books(tiers, skill):
@@ -61,6 +73,155 @@ def books(tiers, skill):
     return out
 
 hero_files = {p.stem: json.load(open(p, encoding='utf-8')) for p in (KR / 'output' / 'heroes').glob('*.json')}
+text_files = {p.stem: json.load(open(p, encoding='utf-8')) for p in Path(A.text).glob('*.json')} if A.text else {}
+TAGS = re.compile(r'\[[0-9a-fA-F]{6}\]|\[-\]')
+
+# The flat must start a term ("(156 + 156 * ..."), not end one ("P.DEF / 1000 + 169 * ..." is Clause's DEF-based damage).
+FORMULA = re.compile(r'(?<![\d.])(?<![*/] )(\d+(?:\.\d+)?) \+ (\d+(?:\.\d+)?) \* Level Scaling\(Skill Level\) \* Awakening Coefficient \+ (\d+(?:\.\d+)?)% of (?:P\.|M\.)?(?:ATK|P\.ATK|M\.ATK)')
+RECON = {'same': 0, 'fromText': 0, 'variant': 0, 'sidePart': 0, 'flagged': 0}
+
+def reconcile(dmg, desc):
+    """SPRK's public tables stop at 2026-11-27; faber's SPRK text carries later rebalances. For each damage part:
+    the text has the same flat/F/ratio -> keep; the only unmatched text formula and the only unmatched value group -> take
+    the text's numbers and mark 'fromText'; anything else -> keep the table value and record the text in 'textSays'."""
+    found = [(m, (float(m.group(1)), float(m.group(2)), float(m.group(3)))) for m in FORMULA.finditer(desc)]
+    text = list(dict.fromkeys(t for _, t in found))
+    if not text: return
+    # Per-part hit count: "3 * (formula)" before it, or "(formula) * 10" after it.
+    mult = {}
+    for m, t in found:
+        b = re.search(r'(?<![\d.])(\d+) \* \($', desc[:m.start()]); a = re.match(r'\)\s*\*\s*(\d+)(?![\d.%])', desc[m.end():])
+        if b or a: mult.setdefault(t, int((b or a).group(1)))
+    key = lambda o: (float(o['f']), float(o['ff'][1]) if o['ff'] else 0.0, round(o['r'] / 10, 1))
+    parts = [o for o in dmg if o['r']]
+    unmatched = [o for o in parts if key(o) not in text]
+    RECON['same'] += len(parts) - len(unmatched)
+    left = [t for t in text if t not in {key(o) for o in parts}]
+    groups = list(dict.fromkeys(key(o) for o in unmatched))
+    for o in unmatched:
+        if len(groups) == 1 and len(left) == 1:
+            fl, F, r = left[0]
+            o.update({'r': round(r * 10), 'f': fl, 'fromText': 1}); o['ff'] = [o['ff'][0] if o['ff'] else 5, F] if F else None
+            RECON['fromText'] += 1
+        elif any(t[2] and abs(o['r'] / 10 / t[2] - round(o['r'] / 10 / t[2])) < .01 and round(o['r'] / 10 / t[2]) >= 2 for t in text):
+            o['variant'] = 1; RECON['variant'] += 1  # 2x/3x a text formula: a doubled/tripled version (May's 10% double, Ezekiel's Fury)
+        elif not o['f'] and not o['ff']:
+            o['sidePart'] = 1; RECON['sidePart'] += 1  # plain % of ATK, no flat: a summon/enhanced attack the text gives no formula for
+        else:
+            o['textSays'] = ', '.join(f'{r:g}% + {fl:g} (F {F:g})' for fl, F, r in text); RECON['flagged'] += 1
+    for o in parts:  # a formula with no multiplier lands once only when another formula has one; else the skill's count applies
+        k = key(o)
+        if k in mult: o['n'] = mult[k]
+        elif k in text and mult: o['n'] = 1   # another formula carries the multiplier, so this one lands once
+
+HIT_VERB = r'(?:attack|hit|strike|shoot|fire|slash|stab|deal|launch|throw|swing|smash|bombard|summon)'
+
+def hit_count(desc):
+    """Hits from the skill's first sentence of damage text, never from stack wording ("stacks up to 5 times").
+    Tried in order: 'over 10 times', a '3 * (...)' or '(...) * 10' total, or an attack verb followed by 'N times'.
+    None when the text gives no number (a single hit, or a count the text doesn't state)."""
+    first = re.split(r'(?<=\.)\s', desc, 1)[0]
+    for text in (first, desc):
+        for pat in (r'over (\d+) (?:times|hits|attacks)', r'(?<![\d.])(\d+) \* \(\d+(?:\.\d+)? \+ \d+(?:\.\d+)? \* Level', r'\)\s*\*\s*(\d+)(?![\d.%])',
+                    HIT_VERB + r'\w*[^.]{0,60}?(?<!up to )(?<!max )(\d+) times'):
+            m = re.search(pat, text, re.I)
+            if m and int(m.group(1)) > 0: return int(m.group(1))
+    return None
+sys.path.insert(0, str(Path(__file__).resolve().parent)); from hero_mods import Mods  # our own module, next to this file
+_ops_src = open(KR / 'dlls/Assembly-CSharp/Assembly-CSharp/NShared/OperationType.cs', encoding='utf-8-sig').read()
+OPN, _n = {}, -1
+for _l in _ops_src[_ops_src.index('enum OperationType'):].splitlines()[2:]:
+    _m = re.match(r'\s*([A-Za-z_]\w*)\s*(?:=\s*(\d+))?\s*,?\s*$', _l)
+    if _m: _n = int(_m.group(2)) if _m.group(2) else _n + 1; OPN[_n] = _m.group(1)
+    if _l.strip() == '}': break
+_st = load('SkillTable.json'); MODS = Mods(rb, OPN, _st if isinstance(_st, list) else list(_st.values()))
+shared = {}
+if A.text:
+    for cl in (json.load(open(Path(A.text).parent / 'shared.json', encoding='utf-8')).get('classes') or {}).values():
+        for tier in (cl.get('perks') or {}).values(): shared.update(tier)
+STACK = re.compile(r'by (\d+(?:\.\d+)?)% (?:per|for) (?:every |each )?(?:stack|charge) of \[([^\]]+)\]', re.I)
+MAXST = re.compile(r'(?:stack(?:ed|s)?|charge[sd]?) up to (?:a )?max(?:imum)?(?: of)? (\d+)', re.I)
+
+def hero_mods(idx, c, tf, skills):
+    """Every damage-relevant modifier of one hero, with what it does in engine terms (see hero_mods.py)."""
+    fam = {}
+    for slot in range(1, 5):
+        si = c.get(f'SkillIndex{slot}')
+        if si: fam[si // 10] = slot
+    sw = c.get('SoulWeaponBasicSkillIndex')
+    slot_of = lambda s: fam.get(s // 10) or ('sw' if sw and s // 100 == sw // 100 else None)
+    texts = {s['slot']: s['desc'] for s in skills}
+    for k, sk in (tf.get('skills') or {}).items():  # skills with no damage parts (S4 passives) still describe stacks
+        if str(k).isdigit(): texts.setdefault(int(k), TAGS.sub('', sk.get('description', '')))
+    loc = lambda s: TAGS.sub('', rb.localization.get(f'SKILL_DESC_{s}', ''))
+    perks = (tf.get('perks') or {})
+    out = []
+
+    dmg_parts = {(o['skill'], o['op']) for s in skills for o in s['ops']}
+    def keep(e):  # a switched-on part matters only if it is a damage part or does something we model
+        return e['k'] != 'on' or e.get('gives') or (e.get('skill'), e.get('part')) in dmg_parts
+
+    def add(src, label, ids, group=None):
+        per = [[e for e in MODS.effects(s, slot_of) if keep(e)] if s else [] for s in ids]
+        base = per[-1]
+        if not base: return
+        if len(per) > 1 and len(per[0]) == len(base):  # UT/UW: keep each star's value
+            for i, e in enumerate(base):
+                vs = [p[i].get('v') if i < len(p) else None for p in per]
+                if 'v' in e and len(set(vs)) > 1: e['vs'] = vs
+        m = {'src': src, 'label': label, 'fx': base}
+        if group: m['group'] = group
+        mx = re.search(r'stack(?:ed|s)? up to (?:a )?max(?:imum)?(?: of)? (\d+)', label, re.I)  # 'increases DMG by 4% upon every use, up to max 5'
+        if mx and src in ('uw', 'ut1', 'ut2', 'ut3', 'ut4'): m['max'] = int(mx.group(1)); m['stack'] = 1
+        out.append(m)
+
+    for k in (1, 2):
+        for s in c.get(f'TranscendSkill{k}') or []:
+            nm = rb.localization.get(f'SKILL_NAME_{s}', '') or f'T{k} perk'
+            add(f't{k}', f'{nm}: {shared.get(nm) or loc(s)}', [s])
+    for i, s in enumerate(c.get('TranscendSkill3') or []):
+        slot, side = i // 2 + 1, ('light', 'dark')[i % 2]
+        txt = (((perks.get('t3') or {}).get(str(slot)) or {}).get(side) or {}).get('effect') or loc(s)
+        add(f't3s{slot}{side[0]}', f'T3 S{slot} {side}: {txt}', [s], group=f't3s{slot}')
+    for i, s in enumerate(c.get('TranscendSkill5') or []):
+        side = ('light', 'dark')[i]
+        add(f't5{side[0]}', f'T5 {side}: {((perks.get("t5") or {}).get(side) or {}).get("effect") or loc(s)}', [s], group='t5')
+    for e in rb.equips_by_hero.get(idx, []):
+        st = e.get('SubType')
+        tag = 'uw' if st == 0 and e.get('IsOpenSoulWeapon') else (f'ut{st - 14}' if 15 <= st <= 18 else None)
+        if not tag or any(m['src'] == tag for m in out): continue
+        eo = rb.equip_option_table.get(str(e.get('FixedOptionIndex1', 0))) or {}
+        ids = [eo.get(f'OptionValueMin{k}', 0) for k in range(6)]
+        info = (tf.get('uw') if tag == 'uw' else (tf.get('uts') or {}).get(tag[2:])) or {}
+        add(tag, f'{tag.upper()} {info.get("name", "")}: {info.get("description", "") or loc(ids[-1])}', ids)
+    # passives and hidden skills (S4 and extra skills): label from the skill text they modify
+    alltext = ' '.join(texts.values())
+    sentences = re.split(r'(?<=[.!])\s+', alltext)
+    for s in dict.fromkeys([c.get('SkillIndex4')] + (c.get('ExtraSkill') or [])):
+        if not s: continue
+        slot = slot_of(s)
+        # a hidden skill of a slot deals that slot's own damage parts, already listed under the skill
+        fx = [e for e in MODS.effects(s, slot_of) if keep(e) and not (e['k'] == 'extraHit' and slot)]
+        if not fx: continue
+        stack = None
+        for e in fx:  # "by 15% per every stack of [Mana Charge]" next to the part it raises
+            if e['k'] == 'sp' and e.get('slot') in texts:
+                m = next((m for m in STACK.finditer(texts[e['slot']]) if abs(float(m.group(1)) - e['v'] * 100) < .05), None)
+                if m: stack = m.group(2); break
+        if not stack:  # "Each [Mana Charge] stack increases ... by 2% and ATK by 10%"
+            vals = {f"{e['v'] * 100:g}%" for e in fx if isinstance(e.get('v'), float) and not e.get('off') and e['k'] in ('atk', 'amp', 'cdmg', 'pen', 'nonHero', 'boss')}
+            for sen in sentences:
+                m = re.search(r'\[([^\]]+)\] stack', sen)
+                if m and vals and all(v in sen for v in vals): stack = m.group(1); break
+        mod = {'src': 'passive', 'fx': fx}
+        if stack:
+            mod['stack'] = stack
+            mx = re.search(r'\[' + re.escape(stack) + r'\][^.]*?up to (?:a )?max(?:imum)?(?: of)? (\d+)', alltext, re.I)
+            if mx: mod['max'] = int(mx.group(1))
+        mod['label'] = (f'[{stack}] per stack' if stack else f'S{slot} passive effect' if slot else 'Hidden effect') + f' (skill {s})'
+        out.append(mod)
+    return out
+
 heroes = []
 for idx, c in sorted(rb.creatures_by_index.items()):
     if idx >= 1000 or not c.get('SkillIndex1'): continue
@@ -77,17 +238,23 @@ for idx, c in sorted(rb.creatures_by_index.items()):
                          if x // 10 == si // 10 and x != si]
         dmg = [d for s in dict.fromkeys(family) for d in damage_ops(s)]
         if not dmg: continue
-        sk = hj.get('skills', {}).get(str(slot), {})
-        desc = re.sub(r'\[[0-9a-f]{6}\]|\[-\]', '', sk.get('description', ''))
-        m = re.search(r'(\d+) times', desc)
+        sk = (text_files.get(name) or {}).get('skills', {}).get(str(slot)) or hj.get('skills', {}).get(str(slot), {})
+        desc = TAGS.sub('', sk.get('description', ''))
+        hits = hit_count(desc)
+        if text_files: reconcile(dmg, desc)
         bk = books(c.get(f'SkillExtend{slot}'), si)
-        skills.append({'slot': slot, 'name': sk.get('name', f'S{slot}'), 'hits': int(m.group(1)) if m else 1,
-                       'books': [round(sum(bk[:i + 1]), 4) for i in range(len(bk))], 'ops': dmg, 'desc': desc[:400]})
+        skills.append({'slot': slot, 'name': sk.get('name', f'S{slot}'), 'hits': hits or 1, **({'hitsUnknown': 1} if not hits and 'times' in desc else {}),
+                       'books': [round(sum(bk[:i + 1]), 4) for i in range(len(bk))], 'ops': dmg, 'desc': desc[:600]})
     if skills:
         cls = rb.get_hero_class_name(c.get('TagType', 0))
-        heroes.append({'id': idx, 'name': name, 'class': cls, 'stars': stars, 'skills': skills})
+        heroes.append({'id': idx, 'name': name, 'class': cls, 'stars': stars, 'skills': skills,
+                       'mods': hero_mods(idx, c, text_files.get(name) or hj, skills)})
 
 factors = {str(t): [0] + [r.get(f'Factor{t}', 0) for r in sorted(lvl, key=lambda r: r['Level'])] for t in sorted(used_types)}
-data = {'source': 'faberuser/kingsraid-table-data (decoded game tables)', 'factors': factors, 'heroes': heroes}
+if A.scaling:  # that version's own level scaling (multipliers; ×1000 to match the table's permille)
+    sc = json.load(open(A.scaling, encoding='utf-8'))['level_scaling']
+    factors = {str(t): [0] + [round(sc[str(t)][str(L)] * 1000) for L in range(1, 201)] for t in sorted(used_types)}
+data = {'source': 'faberuser/kingsraid-table-data decoder' + (', SPRK tables (faberuser/sprk) and text (faberuser/kingsraid-data)' if A.text else ''),
+        'version': A.label, 'factors': factors, 'heroes': heroes}
 OUT.write_text('window.KR_HEROES=' + json.dumps(data, separators=(',', ':'), ensure_ascii=True) + ';\n', encoding='utf-8')
-print(f'{len(heroes)} heroes, {sum(len(h["skills"]) for h in heroes)} damage skills, factor types {sorted(used_types)}, {OUT.stat().st_size} bytes')
+print(RECON); print(f'{len(heroes)} heroes, {sum(len(h["skills"]) for h in heroes)} damage skills, factor types {sorted(used_types)}, {OUT.stat().st_size} bytes')

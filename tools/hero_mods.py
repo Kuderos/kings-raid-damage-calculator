@@ -1,0 +1,123 @@
+"""Damage modifiers per hero, read from the game's operations (not from wording).
+
+Sources: class perks (T1/T2), skill perks (T3 light/dark per skill), T5 light/dark, UW and UT1-4 (0-5 star),
+the hero's passive and hidden skills (S4, extra skills such as Gremory's Mana Charge).
+
+Each operation type is mapped to the engine input it feeds. Evidence for the mapping (SPRK tables):
+  ModSkillPowerR [skill, part, permille]  skill power of one damage part, the same bucket as books
+                                          (books are ModSkillPowerR too; Gremory T3 S3 dark "+100% DMG" = 1000)
+  SetSkill [skill, part, 'Value', 'IgnoreDefence']   that part ignores DEF (Gremory T3 S1 light)
+  ModSkillEnabled [skill, part]           switches on a part flagged Disabled (OperationFlag 7)
+  ModPowerR / ModPower                    ATK % / flat ATK             ModCriticalPower   Crit DMG
+  ModPiercePower                          DEF penetration              ModAttackPower     AMP ("DMG dealt")
+  ModAttackByRace ['Hero', v, ., 'True']  DMG to non-hero enemies ('True' = not heroes; without it the effect is vs heroes)      ModAttackByBoss [., v]  DMG to bosses
+  Mod(Physical|Magical)Weakness / ModWeakness on an enemy   the target takes more DMG
+  Mod(Physical|Magical)DefenceR < 0 on an enemy            the target's DEF down
+Values are permille. Anything else is listed as "other" with its type so nothing is silently dropped.
+"""
+import re
+
+# OperationConditionType names (NShared/OperationConditionType.cs)
+COND = {4: 'HP ratio', 5: 'HP above', 6: 'HP at or above', 7: 'HP below', 8: 'HP at or below', 9: 'after a crit',
+        10: 'while a state is on', 11: 'while a state is off', 12: 'summon count', 13: 'Mana ratio', 14: 'debuff count',
+        15: 'stat comparison', 16: 'state stacks', 17: 'skill level', 18: 'while on cooldown', 19: 'target race',
+        21: 'target is a boss', 24: 'hero class count', 25: 'hero class', 26: 'own class', 31: 'Mana per second'}
+ALLY = {5, 7, 8, 10, 11, 13, 14, 16, 17, 19, 20, 22, 23, 25, 26, 28, 29, 31, 32, 34, 39, 40, 42, 43, 45, 48, 49}
+ENEMY = {6, 9, 12, 15, 18, 21, 24, 27, 30, 33, 41, 44, 46, 47}
+PERM = 999999
+BUFF = {'ModPowerR': 'atk', 'ModPower': 'atkFlat', 'ModCriticalPower': 'cdmg', 'ModPiercePower': 'pen', 'ModAttackPower': 'amp'}
+WEAK = {'ModWeakness': 'weak', 'ModPhysicalWeakness': 'pweak', 'ModMagicalWeakness': 'mweak'}
+DEFR = {'ModDefenceR': 'def', 'ModPhysicalDefenceR': 'pdef', 'ModMagicalDefenceR': 'mdef'}
+DMG_OPS = {'GetPhysicalDamageR', 'GetMagicalDamageR', 'GetDamageR', 'GetStateDamageR', 'GetPhysicalDotR', 'GetMagicalDotR'}
+
+
+def num(x):
+    try: return float(x)
+    except (TypeError, ValueError): return None
+
+
+class Mods:
+    def __init__(self, rb, opnames, skill_table):
+        self.rb, self.OPN, self.sv = rb, opnames, rb._resolve_string_pool_value
+        self.target = {}  # the table mixes skill rows and operation rows under one Index: the first row is the skill
+        for r in skill_table: self.target.setdefault(r['Index'], r.get('TargetType') or 0)
+        self.unmapped = {}
+
+    def ops(self, s):
+        return [self.rb.operation_data[f'{s}_{k}'] for k in range(1, 60) if f'{s}_{k}' in self.rb.operation_data]
+
+    def value(self, raw):
+        """Permille number, or ('perEnemy', n) for $AddByEnemyCount(n), or None for other formulas."""
+        v = raw if isinstance(raw, str) else self.sv(raw); n = num(v)  # str: already resolved (a SetSkill override)
+        if n is not None: return n
+        m = re.match(r'\$AddByEnemyCount\((-?\d+)\)', str(v))
+        return ('perEnemy', int(m.group(1))) if m else None
+
+    def effects(self, skill, slot_of, only=None, seen=None, override=None):
+        """Engine effects of one skill's operations. slot_of(skillIndex) -> skill slot 1-4, 'sw', or None.
+        only: an operation number, to read just that part (what a ModSkillEnabled switches on)."""
+        who_skill = self.target.get(skill, 0)
+        seen = seen or set(); seen.add(skill)
+        out = []
+        for o in self.ops(skill):
+            if only is not None and o['OperationNo'] != only: continue
+            t = self.OPN.get(o['Type'], str(o['Type'])); vals = list(o.get('Value') or [])
+            sv = [self.sv(v) for v in vals]
+            if override:  # SetSkill replaced one of this part's values
+                i, new = override
+                while len(sv) <= i: sv.append(None); vals.append(None)
+                sv[i] = new; vals[i] = new
+            on_target = o.get('TargetType') in (1, 3)  # OperationTargetType: 1 Target, 3 Parent (whoever the parent hit struck)
+            # A perk or passive 'targets itself', but its operations on Target/Parent land on whoever it hits: an enemy.
+            who = 'team' if on_target and who_skill in ALLY else 'enemy' if on_target else 'self'
+            e = None
+            if t == 'ModSkillPowerR' and len(sv) > 2 and self.value(vals[2]) is not None:
+                v = self.value(vals[2])  # a number, or ('perEnemy', n) for $AddByEnemyCount(n)
+                e = {'k': 'sp', 'slot': slot_of(int(num(sv[0]) or 0)), 'skill': int(num(sv[0]) or 0), 'part': int(num(sv[1]) or 0),
+                     **({'v': v / 1000} if not isinstance(v, tuple) else {'perEnemy': v[1] / 1000})}
+            elif t == 'SetSkill' and 'IgnoreDefence' in sv:
+                e = {'k': 'ign', 'slot': slot_of(int(num(sv[0]) or 0)), 'skill': int(num(sv[0]) or 0), 'part': int(num(sv[1]) or 0)}
+            elif t == 'SetSkill' and len(sv) > 3 and sv[2] == 'Value' and only is None:
+                # replaces one value of a part: read that part again with the new value
+                sk, part = int(num(sv[0]) or 0), int(num(sv[1]) or 0)
+                idx = int(num(sv[4])) if len(sv) > 4 and num(sv[4]) is not None else 0
+                gives = [g for g in self.effects(sk, slot_of, only=part, override=(idx, sv[3])) if g['k'] not in ('on', 'extraHit')]
+                if gives: e = {'k': 'on', 'slot': slot_of(sk), 'part': part, 'skill': sk, 'gives': gives, 'set': 1}
+            elif t == 'ModSkillEnabled' and len(sv) > 1 and only is None:
+                sk, part = int(num(sv[0]) or 0), int(num(sv[1]) or 0)
+                gives = [g for g in self.effects(sk, slot_of, only=part) if g['k'] != 'on']
+                e = {'k': 'on', 'slot': slot_of(sk), 'part': part, 'skill': sk, **({'gives': gives} if gives else {})}
+            elif t in BUFF and vals and who != 'enemy':
+                v = self.value(vals[0])
+                scale = 1 if t == 'ModPower' else 1000  # ModPower is flat ATK, the rest are permille
+                if v is not None: e = {'k': BUFF[t], 'who': who, **({'v': v / scale} if not isinstance(v, tuple) else {'perEnemy': v[1] / scale})}
+            elif t == 'ModAttackByRace' and len(sv) > 3 and sv[0] == 'Hero' and sv[3] == 'True' and num(sv[1]) and who != 'enemy':
+                # ['Hero', dealt, taken, 'True'] = vs NOT heroes (Gremory T5 dark, Monster Hunting); without 'True' it is vs heroes (PvP)
+                e = {'k': 'nonHero', 'who': who, 'v': num(sv[1]) / 1000}
+            elif t == 'ModAttackByBoss' and len(sv) > 1 and num(sv[1]) and who != 'enemy':
+                e = {'k': 'boss', 'who': who, 'v': num(sv[1]) / 1000}
+            elif t in WEAK and vals and who == 'enemy' and num(sv[0]):
+                e = {'k': WEAK[t], 'v': num(sv[0]) / 1000}
+            elif t in DEFR and vals and who == 'enemy' and (num(sv[0]) or 0) < 0:
+                e = {'k': 'defDown', 'type': DEFR[t], 'v': -num(sv[0]) / 1000}
+            elif t in ('EnablePassiveSkill', 'UseSkill') and sv and only is None:
+                # the effect lives in another skill (many UTs and perks work this way): read that skill too
+                linked = int(num(sv[0]) or 0)
+                if linked and linked not in seen and len(seen) < 8:
+                    for g in self.effects(linked, slot_of, seen=seen):
+                        if o['ConditionType'] and 'cond' not in g: g['cond'] = COND.get(o['ConditionType'], f'condition {o["ConditionType"]}')
+                        out.append(g)
+                continue
+            elif t in DMG_OPS:
+                e = {'k': 'extraHit', 'kind': t, 'r': num(sv[0]) if sv else None}
+            if e is None:
+                self.unmapped[t] = self.unmapped.get(t, 0) + 1
+                continue
+            if o['ConditionType']: e['cond'] = COND.get(o['ConditionType'], f'condition {o["ConditionType"]}')
+            d = o.get('DurationMs') or 0
+            if 0 < d < PERM: e['dur'] = d / 1000
+            e['at'] = f"{skill}:{o['OperationNo']}"  # which operation this is, so a ModSkillEnabled can find it
+            if 7 in (o.get('Flags') or []) and only is None: e['off'] = 1
+            if o.get('MaxAccCount'): e['maxAcc'] = o['MaxAccCount']
+            out.append(e)
+        return out
