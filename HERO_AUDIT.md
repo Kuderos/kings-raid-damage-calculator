@@ -149,9 +149,36 @@ Arena (PvP).
 - **Nyx's Blade stack cap:** the text doesn't give one, and the state table's MaxStack (1) clearly isn't the count.
   The field accepts any number.
 
+## Who a buff reaches (fixed 2026-12-09)
+
+A buff the skill puts on a state reads its target as Target or Parent, which says nothing about who holds the state.
+Neither does the skill's own target type (most of these are 0). So each one was checked against the skill text and
+listed in `tools/hero_mods.py` (`WHO_FROM_TEXT`):
+
+- **For the hero:**
+  - Dark Lord Kasel UT3: +80% Crit DMG in [Dark Lord] state.
+  - Yuria S2: +30% ATK under the Shield.
+  - Ophelia S2 [Death]: +600 penetration.
+  - Veronica UT1: boss DMG on crit, up to 10 stacks.
+  - Hilda [Void Frenzy]: +20% ATK, +50% boss DMG.
+  - Ezekiel [Fury]: +20% boss DMG.
+
+  The Hilda and Ezekiel values are in the tables but not in the text.
+- **For allies:** Glenwys UT4 (Crit DMG and non-hero DMG for self and an ally), Mediana T3 S1 light (+10% ATK to
+  healed allies).
+- **On enemies:** Nia S2 [Enhanced Hunt Mark] (+40% P.DMG taken), Shakmeh S3 (+20% P.DMG taken), Shea T3 S3 dark
+  (+15% DMG taken).
+- **Drawbacks on the hero, not counted:** Kara's Siege Weapon (takes 30% more DMG), Isaiah S4 (takes 25% more),
+  Fallen Frey S4 (takes 15% more).
+- **Left out:** Lucias S4 (+8% ATK) and Taily S2 (+50% ATK) aren't in their skill text, and Cain's weakness has no
+  text either. The Crow, Kirze, Lilia and Zafir entries have no value in the tables.
+
+A value written `'TRUE'` in upper case was missed for "DMG to non-hero enemies". Reading it fixed Glenwys UT4, Nicky S2
+("If the target is not a Hero, increases DMG by 100%"), Cecilia UT4 and Lavril S4.
+
 ## Suggested order
 
 1. **A:** done (see above). Taily's formula is Arena-only and left out.
-2. **B:** check each skill text in the game, then let the confirmed ones count as the hero's own or as team buffs.
-3. **E and G:** list them on the hero's card as "not counted", so nobody is surprised.
+2. **B:** done (see above), apart from Lucias, Taily and Cain.
+3. **E:** done (see above). **G:** list on the hero's card as "not counted", or add HP and DEF inputs to the hit.
 4. Re-run against the SPRK client's newer tables (2026-12-06) and diff.
