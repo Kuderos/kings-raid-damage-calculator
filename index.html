@@ -71,6 +71,18 @@ td.num{font-variant-numeric:tabular-nums}
 .note{font-size:13px;color:var(--mute);margin:8px 0 0}
 .fig{position:relative;height:360px}.fig svg{position:absolute;inset:0;width:100%;height:100%}
 svg text{font:12px Inter,sans-serif;fill:var(--mute);paint-order:stroke;stroke:var(--panel);stroke-width:4px}
+.tmbar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;min-width:80px}.tmbar i{display:block;height:100%;background:linear-gradient(90deg,var(--red),var(--gold));border-radius:4px}
+#tmBest{border-top:0;margin-top:0;padding-top:0;grid-template-columns:minmax(0,3fr) minmax(0,1fr)}#tmBest b{white-space:normal}
+.pickhead{display:grid;grid-template-columns:150px minmax(0,1fr);gap:14px;align-items:start}
+.pfull{width:100%;max-height:260px;object-fit:contain;filter:drop-shadow(0 6px 10px rgba(0,0,0,.35))}
+.hgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(66px,1fr));gap:6px;margin-top:8px}
+.hgrid h3{grid-column:1/-1;margin:6px 0 0}
+.hgrid button{padding:4px 2px;display:grid;justify-items:center;gap:2px;font-size:12px;line-height:1.2;background:none;border:1px solid var(--line);border-radius:8px;color:var(--ink);min-height:44px}
+.hgrid button[aria-pressed=true]{border-color:var(--gold);background:color-mix(in srgb,var(--gold) 15%,transparent)}
+.hgrid img{width:48px;height:48px;border-radius:6px}
+@media(max-width:600px){.pickhead{grid-template-columns:1fr}.pfull{max-height:220px;justify-self:center;width:auto}}
+#tmTab td:first-child{white-space:normal}#tmTab .tmbar{margin-top:4px}
+#tmTab td.best{color:var(--red2);font-weight:700}
 .legend{display:grid;gap:4px;margin-top:10px}
 .legend div{display:grid;grid-template-columns:14px minmax(0,1fr) auto auto;gap:10px;align-items:center;font-size:14px;padding:4px 6px;border-radius:6px}
 .legend div.best{background:color-mix(in srgb,var(--gold) 18%,transparent)}
@@ -99,7 +111,7 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
       <button id="saveB">Save build</button><button id="undo" disabled>Undo</button><button id="reset">Reset</button><button id="io">Import / export</button>
     </div>
   </div>
-  <nav id="tabs"><a href="#damage">Damage</a><a href="#buffs">Support buffs</a><a href="#galgoria">Galgoria TM</a><a href="#bosses">Bosses</a><a href="#about">About</a></nav>
+  <nav id="tabs"><a href="#damage">Damage</a><a href="#buffs">Support buffs</a><a href="#tm">TM lines</a><a href="#galgoria">Galgoria TM</a><a href="#bosses">Bosses</a><a href="#about">About</a></nav>
 </header>
 
 <main>
@@ -120,6 +132,19 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
 
 <section class="view" id="v-buffs"><div class="cols" id="buffIn"></div></section>
 
+<section class="view" id="v-tm">
+  <div class="cols">
+    <div id="tmIn"></div>
+    <div>
+      <div class="card"><h2>Best TM lines for this fight</h2>
+        <p class="note" id="tmFight" style="margin:0 0 10px"></p>
+        <div class="out" id="tmBest"></div>
+        <div class="scroll" style="margin-top:12px"><table id="tmTab"></table></div>
+        <p class="note">Gain is average damage over the whole fight, against wearing none of these lines, on your Damage tab setup (hero, buffs and target). Buffs you already have make each line worth less: a +25% ATK line adds little on top of +400% team ATK. "Best mix" adds one piece at a time, taking whichever line gains most.</p>
+      </div>
+    </div>
+  </div>
+</section>
 <section class="view" id="v-galgoria">
   <div class="card">
     <h2 id="gTitle">Galgoria TM enchant mixes over a fight</h2>
@@ -153,6 +178,7 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
       <h3>Original changelog</h3>
       <ul class="q"><li>1.0: full revamp</li><li>1.0.1–1.0.8: Lewisia stacks, Mediana and May ATK buffs, TM and artifact graphs, penetration and DEF calculators, Kasel AA values</li><li>1.1–1.2: sheet reset script, new layout, ATK⇄CDMG comparison</li><li>1.3: 4-man comparison, knights in the skill script</li></ul>
       <p class="note">Original sheet by Dunavin. Values shown on first load are the sheet's example build.</p>
+      <p class="note">Hero portraits come from faber's <a href="https://github.com/faberuser/kingsraid-data">kingsraid-data</a>. King's Raid art belongs to Vespa Inc.; this is an unofficial fan tool.</p>
     </div>
   </div>
 </section>
@@ -176,7 +202,7 @@ const KEY = 'kr-calc-v2', BKEY = 'kr-calc-builds';
 const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
 const merge = (d, s) => { if (s == null || typeof d !== typeof s) return d; if (Array.isArray(d)) return d.map((v, i) => merge(v, s[i])); if (typeof d === 'object') { for (const k in d) d[k] = merge(d[k], s[k]); return d; } return s; };
 // Saves from before books had their own field kept books inside Skill power.
-function load(v) { const s = merge(KR.defaults(), v); if (v && v.hit && !('bookPower' in v.hit)) s.hit.bookPower = 0; return s; }
+function load(v) { const s = merge(KR.defaults(), v); if (v && v.hit && !('bookPower' in v.hit)) s.hit.bookPower = 0; s.tm.pieces = Math.max(1, Math.min(4, Math.round(+s.tm.pieces || 4))); return s; }
 let S = load(window.claude?.hot?.data?.S || store.get(KEY)), R, hist = [];
 window.claude?.hot?.snapshot?.(() => ({ S }));
 
@@ -197,21 +223,28 @@ const card = (title, body, extra = '') => `<div class="card"><h2>${title}</h2>${
 const flds = (...xs) => `<div class="fields">${xs.join('')}</div>`;
 
 const HD = window.KR_HEROES;
+/* Portraits: small WebP copies beside the page (portraits/); where they are missing, faber's kingsraid-data on jsDelivr. */
+const pslug = n => n.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const CDN = 'https://cdn.jsdelivr.net/gh/faberuser/kingsraid-data@main/assets/heroes/';
+const portrait = (n, full, cls = '', extra = '') => `<img class="${cls}" alt="${esc(n)}" ${extra} src="portraits/${pslug(n)}${full ? '-full' : ''}.webp" data-cdn="${CDN + encodeURIComponent(n) + (full ? '/cos/Basic.png' : '/ico.png')}" onerror="if(this.dataset.cdn){this.src=this.dataset.cdn;this.dataset.cdn=''}else this.style.visibility='hidden'">`;
+let browseOpen = false;
 function pickCard() {
   if (!HD) return '<p class="note">The hero data file did not load, so the hero picker is off. Type the skill values under Fine-tune.</p>';
   const P = S.pick, h = HD.heroes.find(x => x.name === P.hero) || HD.heroes[0], s = h.skills.find(x => x.slot === +P.slot) || h.skills[0];
   const classes = [...new Set(HD.heroes.map(x => x.class))].sort();
   const heroSel = `<label class="fld">Hero<select id="i-pick-hero" data-p="pick.hero" data-k="str">${classes.map(c => `<optgroup label="${esc(c || 'Other')}">${HD.heroes.filter(x => x.class === c).sort((a, b) => a.name.localeCompare(b.name)).map(x => `<option ${x.name === h.name ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</optgroup>`).join('')}</select></label>`;
   const part = o => `${o.kind === 'state' ? 'Effect' : 'Hit'}: ${+(o.r / 10).toFixed(1)}% ATK${o.f || o.ff ? ' + flat' : ''}`;
-  return flds(heroSel,
+  const grid = `<details id="browse" ${browseOpen ? 'open' : ''} style="margin-top:10px"><summary class="lbl">Browse heroes (${HD.heroes.length})</summary><div class="hgrid">${classes.map(c => `<h3>${esc(c || 'Other')}</h3>` + HD.heroes.filter(x => x.class === c).sort((a, b) => a.name.localeCompare(b.name)).map(x => `<button data-hero="${esc(x.name)}" aria-pressed="${x.name === h.name}" title="${esc(x.name)}">${portrait(x.name, false, '', 'loading="lazy" width="48" height="48"')}${esc(x.name)}</button>`).join('')).join('')}</div></details>`;
+  return `<div class="pickhead">${portrait(h.name, true, 'pfull')}<div>` + flds(heroSel,
       opt('pick.slot', 'Skill', h.skills.map(x => [String(x.slot), `S${x.slot} ${esc(x.name)}`])),
       opt('pick.op', 'Damage part', s.ops.map((o, i) => [String(i), part(o)])),
       f('pick.level', 'Hero level'), sel('pick.stars', 'Stars', [1, 2, 3, 4, 5], v => v + '★'),
       sel('pick.book', 'Skill book', [0, 1, 2, 3].filter(i => !i || s.books[i - 1] != null), v => ['None', 'II', 'III', 'IV'][v]), f('pick.hits', 'Hits'))
-    + `<div class="out" id="pickOut"></div>
+    + `</div></div>` + grid + `<div class="out" id="pickOut"></div>
      <details style="margin-top:8px"><summary class="lbl">Skill text</summary><p class="note">${esc(s.desc)}</p></details>`;
 }
 let fineOpen = false;
+function newSkill(heroChanged) { const h = HD.heroes.find(x => x.name === S.pick.hero); const sk = heroChanged ? h.skills[h.skills.length - 1] : h.skills.find(x => x.slot === +S.pick.slot); S.pick.slot = sk.slot; S.pick.op = 0; S.pick.hits = sk.hits; S.pick.book = Math.min(S.pick.book, sk.books.length); }
 function applyPick() {
   const q = HD && KR.heroSkill(HD, S.pick); if (!q) return;
   S.skill.name = `${q.hero.name} S${q.skill.slot} ${q.skill.name}`; S.skill.ratio = q.ratio; S.skill.flat = q.flat; S.hit.bookPower = q.books;
@@ -283,7 +316,7 @@ function render() {
   $('#oLav').innerHTML = outs([['Sheet CDMG', pc(b.lavril.total)], ['S2 CDMG buff', pc(b.lavril.s2), 1]]);
   const M = b.mediana; $('#oMed').innerHTML = outs([['ATK with pet', full(M.atkPet)], ['Total ATK', full(M.totAtk)], ['S1', pc(M.s1)], ['S3 ATK buff', full(M.s3), 1], ['S4 ATK buff', full(M.s4)], ['T5D', pc(M.t5)], ['SW ATK buff', full(M.sw)]]);
   const Y = b.may; $('#oMay').innerHTML = outs([['ATK with pet', full(Y.atkPet)], ['Total ATK', full(Y.totAtk)], ['S1 buff on main DD', full(Y.dd), 1], ['S1 buff', full(Y.s1)], ['SW', pc(Y.sw)]]);
-  drawGalg(); $('#undo').disabled = !hist.length;
+  drawGalg(); if (typeof drawTM === 'function') drawTM(); $('#undo').disabled = !hist.length;
 }
 
 const gSvg = $('#gSvg');
@@ -309,11 +342,11 @@ const gRO = new ResizeObserver(() => R && drawGalg()); gRO.observe(gSvg);
 const snap = () => { hist.push(JSON.stringify(S)); if (hist.length > 30) hist.shift(); };
 const save = () => store.set(KEY, S);
 let typing;
-document.addEventListener('toggle', e => { if (e.target.id === 'fine') fineOpen = e.target.open; }, true);
+document.addEventListener('toggle', e => { if (e.target.id === 'fine') fineOpen = e.target.open; if (e.target.id === 'browse') browseOpen = e.target.open; }, true);
 document.addEventListener('input', e => {
   const el = e.target, p = el.dataset?.p; if (!p) { if (el.id === 'gTime') { S.galg.time = +el.value; save(); drawGalg(); } if (el.id === 'bSearch' || el.id === 'bGroup') buildBosses(); return; }
   const k = el.dataset.k;
-  if (k === 'text' || k === 'str') { set(p, el.value); if (p === 'pick.hero' || p === 'pick.slot') { const h = HD.heroes.find(x => x.name === S.pick.hero); const sk = p === 'pick.hero' ? h.skills[h.skills.length - 1] : h.skills.find(x => x.slot === +S.pick.slot); S.pick.slot = sk.slot; S.pick.op = 0; S.pick.hits = sk.hits; S.pick.book = Math.min(S.pick.book, sk.books.length); } if (p.startsWith('pick.')) applyPick(); if (k === 'str') { snap(); save(); buildDamage(); render(); return; } }
+  if (k === 'text' || k === 'str') { set(p, el.value); if (p === 'pick.hero' || p === 'pick.slot') newSkill(p === 'pick.hero'); if (p.startsWith('pick.')) applyPick(); if (k === 'str') { snap(); save(); buildDamage(); render(); return; } }
   else { const n = parseFloat(String(el.value).replace(',', '.')); if (!isFinite(n)) return; if (!typing) snap(); clearTimeout(typing); typing = setTimeout(() => typing = null, 800); set(p, k === 'pct' ? n / 100 : n); if (p.startsWith('pick.')) applyPick(); }
   save(); render();
 });
@@ -322,8 +355,10 @@ document.addEventListener('click', e => {
   if (t.dataset.bdef && BD) { const [i, j, k] = t.dataset.bdef.split(':'), b = BD.bosses[i], v = b.variants[j]; snap(); const m = k === 'mdef'; S.def.target = v[k]; S.target.defLv = v.level; S.target.dmgRed = m ? v.redm : v.redp; S.target.weakness = m ? v.weakm : v.weakp; save(); buildDamage(); render(); location.hash = '#damage'; toast(`Target: ${b.name}, ${v.label}, ${k === 'pdef' ? 'P' : 'M'}.DEF ${full(v[k])}`); }
   if (t.dataset.boss) { snap(); const [, def, red, w] = KR.BOSSES.flatMap(b => b[2])[t.dataset.boss]; S.def.target = def; S.target.dmgRed = red; S.target.weakness = w || 0; save(); buildDamage(); render(); }
   if (t.dataset.kind) { S.galg.kind = t.dataset.kind; save(); drawGalg(); }
+  if (t.dataset.hero && HD) { snap(); S.pick.hero = t.dataset.hero; newSkill(true); applyPick(); save(); buildDamage(); render(); toast(t.dataset.hero + ' picked'); }
+  if (t.dataset.tmmix) { snap(); const m = MIXES[t.dataset.tmmix][1]; ['skill', 'aa', 'dot', 'ign'].forEach((k, i) => S.tm[k] = m[i]); save(); buildTM(); render(); }
 });
-const rebuild = () => { buildDamage(); buildBuffs(); render(); save(); };
+const rebuild = () => { buildDamage(); buildBuffs(); buildTM(); render(); save(); };
 $('#reset').onclick = () => { snap(); S = KR.defaults(); rebuild(); toast('Reset to the sheet example. Undo brings yours back.'); };
 $('#undo').onclick = () => { if (!hist.length) return; S = load(JSON.parse(hist.pop())); rebuild(); };
 $('#more').onclick = () => { const o = $('#res').classList.toggle('open'); $('#more').setAttribute('aria-expanded', o); };
@@ -358,12 +393,34 @@ function buildBosses() {
     + (b.skills.length ? `<details style="margin-top:8px"><summary class="lbl">Skills (${b.skills.length})</summary>${b.skills.map(k => `<p class="note"><b>${esc(k.name)}</b><br>${esc(k.desc)}</p>`).join('')}</details>` : ''))).join('')
     : card('No match', '<p class="note">No boss matches that search.</p>');
 }
-const VIEWS = ['damage', 'buffs', 'galgoria', 'bosses', 'about'];
+
+const MIXES = [['Skill DPS', [1, 0, 0, 0]], ['Normal attacks', [0, 1, 0, 0]], ['Skills + DoT', [.6, 0, .4, 0]], ['Normal attacks + DoT', [0, .6, .4, 0]], ['Ignore-DEF skills', [0, 0, 0, 1]]];
+function buildTM() {
+  $('#tmIn').innerHTML = card('The fight', flds(f('tm.time', 'Fight length (sec)'), f('tm.enemies', 'Enemies on the field'), f('tm.battles', 'Battles (waves)'), yn('tm.hp95', 'Hero stays above 95% HP'), f('tm.mana', 'Mana-line uptime', 'pct'), f('tm.skillStacks', 'Skill-use stacks'), sel('tm.pieces', 'TM pieces on this hero', [1, 2, 3, 4], v => String(v)))
+      + '<p class="note">Boss DEF, DMG reduction and weakness come from the Damage tab target: pick a boss on the Bosses tab and it carries over.</p>')
+    + card('Buffs to count', flds(yn('tm.hero', 'Hero’s own buffs (Damage tab: Damage dealer column)'), yn('tm.team', 'Supports, artifacts and normal-attack buffs'))
+      + '<p class="note">The more %ATK, %CDMG or AMP the hero already has, the less a TM line of that kind adds. Leave both on to rank for your real team; turn them off to compare lines on gear alone. The Damage tab’s TM column is never counted here: those are the lines being ranked.</p>')
+    + card('Where this hero’s damage comes from', '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">' + MIXES.map(([n], i) => `<button data-tmmix="${i}">${n}</button>`).join('') + '</div>'
+      + flds(f('tm.skill', 'Skills', 'pct'), f('tm.aa', 'Normal attacks', 'pct'), f('tm.dot', 'Continuous DMG (DoT)', 'pct'), f('tm.ign', 'Skills that ignore DEF', 'pct'))
+      + '<p class="note">Shares of the hero’s total damage; they don’t need to add up to 100%. A parse from a real run is the best source.</p>');
+}
+function drawTM() {
+  if (!$('#v-tm').classList.contains('on')) return;
+  const T = KR.tmRank(S), L = KR.TM_LINES, N = T.N, top = Math.max(...T.lines.map(l => l.all), 1e-9);
+  const hero = HD && KR.heroSkill(HD, S.pick)?.hero.name;
+  $('#tmFight').textContent = `${hero ? hero + ' · ' : ''}${S.tm.time} s fight · target DEF ${full(S.def.target)}, DMG reduction ${pc(S.target.dmgRed, 1)} · ${S.hit.crit ? 'crits' : 'no crits'} · ${N} piece${N > 1 ? 's' : ''} on this hero.`;
+  const grp = Object.entries(T.counts).sort((a, b) => b[1] - a[1]).map(([i, n]) => `${n}× ${esc(L[i].name)}`).join(' + ');
+  $('#tmBest').innerHTML = outs([['Best mix of ' + N, grp, 1], ['Damage gain', '+' + pc(T.bestGain, 1), 1], ['Counted %ATK', '+' + pc(T.base.atkPct, 0)], ['Counted %CDMG', pc(T.base.cdmg, 0)], ['Counted AMP', pc(T.base.amp, 0)]]);
+  const rows = T.lines.map((l, i) => [l, i]).sort((a, b) => b[0].all - a[0].all), bestAll = rows[0][0].all;
+  $('#tmTab').innerHTML = `<thead><tr><th>Line</th><th>1 piece</th><th>${N} pieces</th></tr></thead><tbody>` + rows.map(([l, i]) =>
+    `<tr><td>${esc(l.name)}${l.note ? `<br><span class="lbl">${esc(l.note)}</span>` : ''}<div class="tmbar"><i style="width:${Math.max(0, l.all / top * 100).toFixed(1)}%"></i></div></td><td class="num">+${pc(l.one, 1)}</td><td class="num ${l.all === bestAll ? 'best' : ''}">+${pc(l.all, 1)}</td></tr>`).join('') + '</tbody>';
+}
+const VIEWS = ['damage', 'buffs', 'tm', 'galgoria', 'bosses', 'about'];
 const route = () => { const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'damage';
   VIEWS.forEach(n => $('#v-' + n).classList.toggle('on', n === v));
-  document.querySelectorAll('#tabs a').forEach(a => a.toggleAttribute('aria-current', a.hash === '#' + v)); if (v === 'galgoria') drawGalg(); if (v === 'bosses' && !$('#bossList').innerHTML) buildBosses(); };
+  document.querySelectorAll('#tabs a').forEach(a => a.toggleAttribute('aria-current', a.hash === '#' + v)); if (v === 'galgoria') drawGalg(); if (v === 'tm') drawTM(); if (v === 'bosses' && !$('#bossList').innerHTML) buildBosses(); };
 addEventListener('hashchange', route);
-fillBuilds(); buildDamage(); buildBuffs(); render(); route();
+fillBuilds(); buildDamage(); buildBuffs(); buildTM(); render(); route();
 }
 </script>
 </body>

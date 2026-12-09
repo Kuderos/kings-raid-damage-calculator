@@ -82,6 +82,7 @@
     mediana: { sheetAtk: 1701655, flat: [0, 0, 170976, 0, 527201, 0, 0], atk: [.85, .25, .15, .35, 0, 0, 1.2, 1.8, .1, .3] },
     may: { sheetAtk: 1691332, petAtk: .125, petFlat: 1200, stacks: 8, flat: [0, 0, 170976, 0, 0, 0, 0], atk: [.45, .25, .15, .35, .5, 0, .3, .8, .1, .3] },
     galg: { wizSieg: 0, pieces25: 0, atkAura: 0, cdmgAura: 0, time: 210, kind: 'phys' },
+    tm: { time: 180, enemies: 1, hp95: 1, mana: .3, skillStacks: 10, battles: 1, pieces: 4, hero: 1, team: 1, skill: 1, aa: 0, dot: 0, ign: 0 },
     pick: { hero: 'Laudia', slot: 3, op: 0, level: 100, stars: 5, book: 3, hits: 30 }
   });
 
@@ -93,6 +94,7 @@
   const defK = (atkLv, defLv) => Math.round(500 * Math.pow(1.047294, 3 * Math.min(atkLv, 80) - 2 * Math.min(defLv, 80) - 1));
   // Net DEF%/ATK% below −50% bends toward −100% (same curve as the sheet's shred rule, on the signed net value)
   const soften = m => m >= -.5 ? m : (-1000 + 1e9 / (2 * (m * 1000) ** 2 - 1000 * (m * 1000) + 1e6)) / 1000;
+  const atkOf = (petAtk, pct, flat) => fl(petAtk * Math.max(1 + soften(pct), 0)) + flat;
   const penCap = x => Math.min(penCurve(Math.max(x, 0)), .9);
 
   // One hit through the pipeline. Every step truncates, as the game's permille integer maths does.
@@ -152,6 +154,7 @@
     // Battle ATK: base × max(1 + Σ%, 0) + Σflat, with the < −50% softening
     const atkOf = (petAtk, pct, flat) => fl(petAtk * Math.max(1 + soften(pct), 0)) + flat;
     r.totalAtk = atkOf(r.petAtk, r.atkBuffPct, r.flatBuff);
+    r.hitBase = base;
     const h = hitDamage({ ...base, atk: r.totalAtk, cdmg: r.cdmg });
     Object.assign(r, { steps: h.steps, totalDmg: h.total, raw: h.raw, netDef: h.defPct, finalDef: h.tgtDef, penTotal: h.penPts, pen: h.pen,
       effDef: h.effDef, K: h.K, defMult: h.defMult, reduc: 1 - h.defMult, afterDef: h.total, dmgMult: base.dmg });
@@ -309,6 +312,70 @@
     'The Ignore DEF row only counts on hits that ignore DEF (they skip DEF entirely), Continuous DMG only on DoT ticks, and the normal-attack rows only on normal attacks.',
     '%DMG from different heroes multiplies, since each is a separate effect; within one hero’s cell it adds.'];
 
-  const api = { compute, defaults, hitDamage, heroSkill, defK, soften, FORMULA, TEAM_COLS, TEAM_ROWS, AA_BUFFS, LAVRIL_OPTS, GALG_TIMES, GALG_MIXES, BOSSES, QUIRKS, penCurve, shredCurve, aspdCurve };
+
+  /* ---- Technomagic (TM) gear lines ----
+     From the game tables: EquipOptionTable 8101..8147 → skills 8101001..8101047 → their operations.
+     Values are per piece. ModAttackPower ("DMG dealt to enemies") is AMP, so those lines add to AMP.
+     "every 15 sec, max 12" is not in the decoded tables: it is fitted to the v1.3 sheet's TM curve (exact fit). */
+  const TM_LINES = [
+    { id: 47, name: 'ATK +25%', stat: 'atk', v: .25 },
+    { id: 40, name: 'Crit DMG +50%', stat: 'cdmg', v: .5 },
+    { id: 42, name: 'DEF Penetration +250', stat: 'pen', v: 250 },
+    { id: 20, name: 'DMG that ignores DEF +25%', stat: 'ign', v: .25, note: 'Only hits that ignore DEF.' },
+    { id: 21, name: 'Continuous DMG +20%', stat: 'dot', v: .2, note: 'Only DoT ticks.' },
+    { id: 30, name: 'Normal attack DMG +25%', stat: 'aa', v: .25, note: 'Only normal attacks.' },
+    { id: 17, name: 'DMG +3% every 15 sec (max 12 stacks)', stat: 'amp', v: .03, ramp: [15, 12], note: 'Reaches +36% at 180 s. Max stacks fitted to the v1.3 sheet.' },
+    { id: 6, name: 'DMG +25% while HP is above 95%', stat: 'amp', v: .25, on: F => +F.hp95, note: 'Off if the hero gets hit below 95% HP.' },
+    { id: 29, name: 'DMG +2.5% for 200 sec (highest-ATK ally)', stat: 'amp', v: .025, until: 200, note: 'Lands on the ally with the highest ATK, whoever wears it.' },
+    { id: 7, name: 'DMG +15% for 10 sec at full Mana', stat: 'amp', v: .15, on: F => F.mana, note: 'Uptime is your estimate (Mana-line uptime).' },
+    { id: 1, name: 'ATK +35% when there is 1 enemy', stat: 'atk', v: .35, on: F => +(F.enemies <= 1) },
+    { id: 3, name: 'ATK +35% when there are several enemies', stat: 'atk', v: .35, on: F => +(F.enemies > 1), note: 'Enemy count needed is not in the decoded tables; counted as on with 2 or more.' },
+    { id: 25, name: 'ATK +6% per enemy', stat: 'atk', v: .06, on: F => Math.max(1, F.enemies) },
+    { id: 23, name: 'ATK +5% at the start of each battle (stacks)', stat: 'atk', v: .05, on: F => Math.max(1, F.battles), note: 'One stack per battle (wave).' },
+    { id: 12, name: 'ATK +2% per skill use (stacks)', stat: 'atk', v: .02, on: F => F.skillStacks, note: 'Max stacks are not in the decoded tables: set "Skill-use stacks".' },
+    { id: 35, name: 'ATK +50%, All DEF −25%', stat: 'atk', v: .5, note: 'Costs survivability.' },
+    { id: 39, name: 'ATK +40%, ATK Spd fixed at 1000', stat: 'atk', v: .4, note: 'Fewer normal attacks if your ATK Spd is above 1000: not counted here.' },
+    { id: 26, name: 'ATK of all allies +5% (aura)', stat: 'atk', v: .05, team: 1, note: 'Shown for this hero; every ally gets it.' },
+    { id: 27, name: 'Crit DMG of all allies +10% (aura)', stat: 'cdmg', v: .1, team: 1, note: 'Shown for this hero; every ally gets it.' }];
+  const TM_TYPES = [['skill', 'skill', false], ['aa', 'aa', false], ['dot', 'dot', false], ['ign', 'skill', true]];
+
+  // Average damage over the fight with counts[i] pieces of TM_LINES[i], relative to none (1 = no change).
+  function tmScore(S, r, counts) {
+    const F = S.tm, B = r.hitBase, T = Math.max(1, +F.time || 1), mix = TM_TYPES.map(([k]) => Math.max(0, +F[k] || 0)), tot = mix.reduce((a, b) => a + b, 0) || 1;
+    const fixed = { atk: 0, cdmg: 0, pen: 0, ign: 0, dot: 0, aa: 0, amp: 0 }, timed = [];
+    TM_LINES.forEach((L, i) => { const n = counts[i] || 0; if (!n) return; const k = L.on ? +L.on(F) || 0 : 1;
+      if (L.ramp || L.until) timed.push([L, n * k]); else fixed[L.stat] += L.v * n * k; });
+    const dmg = (a, type, ign) => hitDamage({ ...B, type, ignoresDef: ign, atk: atkOf(r.petAtk, r.atkBuffPct + a.atk, r.flatBuff), cdmg: r.cdmg + a.cdmg,
+      pen: B.pen + a.pen, ignoreDefPow: B.ignoreDefPow + a.ign, dotPow: B.dotPow + a.dot, aa: B.aa * (1 + a.aa), amp: B.amp + a.amp }).total;
+    const zero = { atk: 0, cdmg: 0, pen: 0, ign: 0, dot: 0, aa: 0, amp: 0 };
+    const step = Math.max(1, T / 240), ts = timed.length ? Array.from({ length: Math.ceil(T / step) }, (_, i) => Math.min(T, (i + .5) * step)) : [0];
+    let score = 0;
+    TM_TYPES.forEach(([k, type, ign], ti) => { if (!mix[ti]) return; const base = dmg(zero, type, ign) || 1; let s = 0;
+      ts.forEach(t => { const a = { ...fixed }; timed.forEach(([L, n]) => { a.amp += n * (L.ramp ? L.v * Math.min(Math.floor(t / L.ramp[0]), L.ramp[1]) : t < L.until ? L.v : 0); }); s += dmg(a, type, ign); });
+      score += mix[ti] / tot * s / ts.length / base; });
+    return score;
+  }
+
+  // The setup the TM tab ranks against: the Damage tab, minus its TM column (those are the lines being ranked),
+  // minus the damage dealer's own buffs (tm.hero = 0) and the supports, artifacts and AA buffs (tm.team = 0).
+  function tmSetup(S0) {
+    const S = JSON.parse(JSON.stringify(S0)), keep = i => i === 9 ? 0 : i === 0 ? +S.tm.hero : +S.tm.team;
+    TEAM_ROWS.forEach(([k, , kind]) => { S.team[k] = S.team[k].map((v, i) => keep(i) ? v : kind === 'mult' ? 1 : 0); });
+    if (!+S.tm.team) S.aa = S.aa.map(() => 0);
+    return S;
+  }
+
+  // Every line alone (1 piece and N pieces) plus a greedy best mix of N pieces. A hero wears at most 4 TM pieces.
+  function tmRank(S0) {
+    const S = tmSetup(S0), r = compute(S), N = Math.max(1, Math.min(4, Math.round(+S.tm.pieces || 4)));
+    const lines = TM_LINES.map((L, i) => ({ ...L, one: tmScore(S, r, { [i]: 1 }) - 1, all: tmScore(S, r, { [i]: N }) - 1 }));
+    const counts = {}; let cur = 1; const best = [];
+    for (let k = 0; k < N; k++) { let bi = 0, bs = -Infinity;
+      TM_LINES.forEach((_, i) => { if (TM_LINES[i].team) return; const s = tmScore(S, r, { ...counts, [i]: (counts[i] || 0) + 1 }); if (s > bs + 1e-12) { bs = s; bi = i; } });
+      counts[bi] = (counts[bi] || 0) + 1; best.push(bi); cur = bs; }
+    return { N, lines, best, bestGain: cur - 1, counts, base: { atk: r.totalAtk, atkPct: r.atkBuffPct, cdmg: r.cdmg, amp: r.amp } };
+  }
+
+  const api = { compute, defaults, hitDamage, heroSkill, defK, soften, FORMULA, TEAM_COLS, TEAM_ROWS, AA_BUFFS, LAVRIL_OPTS, GALG_TIMES, GALG_MIXES, BOSSES, QUIRKS, TM_LINES, tmScore, tmRank, tmSetup, penCurve, shredCurve, aspdCurve };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.KR = api;
 })(this);
