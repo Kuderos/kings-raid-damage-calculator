@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
 <title>King's Raid Damage Calculator</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -367,6 +368,8 @@ function pickCard() {
      <details style="margin-top:8px"><summary class="lbl">Skill text</summary><p class="note">${esc(s.desc)}</p></details>`;
 }
 /* Hero modifiers card: perks, UW, UT and passives from the game's operations (tools/hero_mods.py). */
+// slot null: the skill is not one of S1–S4 (a normal attack or a hidden skill), so it never changes the picked part
+const where = e => e.slot === 'sw' ? 'the soul weapon' : e.slot == null ? `a normal attack or hidden skill (skill ${e.skill})` : `S${e.slot} part ${e.part}`;
 const fxText = (e, star) => {
   const v = e.perEnemy != null ? e.perEnemy : e.vs && star != null ? (e.vs[star] ?? e.v) : e.v, p = x => (x > 0 ? '+' : '') + +(x * 100).toFixed(1) + '%';
   const per = e.perEnemy != null ? ' per enemy' : '', ally = e.who === 'team' ? ' (all allies)' : '';
@@ -374,9 +377,9 @@ const fxText = (e, star) => {
     amp: () => `${p(v)} DMG dealt`, boss: () => `${p(v)} DMG to bosses`, nonHero: () => `${p(v)} DMG to non-hero enemies`,
     weak: () => `target takes ${p(v)} DMG`, pweak: () => `target takes ${p(v)} P.DMG`, mweak: () => `target takes ${p(v)} M.DMG`,
     defDown: () => `target ${({ def: 'DEF', pdef: 'P.DEF', mdef: 'M.DEF' })[e.type]} −${+(v * 100).toFixed(1)}%`,
-    sp: () => `${p(v)} skill power on ${e.slot === 'sw' ? 'the soul weapon' : 'S' + e.slot} part ${e.part}`,
-    ign: () => `S${e.slot} part ${e.part} ignores DEF`,
-    on: () => e.gives ? e.gives.map(g => fxText(g, star)).join(', ') : `switches on S${e.slot} part ${e.part}`,
+    sp: () => `${p(v)} skill power on ${where(e)}`,
+    ign: () => `${where(e)} ignores DEF`,
+    on: () => e.gives ? e.gives.map(g => fxText(g, star)).join(', ') : `switches on ${where(e)}`,
     extraHit: () => 'adds its own hit (not counted in this hit)' }[e.k];
   return t ? t() + ally + (e.cond ? ` · when: ${e.cond}` : '') + (e.dur ? ` · ${e.dur}s` : '') : '';
 };
@@ -589,9 +592,12 @@ function buildTM() {
 }
 function drawTM() {
   if (!$('#v-tm').classList.contains('on')) return;
+  if (!['skill', 'aa', 'dot', 'ign'].some(k => +S.tm[k] > 0)) {
+    $('#tmBest').innerHTML = '<p class="note" style="margin:0">Set at least one share under “Where this hero’s damage comes from” to rank the lines.</p>';
+    $('#tmTab').innerHTML = ''; $('#tmLeg').innerHTML = ''; tmSvg.innerHTML = ''; drawTMParts(); return; }
   const T = KR.tmRank(S, HD), L = KR.TM_LINES, N = T.N, top = Math.max(...T.lines.map(l => l.all), 1e-9);
   const hero = HD && KR.heroSkill(HD, S.pick)?.hero.name;
-  $('#tmFight').textContent = `${hero ? hero + ' · ' : ''}${S.tm.time} s fight · target DEF ${full(S.def.target)}, DMG reduction ${pc(S.target.dmgRed, 1)} · ${S.hit.crit ? 'crits' : 'no crits'} · ${N} piece${N > 1 ? 's' : ''} on this hero.`;
+  $('#tmFight').textContent = `${hero ? hero + ' · ' : ''}${S.tm.time} s fight · target DEF ${full(S.def.target)}, DMG reduction ${pc(S.target.dmgRed, 1)} · ${S.hit.type === 'dot' ? 'DoT ticks don’t crit, skill hits do' : S.hit.crit ? 'crits' : 'no crits'} · ${N} piece${N > 1 ? 's' : ''} on this hero.`;
   const grp = Object.entries(T.counts).sort((a, b) => b[1] - a[1]).map(([i, n]) => `${n}× ${esc(L[i].name)}`).join(' + ');
   $('#tmBest').innerHTML = outs([['Best mix of ' + N, grp, 1], ['Damage gain', '+' + pc(T.bestGain, 1), 1], ['Counted %ATK', '+' + pc(T.base.atkPct, 0)], ['Counted %CDMG', pc(T.base.cdmg, 0)], ['Counted AMP', pc(T.base.amp, 0)]]);
   const rows = T.lines.map((l, i) => [l, i]).sort((a, b) => b[0].all - a[0].all), bestAll = rows[0][0].all;
