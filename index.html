@@ -325,11 +325,11 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
 <div class="toast" id="toast" role="status"></div>
 
 <!-- ?v= makes browsers fetch new scripts after an update (GitHub Pages caches them 10 min): change it whenever a .js file changes -->
-<script src="heroes.js?v=2026-12-10e"></script>
-<script src="icons/index.js?v=2026-12-10e"></script>
-<script src="bosses.js?v=2026-12-10e"></script>
-<script src="engine.js?v=2026-12-10e"></script>
-<script src="ocr/read.js?v=2026-12-10e"></script>
+<script src="heroes.js?v=2026-12-10g"></script>
+<script src="icons/index.js?v=2026-12-10g"></script>
+<script src="bosses.js?v=2026-12-10g"></script>
+<script src="engine.js?v=2026-12-10g"></script>
+<script src="ocr/read.js?v=2026-12-10g"></script>
 <script>
 {
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -374,7 +374,11 @@ const RACEN = { Dragon: 'Dragons', Draconian: 'Draconians', '!Hero': 'non-Hero e
 const raceTxt = o => RACEN[o.race] || o.race;
 const STATN = { pdef: 'P.DEF', mdef: 'M.DEF', hp: 'Max HP', adef: 'average of P.DEF and M.DEF' };
 const SN = s => s.slot > 4 ? s.name : `S${s.slot} ${s.name}`;  // slots 5-6: T5 dark perk, Soul Weapon
-const partText = o => o.dot ? `DoT: ${+(o.r / 10).toFixed(1)}% ATK a tick${o.ticks ? ` ×${o.ticks} ticks (${o.ticks * o.tickMs / 1000} s)` : ''}${o.ign ? ', ignores DEF' : ''}${o.cond ? ', conditional' : ''}` : `${o.kind === 'state' ? 'Effect' : 'Hit'}: ${o.r || (!o.ps && !o.stat) ? +(o.r / 10).toFixed(1) + '% ATK' : ''}${o.ps ? `${o.r ? ' + ' : ''}${+(o.ps / 10).toFixed(1)}% a stack` : ''}${o.f || o.ff ? ' + flat' : ''}${o.stat ? `${o.r || o.f || o.ff ? ' + ' : ''}${+(o.sr * 100).toFixed(1)}% ${STATN[o.stat]}` : ''}${o.n > 1 ? ' ×' + o.n : ''}${o.ign ? ', ignores DEF' : ''}${o.race ? ', only vs ' + raceTxt(o) : ''}${o.perk ? ', ' + o.perk : o.cond ? ', conditional' : ''}`;
+/* An extra hit from gear takes the ratio of the star picked on its modifier row (5★ while it isn't owned). */
+const rsStar = o => Math.min(Math.max((+(S.mods.n || {})[o.xh] || 6) - 1, 0), 5);
+const rsPart = o => HD ? KR.gearPart(HD.heroes.find(x => x.name === S.pick.hero), o, S.mods) : o;
+const partText = o => partText0(rsPart(o)) + (o.dist ? ', grows with distance to the target (point-blank value; ×2 at 7 m)' : '') + (o.rs && o.xh != null ? ` (${rsStar(o)}★ on its row${+(S.mods.n || {})[o.xh] ? '' : ', not owned'})` : '') + (o.gs ? (+(S.mods.n || {})[o.gs.xh] ? ` (${+(S.mods.n || {})[o.gs.xh] - 1}★ ${HD.heroes.find(x => x.name === S.pick.hero).mods[o.gs.xh].src.toUpperCase()} sets it)` : ` (${HD.heroes.find(x => x.name === S.pick.hero).mods[o.gs.xh].src.toUpperCase()} sets it by star when owned)`) : '');
+const partText0 = o => o.dot ? `DoT: ${+(o.r / 10).toFixed(1)}% ATK a tick${o.ticks ? ` ×${o.ticks} ticks (${o.ticks * o.tickMs / 1000} s)` : ''}${o.ign ? ', ignores DEF' : ''}${o.cond ? ', conditional' : ''}` : `${o.kind === 'state' ? 'Effect' : 'Hit'}: ${o.r || (!o.ps && !o.stat) ? +(o.r / 10).toFixed(1) + '% ATK' : ''}${o.ps ? `${o.r ? ' + ' : ''}${+(o.ps / 10).toFixed(1)}% a stack` : ''}${o.f || o.ff ? ' + flat' : ''}${o.stat ? `${o.r || o.f || o.ff ? ' + ' : ''}${+(o.sr * 100).toFixed(1)}% ${STATN[o.stat]}` : ''}${o.n > 1 ? ' ×' + o.n : ''}${o.ign ? ', ignores DEF' : ''}${o.race ? ', only vs ' + raceTxt(o) : ''}${o.perk ? ', ' + o.perk : o.cond ? ', conditional' : ''}`;
 function pickCard() {
   if (!HD) return '<p class="note">The hero data file did not load, so the hero picker is off. Type the skill values under Fine-tune.</p>';
   const P = S.pick, h = HD.heroes.find(x => x.name === P.hero) || HD.heroes[0], s = h.skills.find(x => x.slot === +P.slot) || h.skills[0];
@@ -382,7 +386,7 @@ function pickCard() {
   const classes = [...new Set(roster.map(x => x.class))].sort();
   const heroSel = `<label class="fld">Hero<select id="i-pick-hero" data-p="pick.hero" data-k="str">${classes.map(c => `<optgroup label="${esc(c || 'Other')}">${roster.filter(x => x.class === c).sort((a, b) => a.name.localeCompare(b.name)).map(x => `<option ${x.name === h.name ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</optgroup>`).join('')}</select></label>`;
   const part = partText;
-  const o = s.ops[Math.min(+P.op || 0, s.ops.length - 1)];
+  const o = rsPart(s.ops[Math.min(+P.op || 0, s.ops.length - 1)]);  // as the hero's gear changes it (Cleo UW stacks, UW hit by star)
   const flags = [o.dot && 'Damage over time: Hit type is set to DoT tick and Crits is off (DoT ticks can’t crit). "Hits" is the ticks of one application; if several copies stack on the target, set Copies below. Continuous DMG buffs and TM lines boost it.',
     o.ps && `Stacks: each hit deals ${o.r ? +(o.r / 10).toFixed(1) + '% ATK + ' : ''}${+(o.ps / 10).toFixed(1)}% ATK for every stack of ${esc(stackName(o.st))} on the target. ${o.r || o.f ? '' : 'It deals nothing without stacks, so it starts at 1. '}Set the stacks at the first hit; “Each hit adds a stack” counts them up hit by hit. The table under the result shows every hit.`,
     o.ign && 'This part ignores DEF, so "Ignores DEF" below is on.',
@@ -435,7 +439,8 @@ const fxText = (e, star) => {
     on: () => e.gives ? e.gives.map(g => fxText(g, star)).join(', ') : `switches on ${where(e)}`,
     extraHit: () => 'adds its own hit (not counted in this hit)',
     disable: () => `turns off the row marked (skill ${e.skill}): its effects stop counting` }[e.k];
-  return t ? t() + ally + (e.cond ? ` · when: ${e.cond}` : '') + (e.dur ? ` · ${e.dur}s` : '') : '';
+  const race = !e.race || e.k === 'race' ? '' : RACEN[e.race] ? ` · only vs ${RACEN[e.race]}` : e.race[0] === '!' ? ` · not vs ${RACEN[e.race.slice(1)] || e.race.slice(1)}` : ` · only vs ${e.race}`, base = e.base ? ` · adds to that effect (counts where it counts, ×its stacks)` : '';
+  return t ? t() + ally + race + base + (e.cond && e.cond !== 'target race' ? ` · when: ${e.cond}` : '') + (e.dur ? ` · ${e.dur}s` : '') : '';
 };
 const ASSETS = 'https://cdn.jsdelivr.net/gh/faberuser/kingsraid-data@main/assets/';
 const iconImg = (path, cls = '') => {  // one sheet of 64px icons per hero (icons/), faber's site if an icon is missing
@@ -486,6 +491,7 @@ function modsCard() {
     : `<p class="note">Click perks to pick them, like the game's perk screen. A red dot marks perks that change damage.</p>`;
   const gear = M.filter(x => x.m.src === 'uw' || /^ut\d/.test(x.m.src));
   const pas = M.filter(x => x.m.src === 'passive');
+  const swr = M.filter(x => /^sw\d?$/.test(x.m.src));  // soul weapon cast and advancements
   const starOpt = v => v ? (v - 1) + '★' : 'Not owned';
   const capOf = x => x.m.stk ? KR.stackCap(h, x.m, S.mods) : x.m.max;  // a stack cap gear can raise (Laudia's UW)
   const cnt = x => { const mx = capOf(x) || (x.m.stack ? 10 : 1); return Array.from({ length: mx + 1 }, (_, k) => k); };
@@ -497,6 +503,7 @@ function modsCard() {
         + (x.m.choices ? `<select data-p="mods.c.${x.i}" data-k="sel" title="Which one is equipped">${x.m.choices.map((c, k) => `<option value="${k}" ${+(S.mods.c[x.i] ?? x.m.choice ?? 0) === k ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>` : '')
         + (capOf(x) ? `<select data-p="mods.k.${x.i}" data-k="sel" title="Stacks">${Array.from({ length: capOf(x) + 1 }, (_, k) => `<option value="${k}" ${Math.min(+(S.mods.k[x.i] ?? capOf(x)), capOf(x)) === k ? 'selected' : ''}>×${k}</option>`).join('')}</select>` : ''),
         x.m, (+S.mods.n[x.i] || 6) - 1)).join('') : '')
+    + (swr.length ? `<h3>Soul weapon</h3><p class="note" style="margin:0 0 6px">On while the soul weapon is active (its duration is on each effect). Advancements need the cast on too.</p>` + swr.map(x => row(numSel(x.i, [0, 1], v => v ? 'On' : 'Off'), x.m)).join('') : '')
     + (pas.length ? `<h3>Passives, marks and stacks</h3><p class="note" style="margin:0 0 6px">Set how many are active: 0 is off, 1 is on, higher is stacks.</p>` + pas.map(x => row(numSel(x.i, cnt(x), v => v), x.m)).join('') : '')
     + flds(f('mods.enemies', 'Enemies (for per-enemy effects)'), ...(usesMana ? [f('mods.mana', 'Mana Recovery/Sec')] : []),
         ...statsUsed.map(k => f('mods.' + k, { pdef: 'P.DEF (stat page)', mdef: 'M.DEF (stat page)', hp: 'Max HP (stat page)' }[k])),
@@ -599,7 +606,7 @@ function render() {
   $('#wsName').textContent = ws ? `${q.hero.name} ${SN(q.skill)}: whole skill (${ws.n} of ${ws.rows.length} part${ws.rows.length > 1 ? 's' : ''})` : '';
   $('#wsTotal').textContent = ws ? fmt(ws.total) : ''; $('#wsTotal').title = ws ? full(ws.total) : '';
   const tag = (t, c = '') => `<span class="tag ${c}">${t}</span>`;
-  const short = x => { const o = x.o, n = KR.partHits(q.skill, x.i), pct = v => +(v / 10).toFixed(1) + '%';
+  const short = x => { const o = rsPart(x.o), n = KR.partHits(q.skill, x.i), pct = v => +(v / 10).toFixed(1) + '%';
     return o.dot ? `DoT ${pct(o.r)} a tick${o.ticks ? ` ×${o.ticks}` : ''}` : `${o.r || !o.ps ? pct(o.r) + ' ATK' : ''}${o.ps ? `${o.r ? ' + ' : ''}${pct(o.ps)} a stack` : ''}${n > 1 ? ` ×${n}` : ''}`; };
   $('#wsParts').innerHTML = ws ? `<table class="ws"><tbody>${ws.rows.map(x => `<tr class="${x.cur ? 'cur' : ''} ${x.use ? '' : 'off'}"><td><input type="checkbox" data-ws="${x.i}" ${x.use ? 'checked' : ''} aria-label="Count part ${x.i + 1}"></td>`
       + `<td>${short(x)}${x.cur ? tag('picked', 'pick') : ''}${x.o.cond && !x.o.dot ? tag('if condition') : ''}${x.o.race && !KR.raceOK(x.o, S.target.race) ? tag('other race') : ''}${!x.on ? tag('needs perk/UT') : ''}${x.o.variant ? tag('variant') : ''}${x.o.ign ? tag('ignores DEF') : ''}</td>`
@@ -646,7 +653,7 @@ document.addEventListener('input', e => {
   if (!p) { if (el.id === 'bSearch' || el.id === 'bGroup') buildBosses(); return; }
   const k = el.dataset.k;
   if (k === 'text' || k === 'str') { set(p, el.value); if (p === 'pick.hero' || p === 'pick.slot') newSkill(p === 'pick.hero'); if (p === 'pick.op') partChanged(); if (p.startsWith('pick.')) applyPick(); if (k === 'str') { snap(); save(); buildDamage(); render(); return; } }
-  else { const n = parseFloat(String(el.value).replace(',', '.')); if (!isFinite(n)) return; if (!typing) snap(); clearTimeout(typing); typing = setTimeout(() => typing = null, 800); set(p, k === 'pct' ? n / 100 : n); if (p.startsWith('pick.') || /^mods\.(pdef|mdef|hp)$/.test(p)) applyPick(); if (k === 'sel' && /^mods\.[ngk]\./.test(p)) { save(); buildDamage(); render(); return; } }
+  else { const n = parseFloat(String(el.value).replace(',', '.')); if (!isFinite(n)) return; if (!typing) snap(); clearTimeout(typing); typing = setTimeout(() => typing = null, 800); set(p, k === 'pct' ? n / 100 : n); if (p.startsWith('pick.') || /^mods\.(pdef|mdef|hp)$/.test(p)) applyPick(); if (k === 'sel' && /^mods\.[ngk]\./.test(p)) { applyPick(); save(); buildDamage(); render(); return; } }  // a gear star can change the part (UW/UT hits, Chase UT2, Cleo UW)
   save(); render();
 });
 document.addEventListener('click', e => {
