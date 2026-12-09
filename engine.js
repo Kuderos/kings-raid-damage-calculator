@@ -222,7 +222,7 @@
         case 'sp': if (e.skill === part.skill && isPart(e)) T.sp += v; break;
         case 'ign': if (e.skill === part.skill && isPart(e)) T.ign = true; break;
         case 'on': if (e.skill === part.skill && isPart(e)) T.partOn = true;
-          (e.gives || []).forEach(g => apply(g, n, star)); break;
+          (e.gives || []).forEach(g => { if (e.set || !setAt.has(g.at + '|' + g.k)) apply(g, n, star); }); break;
       }
     };
     // A part flagged off counts only once a ticked mod switches it on. If that part lives in another mod (a stack
@@ -233,9 +233,10 @@
     const enabled = new Set(), inMods = new Set();
     // A ticked mod can also switch another skill off (Hilda [Void Frenzy] turns off her mana penetration), or set a
     // part to 0 (Hilda T3 S4 dark: "the DEF Penetration Boost no longer applies"): those parts then count nowhere.
-    const disabled = new Set(), zeroed = new Set();
+    // A gear that switches a part on and also sets its value by star (Gau UT2: Crit DMG 20-50%) counts the set value only.
+    const disabled = new Set(), zeroed = new Set(), setAt = new Set();
     h.mods.forEach((m, i) => m.fx.forEach(e => { inMods.add(e.at); if (!count(m, i)) return;
-      if (e.k === 'on') { enabled.add(e.skill + ':' + e.part); if (e.set && e.gives && e.gives.every(g => !g.v)) e.gives.forEach(g => zeroed.add(g.at)); }
+      if (e.k === 'on') { enabled.add(e.skill + ':' + e.part); if (e.set && e.gives && e.gives.every(g => !g.v)) e.gives.forEach(g => zeroed.add(g.at)); if (e.set) (e.gives || []).forEach(g => setAt.add(g.at + '|' + g.k)); }
       if (e.k === 'disable') disabled.add(String(e.skill)); }));
     const gone = e => e.at && (zeroed.has(e.at) || disabled.has(e.at.split(':')[0]));
     h.mods.forEach((m, i) => {
