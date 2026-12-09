@@ -324,11 +324,11 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
 <div class="toast" id="toast" role="status"></div>
 
 <!-- ?v= makes browsers fetch new scripts after an update (GitHub Pages caches them 10 min): change it whenever a .js file changes -->
-<script src="heroes.js?v=2026-12-10b"></script>
-<script src="icons/index.js?v=2026-12-10b"></script>
-<script src="bosses.js?v=2026-12-10b"></script>
-<script src="engine.js?v=2026-12-10b"></script>
-<script src="ocr/read.js?v=2026-12-10b"></script>
+<script src="heroes.js?v=2026-12-10c"></script>
+<script src="icons/index.js?v=2026-12-10c"></script>
+<script src="bosses.js?v=2026-12-10c"></script>
+<script src="engine.js?v=2026-12-10c"></script>
+<script src="ocr/read.js?v=2026-12-10c"></script>
 <script>
 {
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -366,14 +366,18 @@ const pslug = n => n.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const CDN = 'https://cdn.jsdelivr.net/gh/faberuser/kingsraid-data@main/assets/heroes/';
 const portrait = (n, full, cls = '', extra = '') => `<img class="${cls}" alt="${esc(n)}" ${extra} src="portraits/${pslug(n)}${full ? '-full' : ''}.webp" data-cdn="${CDN + encodeURIComponent(n) + (full ? '/cos/Basic.png' : '/ico.png')}" onerror="if(this.dataset.cdn){this.src=this.dataset.cdn;this.dataset.cdn=''}else this.style.visibility='hidden'">`;
 let browseOpen = false;
+// DPS-only roster (2026-12-09): Knights, Priests, Fluss and Oddy are hidden from the picker; their data stays in heroes.js.
+// Remove a name here to show that hero again.
+const HIDDEN = new Set(["Phillop", "Clause", "Demia", "Morrah", "Jane", "Ricardo", "Aselica", "Neraxis", "Sonia", "Taily", "Shakmeh", "Glenwys", "Loman", "Dosarta", "Frey", "Kaulah", "Rephy", "Baudouin", "Leo", "Laias", "Cassandra", "Mediana", "Rehartna", "Lavril", "Lucias", "Shea", "Evan", "Fallen Frey", "May", "Juno", "Isaiah", "Fluss", "Oddy"]);
 const STATN = { pdef: 'P.DEF', mdef: 'M.DEF', hp: 'Max HP', adef: 'average of P.DEF and M.DEF' };
 const SN = s => s.slot > 4 ? s.name : `S${s.slot} ${s.name}`;  // slots 5-6: T5 dark perk, Soul Weapon
 const partText = o => o.dot ? `DoT: ${+(o.r / 10).toFixed(1)}% ATK a tick${o.ticks ? ` ×${o.ticks} ticks (${o.ticks * o.tickMs / 1000} s)` : ''}${o.ign ? ', ignores DEF' : ''}${o.cond ? ', conditional' : ''}` : `${o.kind === 'state' ? 'Effect' : 'Hit'}: ${o.r || (!o.ps && !o.stat) ? +(o.r / 10).toFixed(1) + '% ATK' : ''}${o.ps ? `${o.r ? ' + ' : ''}${+(o.ps / 10).toFixed(1)}% a stack` : ''}${o.f || o.ff ? ' + flat' : ''}${o.stat ? `${o.r || o.f || o.ff ? ' + ' : ''}${+(o.sr * 100).toFixed(1)}% ${STATN[o.stat]}` : ''}${o.n > 1 ? ' ×' + o.n : ''}${o.ign ? ', ignores DEF' : ''}${o.perk ? ', ' + o.perk : o.cond ? ', conditional' : ''}`;
 function pickCard() {
   if (!HD) return '<p class="note">The hero data file did not load, so the hero picker is off. Type the skill values under Fine-tune.</p>';
   const P = S.pick, h = HD.heroes.find(x => x.name === P.hero) || HD.heroes[0], s = h.skills.find(x => x.slot === +P.slot) || h.skills[0];
-  const classes = [...new Set(HD.heroes.map(x => x.class))].sort();
-  const heroSel = `<label class="fld">Hero<select id="i-pick-hero" data-p="pick.hero" data-k="str">${classes.map(c => `<optgroup label="${esc(c || 'Other')}">${HD.heroes.filter(x => x.class === c).sort((a, b) => a.name.localeCompare(b.name)).map(x => `<option ${x.name === h.name ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</optgroup>`).join('')}</select></label>`;
+  const roster = HD.heroes.filter(x => !HIDDEN.has(x.name) || x.name === h.name);  // a saved build's hidden hero stays pickable
+  const classes = [...new Set(roster.map(x => x.class))].sort();
+  const heroSel = `<label class="fld">Hero<select id="i-pick-hero" data-p="pick.hero" data-k="str">${classes.map(c => `<optgroup label="${esc(c || 'Other')}">${roster.filter(x => x.class === c).sort((a, b) => a.name.localeCompare(b.name)).map(x => `<option ${x.name === h.name ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</optgroup>`).join('')}</select></label>`;
   const part = partText;
   const o = s.ops[Math.min(+P.op || 0, s.ops.length - 1)];
   const flags = [o.dot && 'Damage over time: Hit type is set to DoT tick and Crits is off (DoT ticks can’t crit). "Hits" is the ticks of one application; if several copies stack on the target, set Copies below. Continuous DMG buffs and TM lines boost it.',
@@ -386,7 +390,7 @@ function pickCard() {
     o.nc && 'This hit can’t crit, so Crits is off.',
     o.sidePart && 'This part is a side effect (summon, enhanced attack…) the skill text gives no formula for; the game table value is used.',
     s.hitsUnknown && !o.dot && 'The skill text gives no hit count: check Hits.'].filter(Boolean);
-  const grid = `<details id="browse" ${browseOpen ? 'open' : ''} style="margin-top:10px"><summary class="lbl">Browse heroes (${HD.heroes.length})</summary><div class="hgrid">${classes.map(c => `<h3>${esc(c || 'Other')}</h3>` + HD.heroes.filter(x => x.class === c).sort((a, b) => a.name.localeCompare(b.name)).map(x => `<button data-hero="${esc(x.name)}" aria-pressed="${x.name === h.name}" title="${esc(x.name)}">${portrait(x.name, false, '', 'loading="lazy" width="48" height="48"')}${esc(x.name)}</button>`).join('')).join('')}</div></details>`;
+  const grid = `<details id="browse" ${browseOpen ? 'open' : ''} style="margin-top:10px"><summary class="lbl">Browse heroes (${roster.length})</summary><div class="hgrid">${classes.map(c => `<h3>${esc(c || 'Other')}</h3>` + roster.filter(x => x.class === c).sort((a, b) => a.name.localeCompare(b.name)).map(x => `<button data-hero="${esc(x.name)}" aria-pressed="${x.name === h.name}" title="${esc(x.name)}">${portrait(x.name, false, '', 'loading="lazy" width="48" height="48"')}${esc(x.name)}</button>`).join('')).join('')}</div></details>`;
   return `<div class="pickhead">${portrait(h.name, true, 'pfull')}<div>` + flds(heroSel,
       opt('pick.slot', 'Skill', h.skills.map(x => [String(x.slot), esc(SN(x))])),
       opt('pick.op', 'Damage part', s.ops.map((o, i) => [String(i), part(o)])),

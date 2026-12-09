@@ -5,6 +5,11 @@ This audit re-ran the extractor with a recorder attached, to list every operatio
 not turn into an effect. Only damage-related types were kept: ATK, Crit DMG, penetration, AMP, boss DMG, weakness,
 skill power and damage. The source data is SPRK, as of 2026-12-04.
 
+**Scope (2026-12-09): DPS heroes only.** The picker shows 70 heroes. Knights, Priests, Fluss and Oddy are hidden
+(`HIDDEN` in `index.html`); their data is still extracted, but they are no longer audited. Supports kept on purpose:
+Lorraine, Maria, Veronica, Esker, Mitra, Hanus, Yanne, Theo. Findings below that name a hidden hero still stand
+but are low priority.
+
 Fixed in this round, before the audit: flat ATK that grows with level (68 effects, such as Lilia's S4 +41,559),
 and Lilia's S4 +0.165% ATK per point of Mana Recovery/Sec.
 
