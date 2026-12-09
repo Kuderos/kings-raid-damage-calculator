@@ -14,6 +14,7 @@ from pathlib import Path
 import argparse
 ap = argparse.ArgumentParser()
 ap.add_argument('krtd'); ap.add_argument('out'); ap.add_argument('--text'); ap.add_argument('--scaling'); ap.add_argument('--label', default='')
+ap.add_argument('--order-from', help='an earlier heroes.js: modifier rows keep their positions from it')
 A = ap.parse_args()
 KR = Path(A.krtd); OUT = Path(A.out)
 sys.path.insert(0, str(KR))
@@ -60,6 +61,8 @@ STAT_HITS = {('Jane', 2546): 5}
 # Parts left out of the default whole-skill total (conditional): Viska's S4 Soul-loss hit, listed once per S1 form
 # (4314-4316) though one fires and only on a target with a Soul; Dimael S2's second hit on the ground area (1720:3),
 # which the text doesn't describe (open question).
+# Block hits that belong to another form of the skill: picked on their own, left out of the whole-skill total.
+FORM_SKILLS = {('Kasel', 116), ('Kasel', 149)}
 COND_PARTS = {('Viska', 4314, 4), ('Viska', 4315, 4), ('Viska', 4316, 4), ('Dimael', 1720, 3)}  # Jane S4 coffin: 5% of Max HP every sec for 5 sec
 FIXED_DMG = {8: 'phys', 9: 'magic'}  # Get*Damage: one fixed amount, here only when it's a stat share
 def damage_ops(skill):
@@ -72,7 +75,9 @@ def damage_ops(skill):
             ratio, flat = 0, 0
         elif op['Type'] not in DMG: continue
         else:
-            ratio, flat = num(vals[0] if vals else None), num(vals[1] if len(vals) > 1 else None)
+            # $ByTargetDistanceMm(x): x × (49,000,000 + distance²) / 49,000,000 (Luna S1/S2), read at point-blank range
+            dist = [re.fullmatch(r'\$ByTargetDistanceMm\((\d+)\)', str(v or '')) for v in vals[:2]]
+            ratio, flat = [num(dist[i].group(1)) if i < len(dist) and dist[i] else num(vals[i] if len(vals) > i else None) for i in (0, 1)]
             st = stat_term(vals[1] if len(vals) > 1 else None)
         if ratio is None: continue
         # State damage (Type 16): Value = [ratio, flat, flags, stack source, ratio per stack]. The game text writes it
@@ -85,6 +90,7 @@ def damage_ops(skill):
         for f in (rf, ff):
             if f and f[0] != 9999: used_types.add(f[0])
         d = {'skill': skill, 'op': op['OperationNo'], 'kind': FIXED_DMG.get(op['Type']) or DMG[op['Type']], 'r': ratio, 'rf': rf, 'f': flat or 0, 'ff': ff}
+        if op['Type'] not in FIXED_DMG and any(dist): d['dist'] = 1  # grows with distance to the target: ×2 at 7 m
         if st:
             d['stat'], d['sr'] = st
             if not ratio and not ff: d['_late'] = 1  # new in this build: listed last so saved part numbers hold
@@ -171,7 +177,11 @@ def reconcile(dmg, desc):
             o['textSays'] = ', '.join(f'{r:g}% + {fl:g} (F {F:g})' for fl, F, r in text); RECON['flagged'] += 1
     for o in parts:  # a formula with no multiplier lands once only when another formula has one; else the skill's count applies
         k = key(o)
-        if k in mult: o['n'] = mult[k]
+        grp = [x for x in parts if key(x) == k and not x.get('off')]
+        # one part per hit: as many parts as the multiplier, in one skill (Gau S1 520:1/2) or in a skill's hit chain
+        # (Roi S1 434/435/436); not copies across forms (Dark Lord Kasel 8410 / 8419 [Dark Lord], each 2 hits)
+        if k in mult and len(grp) == mult[k] > 1 and (len({x['skill'] for x in grp}) == 1 or all(x.get('_blk') for x in grp)): o['n'] = 1
+        elif k in mult: o['n'] = mult[k]
         elif k in text and mult: o['n'] = 1   # another formula carries the multiplier, so this one lands once
 
 HIT_VERB = r'(?:attack|hit|strike|shoot|fire|slash|stab|deal|launch|throw|swing|smash|bombard|summon)'
@@ -240,6 +250,8 @@ def star_raw(idx, src, skill, part):
 
 _st = load('SkillTable.json'); MODS = Mods(rb, OPN, _st if isinstance(_st, list) else list(_st.values()))
 # passives that are switched off until something (usually a UW/UT) switches them on
+_swt = load('SoulWeaponSkillTable.json')
+SW_TABLE = {r['BasicSkillIndex']: r for r in (_swt if isinstance(_swt, list) else _swt.values()) if r.get('BasicSkillIndex')}
 OFF_BY_DEFAULT = {r['Index'] for r in (_st if isinstance(_st, list) else _st.values()) if r.get('TriggerType') and r.get('TriggerDisabled') is True}
 shared = {}
 if A.text:
@@ -291,7 +303,9 @@ STACKS = {
     'Theo': {4014: {'stk': {'cdmg': 30}}},
     'Lavril': {5434: {'stk': {'mweak': 10}, 'by': [{'src': 'ut3', 'add': 2}]}},
     'Seria': {5540: {'stk': {'cdmg': 15, 'nonHero': 15}}, 5545: {'stk': {'cdmg': 15, 'nonHero': 15}}},
-    'Erze': {5640: {'stk': {'atkFlat': 25, 'nonHero': 25}}},
+    'Erze': {5640: {'stk': {'atkFlat': 25, 'nonHero': 25}},
+             # UW: each Skill hit +0.5% ATK for 30 sec (skill 5649, switched on by the UW), up to {0} stacks: 80..200 by star
+             5649: {'stk': {'atk': 0}, 'by': [{'src': 'uw', 'set': [80, 90, 110, 130, 160, 200]}]}},
     'Isolet': {8225: {'stk': {'atk': 15}}},
     'Talisha': {9940: {'stk': {'atkFlat': 60, 'nonHero': 60}}},
     # Hanus: S1/S3 use (9751), S2 use with UT2 (9752) and T3 S4 dark (every 10 s) all add to ONE counter
@@ -305,7 +319,7 @@ STACKS = {
     'May': {9014: {'stk': {'atkFlat': 8, 'pen': 8, 'nonHero': 10}}, 9015: {'stk': {'atkFlat': 8}}},
     'Valance': {k: {'stk': {'weak': 7}} for k in [*range(11134, 11140), *range(11155, 11159)]},
     'Esker': {6940: {'stk': {'atkFlat': 13, 'nonHero': 13}}, 6939: {'stk': {'sp': 10}}},
-    'Bernheim': {7840: {'stk': {'atkFlat': 50}}},
+    'Bernheim': {7840: {'stk': {'atkFlat': 50}, 'by': [{'src': 'ut4', 'set': [70, 74, 79, 85, 92, 100]}]}},  # UT4: max +20-50
     'Yuria': {4744: {'stk': {'mweak': 15}, 'by': [{'src': 'ut4', 'add': 10}]}},
     'Epis': {920: {'stk': {'atkFlat': 100}}, 'uw': {'stk': {'atk': 5}}},
     'Nia': {k: {'stk': {'atkFlat': 5}} for k in (6819, 6829, 6839, 6840, 6845)},
@@ -337,7 +351,7 @@ STACKS = {
 
 # Active-skill ops that stack a buff or mark, not listed with the passives: skill id -> op numbers (None = all).
 # Zafir S1 Crit DMG per use; Naila S2 [Wind Reading] Crit DMG on dodge (passive 2124); Glenwys S1 P.DMG taken.
-SKILL_BUFFS = {4610: [3], 2124: None, 8710: [2]}
+SKILL_BUFFS = {4610: [3], 2124: None, 8710: [2], 4730: [3]}  # 4730: Yuria S3, M.DMG taken +30% (UT3 adds to it)
 
 # Stacking UW/UT rows (2026-12-09 audit). The engine multiplies every effect on a gear row by its stack count, so each row
 # says, from its text, which effects stack (stk), their star values (vs), and copies to keep once (one). 'norm' first
@@ -590,6 +604,7 @@ def apply_stacks(name, mods, tf, idx=None):
             f = star_factors(x['at'])
             if not f: continue
             for e in [x] + list(x.get('gives') or []) if x['k'] == 'on' else [x]:
+                if e['k'] == 'extraHit' and e.get('r') and 'rs' not in e: e['rs'] = [round(e['r'] * k) for k in f]  # hit ratio by star
                 if 'vs' in e or not isinstance(e.get('v'), (int, float)) or not e['v'] or e['k'] in ('on', 'extraHit', 'disable'): continue
                 e['vs'] = [round(e['v'] * k, 6) for k in f]
     # Gear that writes a skill part's value per star (SetSkillValue replaces it, ModSkill/ModSkillValue add to it):
@@ -715,6 +730,24 @@ def hero_mods(idx, c, tf, skills):
         if not slot_of(s) or any(m['label'].endswith(f'(skill {s})') for m in out): continue
         fx = [e for e in MODS.effects(s, slot_of) if keep(e) and e['k'] != 'extraHit' and (wanted is None or int(e['at'].split(':')[1]) in wanted)]
         if fx: out.append({'src': 'passive', 'fx': fx, 'label': f'S{slot_of(s)} skill effect (skill {s})'})
+    # Soul weapon: the cast (its buffs and debuffs for its duration) and the two advancements, one row each (sw, sw1,
+    # sw2). Skills an 'Ssw passive' row already lists are left out, so nothing counts twice.
+    swr = SW_TABLE.get(sw) if sw else None
+    if swr:
+        have = {int(x) for m in out for x in re.findall(r'\(skill (\d+)\)', m['label'])}
+        swt = tf.get('sw') or {}
+        adv = swt.get('advancement') or {}
+        for src, s, text in (('sw', swr['BasicSkillIndex'], swt.get('description', '')),
+                             ('sw1', swr.get('AddSkillIndex1'), adv.get('1', '')), ('sw2', swr.get('AddSkillIndex2'), adv.get('2', ''))):
+            if not s or s in have: continue
+            nm = 'Soul Weapon' if src == 'sw' else f'SW Advancement {src[2]}'
+            add(src, f"{nm}: {TAGS.sub('', text)}", [s])
+        # what charges it can also carry effects (Cleo: +25 DEF Penetration per SW hit, up to 20 stacks): a stack row
+        mx = re.search(r'stacks? up to (?:max )?(\d+) times', TAGS.sub('', swt.get('description', '')))
+        for s in swr.get('ActiveConditionSkillIndices') or []:
+            if s in have: continue
+            n0 = len(out); add('passive', f'Soul Weapon effect (skill {s})', [s])
+            if len(out) > n0 and mx: out[-1].update({'stack': 1, 'max': int(mx.group(1))})
     return out
 
 heroes = []
@@ -732,6 +765,18 @@ for idx, c in sorted(rb.creatures_by_index.items()):
         family = [si] + [x for x in (c.get('ExtraSkill') or []) + sum([c.get(f'LinkedSkillIndex{k}') or [] for k in range(1, 6)], [])
                          if x // 10 == si // 10 and x != si]
         dmg = [d for s in dict.fromkeys(family) for d in damage_ops(s)]
+        # Hits in the slot's own block of ten that no list names (Kasel S1 114/116, S2 144/149; Epis S2 915): the
+        # skill reaches them through NextIndex or a trigger. Books (SkillExtend) and indices other slots claim stay out.
+        taken = set(sum([c.get(f'SkillExtend{k}') or [] for k in range(1, 6)], [])) | {c.get(f'SkillIndex{k}') for k in range(1, 6)}
+        had = bool(dmg)
+        for s in range(si // 10 * 10, si // 10 * 10 + 10):
+            if s in family or s in taken: continue
+            for d in damage_ops(s):
+                twin = next((x for x in dmg if x['skill'] == s and all(x.get(k) == d.get(k) for k in ('r', 'f', 'kind', 'ign', 'off', 'race', 'cond'))), None) if not had else None
+                if twin: twin.setdefault('same', []).append(d['op']); continue  # one hit listed twice in one skill (Kasel S1 114:1/2)
+                d['_late'] = 1; d['_blk'] = 1
+                if had or (name, s) in FORM_SKILLS: d['_variant'] = 1  # not every cast: a form or follow-up (Kasel's [Proxy of God])
+                dmg.append(d)
         # T3 perks that add a hit worth a share of a stat (Ricardo T3 S1 dark: +200% of M.DEF): ops 600HHS0 (light), 600HHS1 (dark)
         for k, side in ((0, 'light'), (1, 'dark')):
             for d in damage_ops(60000000 + idx * 100 + slot * 10 + k):
@@ -753,6 +798,9 @@ for idx, c in sorted(rb.creatures_by_index.items()):
                         o['perk'] = f'T3 S{slot} {side}'; o['cond'] = 1
             if o.get('stat') and (name, o['skill']) in STAT_HITS: o['n'] = STAT_HITS[(name, o['skill'])]
             if (name, o['skill'], o['op']) in COND_PARTS: o['cond'] = 1
+        for o in dmg:
+            o.pop('_blk', None)
+            if o.pop('_variant', None): o['variant'] = 1
         late = [o for o in dmg if o.pop('_late', None)]
         dmg = [o for o in dmg if o not in late] + dots + late  # after the direct parts, so saved part indices keep pointing at the same parts
         bk = books(c.get(f'SkillExtend{slot}'), si)
@@ -786,7 +834,7 @@ for idx, c in sorted(rb.creatures_by_index.items()):
                            'desc': TAGS.sub('', ((tx.get('perks') or {}).get('t5') or {}).get('dark', {}).get('effect', ''))[:600]})
         swi = c.get('SoulWeaponBasicSkillIndex')
         swd = [d for s in range(swi // 100 * 100, swi // 100 * 100 + 100) for d in damage_ops(s)] if swi else []
-        if any(d.get('stat') for d in swd):
+        if swd:  # every soul weapon hit (until 2026-12-09 only the stat-based ones: Phillop, Sonia, Shakmeh, Neraxis)
             for d in swd: d.pop('_late', None)
             sw = tx.get('sw') or {}
             desc = TAGS.sub('', sw.get('description', '')) + ''.join(f' Advancement {k}: {v}' for k, v in (sw.get('advancement') or {}).items())
@@ -798,10 +846,83 @@ for idx, c in sorted(rb.creatures_by_index.items()):
                        'perks': hero_board(c, text_files.get(name) or hj, cls)})
 
 # Rows added after builds were saved go last: saved builds tick modifier rows by position (Yanne's Dragon rows, 2026-12-09).
-LATE_ROWS = {'Yanne': [('ut4', None), ('passive', '(skill 4544)')]}
+# --order-from: an earlier heroes.js. Saved builds tick modifier rows by position, so rows keep the position they had
+# there and new rows go last, in their own order.
+# An add-on (base) to a form of a skill no row holds, while a row holds the same part of another form of that skill
+# (Artemia S4 6440/6444/6445/6446, one stack between them): only one form is up, so the add-on to the held form is enough
 for h in heroes:
-    late = [m for m in h['mods'] if any(m['src'] == src and (lab is None or m['label'].endswith(lab)) for src, lab in LATE_ROWS.get(h['name'], []))]
-    h['mods'] = [m for m in h['mods'] if m not in late] + late
+    held = {f"{e['at']}|{e['k']}" for m in h['mods'] for e in m['fx'] if not e.get('base')}
+    held |= {f"{g['at']}|{g['k']}" for m in h['mods'] for e in m['fx'] for g in e.get('gives') or []}
+    forms = [{o['skill'] for o in s['ops']} for s in h['skills'] if s['slot'] in (1, 2, 3, 4)]
+    def sibling(base, k):
+        sk, part = base.split(':')
+        return any(int(sk) in f and any(f"{x}:{part}|{k}" in held for x in f if x != int(sk)) for f in forms)
+    for m in h['mods']:
+        m['fx'] = [e for e in m['fx'] if not (e.get('base') and f"{e['base']}|{e['k']}" not in held and sibling(e['base'], e['k']))]
+if A.order_from:
+    _t = open(A.order_from, encoding='utf-8').read(); _old = json.loads(_t[_t.index('{'):_t.rindex('}') + 1])
+    _pos = {h['name']: {(m['src'], m['label']): i for i, m in enumerate(h['mods'])} for h in _old['heroes']}
+    for h in heroes:
+        p = _pos.get(h['name'])
+        if not p: continue
+        keep = sorted([m for m in h['mods'] if (m['src'], m['label']) in p], key=lambda m: p[(m['src'], m['label'])])
+        h['mods'] = keep + [m for m in h['mods'] if (m['src'], m['label']) not in p]
+
+# (Yanne's Dragon rows, added 2026-12-09, were kept last by hand; --order-from now keeps every hero's rows in place.)
+
+# Extra hits (UW, UT, perk and passive procs: "deals additional P.DMG equal to 400% of ATK") as slot 7, one part per
+# hit, so their damage can be worked out like any hit. Each part names its modifier row (xh): a UW/UT hit takes the
+# ratio of the star picked on that row (rs). Procs and conditional, so whole-skill totals leave them out.
+def gear_row(h, src):
+    """The index of the hero's row for a UW/UT; added last (empty, to set its star) when the gear changes only a part."""
+    i = next((k for k, m in enumerate(h['mods']) if m['src'] == src), None)
+    if i is not None: return i
+    tf = text_files.get(h['name']) or {}
+    info = (tf.get('uw') if src == 'uw' else (tf.get('uts') or {}).get(src[2:])) or {}
+    desc = TAGS.sub('', info.get('description', ''))
+    for k, v in (info.get('value') or {}).items():  # {0}: the 0★-5★ values, as 'from-to'
+        vs = [v[x] for x in sorted(v, key=int)] if isinstance(v, dict) else []
+        if vs: desc = desc.replace('{' + k + '}', f'{vs[0]}-{vs[-1]}')
+    h['mods'].append({'src': src, 'fx': [], 'label': f"{src.upper()} {info.get('name', '')}: {desc}", 'raisesCap': 1})
+    return len(h['mods']) - 1
+XHIT = {'GetPhysicalDamageR': 'phys', 'GetMagicalDamageR': 'magic', 'GetDamageR': 'any'}
+# Star values the tables set elsewhere (SetSkill from each star's op), from the item text ×10:
+# Chase UT2 sets the per-second hit (7327:1, an S2 side part) to 40-100% of ATK. Wherever that part is, it takes the
+# value of the star picked on the gear's row; while the gear is not owned the part keeps its table value.
+XHIT_RS = {('Chase', '7327:1'): ('ut2', [400, 480, 580, 700, 840, 1000])}
+for h in heroes:
+    for s in h['skills']:
+        for o in s['ops']:
+            g = XHIT_RS.get((h['name'], f"{o['skill']}:{o['op']}"))
+            if g: o['gs'] = {'xh': gear_row(h, g[0]), 'vs': g[1]}
+# A per-stack ratio a gear adds to damage parts (SetSkill on the part's per-stack value): Cleo UW, +3-7.5% of ATK per
+# stack of Ember (CleoBurn) on the target, on S1 (310), S2 (340) and S3 (330). Counted only while the UW is owned, so the
+# hero needs a row for that gear (set its star there): added, last, when nothing else made one.
+GEAR_PS = {'Cleo': ('uw', 'CleoBurn', [(310, 1), (330, 1), (340, 1), (340, 2)], [30, 36, 43, 52, 63, 75])}
+for h in heroes:
+    g = GEAR_PS.get(h['name'])
+    if not g: continue
+    gear_row(h, g[0])
+    for s in h['skills']:
+        for o in s['ops']:
+            if (o['skill'], o['op']) in g[2]: o['psG'] = {'src': g[0], 'st': g[1], 'vs': g[3]}
+for h in heroes:
+    parts, seen = [], set()
+    def walk(fx, i, m):
+        for e in fx:
+            if e['k'] == 'on': walk(e.get('gives') or [], i, m)
+            if e['k'] != 'extraHit' or e.get('kind') not in XHIT or not e.get('r') or e['at'] in seen: continue
+            if 93000000 <= int(e['at'].split(':')[0]) < 94000000: continue  # soul weapon hits are slot 6
+            seen.add(e['at']); sk, op = map(int, e['at'].split(':'))
+            d = {'skill': sk, 'op': op, 'kind': XHIT[e['kind']], 'r': e['r'], 'rf': None, 'f': 0, 'ff': None, 'cond': 1, 'xh': i,
+                 'perk': m['label'].split(':')[0][:60]}
+            if e.get('rs') and len(set(e['rs'])) > 1: d['rs'] = e['rs']
+            if e.get('race'): d['race'] = e['race']
+            parts.append(d)
+    for i, m in enumerate(h['mods']): walk(m['fx'], i, m)
+    if parts:
+        h['skills'].append({'slot': 7, 'name': 'Extra hits', 'hits': 1, 'books': [], 'ops': parts,
+                            'desc': 'Extra hits from the unique weapon, treasures, perks and passives. Each part is one proc; tick its source under Hero modifiers.'})
 
 factors = {str(t): [0] + [r.get(f'Factor{t}', 0) for r in sorted(lvl, key=lambda r: r['Level'])] for t in sorted(used_types)}
 if A.scaling:  # that version's own level scaling (multipliers; ×1000 to match the table's permille)

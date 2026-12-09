@@ -39,7 +39,9 @@ OTHER_ALLY = {60008541, 8048, 10226}
 # holds the state). Each entry was checked against the skill text, 2026-12-09:
 WHO_FROM_TEXT = {
     **{(k, 2): 'self' for k in range(91008430, 91008436)},  # Dark Lord Kasel UT3: "Crit DMG by 80% during [Dark Lord] state"
-    (4725, 6): 'self',     # Yuria S2: while the Shield is active, "increases ATK by 30%"
+    (4725, 6): 'self',
+    (3520, 6): 'self',
+    **{(93004511, k): 'enemy' for k in (2, 3, 4)},  # Yanne SW: "increases All DMG that all enemies take by 20%" (60% vs Dragons)     # Mitra S2 (a self-buff): UT2 "increases DMG dealt to bosses by {0}%" for the skill's duration     # Yuria S2: while the Shield is active, "increases ATK by 30%"
     (4926, 1): 'self',     # Ophelia S2 [Death]: "DEF Penetration increases by 600" ([Love] shares it with allies)
     (9214, 1): 'self',     # Veronica UT1: "increases DMG to Bosses by {0}% ... upon Critical Hit", stacks 10 times
     (8144, 4): 'self',     # Hilda [Void Frenzy] (her own state): +20% ATK; in the tables, not in the text
@@ -130,6 +132,24 @@ class Mods:
                 idx = int(num(sv[4])) if len(sv) > 4 and num(sv[4]) is not None else 0
                 gives = [g for g in self.effects(sk, slot_of, only=part, override=(idx, sv[3])) if g['k'] not in ('on', 'extraHit')]
                 if gives: e = {'k': 'on', 'slot': slot_of(sk), 'part': part, 'skill': sk, 'gives': gives, 'set': 1}
+            elif t == 'ModSkill' and len(sv) > 3 and sv[2] == 'Value' and num(sv[3]) is not None and only is None:
+                # adds to one value of a part (Viska UT2: M.DEF reduction -30% -> -50%; Gremory UT3 mark 5% -> 8%):
+                # read that part again with the sum
+                sk, part = int(num(sv[0]) or 0), int(num(sv[1]) or 0)
+                idx = int(num(sv[4])) if len(sv) > 4 and num(sv[4]) is not None else 0
+                tgt = next((x for x in self.ops(sk) if x['OperationNo'] == part), None)
+                old = num(self.sv((tgt.get('Value') or [None] * (idx + 1))[idx])) if tgt and len(tgt.get('Value') or []) > idx else None
+                # Skipped when this gear also reads that skill itself: the star values already include it (Crow UW)
+                linked = {int(num(self.sv((x.get('Value') or [0])[0])) or 0) for x in self.ops(skill) if self.OPN.get(x['Type']) in ('UseSkill', 'EnablePassiveSkill')}
+                if old is not None and sk not in linked:
+                    # only the difference, at this gear op ('at'), on top of the part it changes ('base'): an op that is off
+                    # by default (Viska's 4320:4, switched on by her 4344) counts only once something switches it on
+                    for g in self.effects(sk, slot_of, only=part, override=(idx, sv[3])):
+                        if g['k'] in ('on', 'extraHit'): continue
+                        g['base'], g['at'] = g['at'], f"{skill}:{o['OperationNo']}"
+                        if 7 in (tgt.get('Flags') or []): g['off'] = 1
+                        out.append(g)
+                continue
             elif t == 'ModSkillEnabled' and len(sv) > 1 and only is None:
                 sk, part = int(num(sv[0]) or 0), int(num(sv[1]) or 0)
                 gives = [g for g in self.effects(sk, slot_of, only=part) if g['k'] != 'on']
@@ -165,7 +185,7 @@ class Mods:
                 # switches another passive OFF (Hilda [Void Frenzy] turns off her mana-based penetration): never read its effects in
                 linked = int(num(sv[0]) or 0)
                 if linked: e = {'k': 'disable', 'skill': linked}
-            elif t in ('EnablePassiveSkill', 'UseSkill') and sv and only is None:
+            elif t in ('EnablePassiveSkill', 'UseSkill', 'UsePassiveSkill') and sv and only is None:
                 # the effect lives in another skill (many UTs and perks work this way): read that skill too
                 linked = int(num(sv[0]) or 0)
                 if linked and linked not in seen and len(seen) < 8:
@@ -180,6 +200,8 @@ class Mods:
                 continue
             if skill in OTHER_ALLY and e.get('who') == 'team': e['who'] = 'other'
             if o['ConditionType']: e['cond'] = COND.get(o['ConditionType'], f'condition {o["ConditionType"]}')
+            if o['ConditionType'] == 19:  # only against a race, as on damage parts: 'Dragon', '!Hero' (the engine checks it)
+                e['race'] = ('!' if o.get('ConditionReverseCheck') else '') + '|'.join(str(self.sv(x)) for x in (o.get('ConditionValue') or []))
             if o['ConditionType'] == 17:  # 'skill level': only while this UW/UT op (its star) is equipped
                 cv = [num(self.sv(v)) for v in (o.get('ConditionValue') or [])]
                 g = int(cv[0]) if cv and cv[0] else 0
