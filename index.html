@@ -180,7 +180,7 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
 <section class="view" id="v-bosses">
   <div class="card"><h2>Bosses</h2>
     <div class="flds"><label class="fld">Search<input id="bSearch" placeholder="Boss name, e.g. Urkak"></label><label class="fld">Type<select id="bGroup"></select></label></div>
-    <p class="note">Stats come from the game's own tables (decoded by faber): base stats for the boss's level × its monster tier, plus DEF from passives that last the whole fight (some are not in the skill text, like Galgoria's +60,000). Challenge Raids are listed as in the game: Multi and Single Season at Easy, Normal, Hard and Hell (“Old” rows are the version from before the rework). Each monster also has a small per-star stat bonus that is not decoded yet, so treat DEF as about ±2%. HP and ATK are listed for reference only. "Use" sends that DEF, level, DMG reduction and weakness to the Damage tab (P for physical hits, M for magic). DMG reduction and weakness only count passives that last the whole fight with no condition; phase effects are listed under each boss.</p>
+    <p class="note">Stats come from the game's own tables (decoded by faber): base stats for the boss's level × its monster tier, plus DEF from passives that last the whole fight (some are not in the skill text, like Galgoria's +60,000). Challenge Raids are listed as in the game: Multi and Single Season at Easy, Normal, Hard and Hell. Each monster also has a small per-star stat bonus that is not decoded yet, so treat DEF as about ±2%. HP and ATK are listed for reference only. "Use" sends that DEF, level, DMG reduction and weakness to the Damage tab (P for physical hits, M for magic). DMG reduction and weakness only count passives that last the whole fight with no condition; phase effects are listed under each boss.</p>
   </div>
   <div id="bossList"></div>
 </section>
@@ -305,10 +305,10 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
 <div class="toast" id="toast" role="status"></div>
 
 <!-- ?v= makes browsers fetch new scripts after an update (GitHub Pages caches them 10 min): change it whenever a .js file changes -->
-<script src="heroes.js?v=2026-12-09b"></script>
-<script src="icons/index.js?v=2026-12-09b"></script>
-<script src="bosses.js?v=2026-12-09b"></script>
-<script src="engine.js?v=2026-12-09b"></script>
+<script src="heroes.js?v=2026-12-09c"></script>
+<script src="icons/index.js?v=2026-12-09c"></script>
+<script src="bosses.js?v=2026-12-09c"></script>
+<script src="engine.js?v=2026-12-09c"></script>
 <script>
 {
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

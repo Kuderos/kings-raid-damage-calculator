@@ -182,8 +182,8 @@ for (ch, dg), _ in sorted(waves.items()):
 
 # Dragon raids and Challenge Raids from RaidTable
 # Challenge Raid (Type 7 = Multi Season, 3 players; Type 9 = Single Season, 1 player). Level 1-4 is the in-game
-# Easy / Normal / Hard / Hell. Index 7xxxx is the reworked raid (one Multi and one Single entry per boss); 5xxxx is
-# the original Multi raid and 6xxxx the original one-level Single raid, kept as "Old".
+# Easy / Normal / Hard / Hell. Index 7xxxx is the reworked raid (one Multi and one Single entry per boss), as the game
+# shows it; 5xxxx (original Multi raid) and 6xxxx (original one-level Single raid) are left out.
 # The reworked bosses 77xx have no name in the text tables: they follow the original order (6601 Urkak ... 6608 Kallax).
 UNNAMED = {7703: 'Kerberen', 7704: 'Obrigard', 7705: 'Sithrael', 7706: 'Garrow', 7707: 'Thorpe', 7708: 'Kallax',
            7798: 'Dark Lord Kasel', 7799: 'Fallen Frey'}
@@ -198,9 +198,8 @@ for r in load('RaidTable.json'):
         elif r['Type'] in (7, 9) and r['ChapterIndex'] != 9901:
             mode, idx, lv = 'Multi' if r['Type'] == 7 else 'Single', r['Index'], r['Level']
             diff = DIFF[lv - 1] if 1 <= lv <= 4 else f'Level {lv}'
-            if idx >= 70000: label, order = f'{mode} · {diff}', (0 if mode == 'Multi' else 1, lv)
-            elif idx >= 60000: label, order = 'Old Single', (3, lv)
-            else: label, order = f'Old Multi · {diff}', (2, lv)
+            if idx < 70000: continue  # the original raid from before the rework: no longer in the game
+            label, order = f'{mode} · {diff}', (0 if mode == 'Multi' else 1, lv)
             raid = 'Dark Lord Kasel & Fallen Frey' if c[0] in KASEL_FREY else nm
             if len(cs) > 1 or raid != nm: label += f' · {nm}'
             add('Challenge Raid', raid, label, c, order=order)
