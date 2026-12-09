@@ -146,7 +146,7 @@ def wave_bosses(ch, dg):
             if len(c) > 17 and c[17] is True: yield c
 
 groups = {}
-def add(group, boss, variant, c, name_hint=None):
+def add(group, boss, variant, c, name_hint=None, order=None):
     cid, st, level, tier, extra = c[0], c[1], c[2], c[3], (c[13] if len(c) > 13 else None)
     cr = C.get(cid)
     if not cr: return
@@ -157,6 +157,7 @@ def add(group, boss, variant, c, name_hint=None):
     key = (group, boss)
     g = groups.setdefault(key, {'group': group, 'name': boss, 'variants': [], 'effects': [], 'skills': [], '_seen': set()})
     v = {'label': variant, 'level': level, **s}
+    if order is not None: v['_order'] = order  # display order (Challenge Raid: mode, then Easy..Hell)
     for kind, key in (('Physical', 'p'), ('Magical', 'm')):
         v['red' + key] = round(sum(e['mod'][2] for e in eff if 'mod' in e and e['mod'][0] == 'DefensePower' and e['mod'][1] in (kind, 'Both')), 4)
         v['weak' + key] = round(sum(e['mod'][2] for e in eff if 'mod' in e and e['mod'][0] == 'Weakness' and e['mod'][1] in (kind, 'Both')), 4)
@@ -180,14 +181,29 @@ for (ch, dg), _ in sorted(waves.items()):
             add('Raid', f'{RAID10[r]} Raid' if r in (10, 11, 12) else nm, f'Stage {dg % 100}', c)
 
 # Dragon raids and Challenge Raids from RaidTable
-UNNAMED = {7703: 'Kerberen', 7705: 'Sithrael', 7706: 'Garrow', 7707: 'Thorpe', 7798: 'Dark Lord Kasel', 7799: 'Fallen Frey'}
+# Challenge Raid (Type 7 = Multi Season, 3 players; Type 9 = Single Season, 1 player). Level 1-4 is the in-game
+# Easy / Normal / Hard / Hell. Index 7xxxx is the reworked raid (one Multi and one Single entry per boss); 5xxxx is
+# the original Multi raid and 6xxxx the original one-level Single raid, kept as "Old".
+# The reworked bosses 77xx have no name in the text tables: they follow the original order (6601 Urkak ... 6608 Kallax).
+UNNAMED = {7703: 'Kerberen', 7704: 'Obrigard', 7705: 'Sithrael', 7706: 'Garrow', 7707: 'Thorpe', 7708: 'Kallax',
+           7798: 'Dark Lord Kasel', 7799: 'Fallen Frey'}
+DIFF = ['Easy', 'Normal', 'Hard', 'Hell']
+KASEL_FREY = {6698, 6699, 7798, 7799}
 for r in load('RaidTable.json'):
-    for c in wave_bosses(r['ChapterIndex'], r['DungeonIndex']):
-        nm = cname(c[0]) or UNNAMED.get(c[0]) or f'Challenge Raid boss #{c[0]}'
+    cs = list(wave_bosses(r['ChapterIndex'], r['DungeonIndex']))
+    for c in cs:
+        nm = cname(c[0]) or UNNAMED.get(c[0]) or f'Boss #{c[0]}'
         if r['Type'] in (0, 1):
             add('Dragon Raid', nm, f"{'Raid' if r['Type'] == 0 else 'Solo'} stage {r['Level']}", c)
-        elif r['Type'] in (7, 9):
-            add('Challenge Raid', nm, f"{'Season' if r['Type'] == 7 else 'Single Season'} stage {r['Level']}", c)
+        elif r['Type'] in (7, 9) and r['ChapterIndex'] != 9901:
+            mode, idx, lv = 'Multi' if r['Type'] == 7 else 'Single', r['Index'], r['Level']
+            diff = DIFF[lv - 1] if 1 <= lv <= 4 else f'Level {lv}'
+            if idx >= 70000: label, order = f'{mode} · {diff}', (0 if mode == 'Multi' else 1, lv)
+            elif idx >= 60000: label, order = 'Old Single', (3, lv)
+            else: label, order = f'Old Multi · {diff}', (2, lv)
+            raid = 'Dark Lord Kasel & Fallen Frey' if c[0] in KASEL_FREY else nm
+            if len(cs) > 1 or raid != nm: label += f' · {nm}'
+            add('Challenge Raid', raid, label, c, order=order)
         else:
             add('Other Raid', nm, 'Raid', c)
 
@@ -211,7 +227,8 @@ for g in groups.values():
     for v in g['variants']:
         k = (v['label'], v['level'], v['pdef'], v['mdef'])
         if k not in uniq: uniq.add(k); vs.append(v)
-    g['variants'] = sorted(vs, key=lambda v: (v['level'], v['label']))
+    g['variants'] = sorted(vs, key=lambda v: (v.get('_order', ()), v['level'], v['label']))
+    for v in g['variants']: v.pop('_order', None)
     out.append(g)
 ORDER = ['World Boss', 'Raid', 'Challenge Raid', 'Shakmeh', 'Dragon Raid', 'Guild Raid', 'Other Raid']
 out.sort(key=lambda g: (ORDER.index(g['group']), g['name']))

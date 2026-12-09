@@ -18,11 +18,15 @@ installed. Your settings are saved in your browser.
 
 ## Bosses tab
 
-The **Bosses** tab lists 50 bosses and 223 stages: World Bosses, Galgoria, Siegfried,
+The **Bosses** tab lists 47 bosses and 227 stages: World Bosses, Galgoria, Siegfried,
 Ascalon and ARCDIM raids, Challenge Raid, Shakmeh, Dragon Raids and Guild Raids. For
 each stage it shows the level, P.DEF, M.DEF, DMG reduction, weakness, HP and ATK, plus
 the boss effects that change your damage and its skill text. "Use" sends a stage's
 numbers to the Damage tab.
+
+Challenge Raids are listed the way the game shows them: **Multi** (3 players) and
+**Single** Season, each at **Easy, Normal, Hard and Hell**. The original version of
+each raid, from before the rework, is listed below as "Old".
 
 The data in `bosses.js` comes from the game's tables, decoded with faber's
 [kingsraid-table-data](https://github.com/faberuser/kingsraid-table-data), and is
