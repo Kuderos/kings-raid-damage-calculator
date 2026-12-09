@@ -448,6 +448,7 @@ function buildDamage() {
   const T = KR.TEAM_COLS, team = `<div class="scroll"><table class="team"><thead><tr><th></th>${T.map(c => `<th>${c}</th>`).join('')}</tr></thead><tbody>${KR.TEAM_ROWS.map(([k, l, kind]) => `<tr><td>${l}</td>${T.map((_, i) => `<td>${f(`team.${k}.${i}`, '', kind).replace(/<label class="fld">|<\/label>/g, '')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   $('#dmgIn').innerHTML =
     card('Skill', pickCard() + `<h3>This hit</h3>` + flds(opt('hit.type', 'Hit type', [['skill', 'Skill'], ['aa', 'Normal attack'], ['dot', 'DoT tick']]), yn('hit.crit', 'Crits'), yn('hit.ignoresDef', 'Ignores DEF'), f('hit.stacks', 'Stacks'))
+      + (S.hit.type !== 'aa' && S.aa.some(v => +v) ? `<p class="note">${S.aa.filter(v => +v).length} normal attack buff(s) set. They count on normal attacks here and in the TM tab; set Hit type to Normal attack to change them.</p>` : '')
       + `<details id="fine" ${fineOpen || !HD ? 'open' : ''} style="margin-top:10px"><summary class="lbl">Fine-tune values (soul weapon, transcendence, custom skills)</summary>`
       + flds(`<label class="fld">Skill<input id="i-skill-name" data-p="skill.name" data-k="text" value="${esc(S.skill.name)}"></label>`, f('skill.ratio', 'Skill ratio, % ATK', 'pct'), f('skill.flat', 'Flat damage'),
       f('hit.bookPower', 'Skill power from books', 'pct'), ...(S.hit.type === 'aa' ? [] : [f('hit.skillPower', 'Other skill power', 'pct'), f('hit.skillPowerFlat', 'Skill power flat')]))
@@ -463,7 +464,7 @@ function buildDamage() {
       ...S.def.shred.map((_, i) => f('def.shred.' + i, '%DEF shred ' + (i + 1), 'pct')), f('def.flat', 'Flat DEF shred'), f('def.pen', 'Penetration on sheet'), f('target.pctPen', '%Pen (share of target DEF)', 'pct'),
       f('target.weakness', 'Target weakness', 'pct'), f('target.tough', 'Target tough', 'pct'), f('target.critTaken', 'Target CDMG taken', 'pct'), f('target.dmgRed', 'Target DMG reduction (Def Power)', 'pct')),
     `<div class="chips">${KR.BOSSES.flatMap(b => b[2]).map(([n, def, red, w], i) => `<button data-boss="${i}">${n}: DEF ${def.toLocaleString('en-US')}${red ? ', DMG red. ' + pc(red, 0) : ''}${w ? ', weakness +' + pc(w, 0) : ''}</button>`).join('')}</div><p class="note">Raids, Challenge Raid, Shakmeh and more: pick one on the <a href="#bosses">Bosses</a> tab.</p><div class="out" id="oDef"></div>`)
-  + card('Normal attack buffs', flds(...KR.AA_BUFFS.map(([n, o], i) => sel('aa.' + i, n, o))), S.hit.type === 'aa' ? '' : `<p class="note">These count only when the hit type is Normal attack.</p>`)
+  + (S.hit.type === 'aa' ? card('Normal attack buffs', flds(...KR.AA_BUFFS.map(([n, o], i) => sel('aa.' + i, n, o)))) : '')
   + card('Attack speed', flds(f('aspd.sheet', 'ATK speed on sheet'), ...S.aspd.buffs.map((_, i) => f('aspd.buffs.' + i, 'ATK speed buff ' + (i + 1)))), `<div class="out" id="oSpd"></div>`)
   + card('ATK or CDMG?', `<p class="note" style="margin:0 0 10px">Try moving gear stats between %ATK and %CDMG. Solo uses only the damage dealer's own buffs; 4-man adds Supports 1–3 and the artifact above.</p>` + flds(f('swap.a.atk', 'A: change %ATK', 'pct'), f('swap.a.cdmg', 'A: change %CDMG', 'pct'), f('swap.b.atk', 'B: change %ATK', 'pct'), f('swap.b.cdmg', 'B: change %CDMG', 'pct')), `<div class="scroll" style="margin-top:12px"><table id="oSwap"></table></div>`);
 }
