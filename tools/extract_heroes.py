@@ -181,6 +181,37 @@ def star_factors(at):
     pos = [p for p in range(len(args[5])) if isinstance(args[5][p], (int, float)) and any(a[p] != args[5][p] for a in args[:5])]
     if len(pos) != 1 or not args[5][pos[0]]: return None
     return [a[pos[0]] / args[5][pos[0]] for a in args]
+def gear_ops(idx, src):
+    """The six star ops of one UW/UT (0-5 star), as lists of (type name, resolved args)."""
+    base = 90000000 + idx * 10 if src == 'uw' else 91000000 + idx * 100 + int(src[2:]) * 10
+    out = []
+    for k in range(6):
+        ops, part = [], 1
+        while part < 40:
+            r = _OPS.get(f'{base + k}_{part}')
+            if r: ops.append((OPN.get(r['Type'], ''), [rb._resolve_string_pool_value(v) for v in (r.get('Value') or [])]))
+            elif part > 12: break
+            part += 1
+        out.append(ops)
+    return out
+
+def star_raw(idx, src, skill, part):
+    """Per-star raw values {value index: [6 values]} a UW/UT writes into skill:part (set, or added to the base)."""
+    base = [num(rb._resolve_string_pool_value(v)) for v in ((_OPS.get(f'{skill}_{part}') or {}).get('Value') or [])]
+    res = {}
+    for k, ops in enumerate(gear_ops(idx, src)):
+        for t, a in ops:
+            if len(a) < 4 or num(a[0]) != skill or num(a[1]) != part: continue
+            if t in ('SetSkill', 'ModSkill'):
+                if a[2] != 'Value': continue
+                i, v = (int(num(a[4])) if len(a) > 4 and num(a[4]) is not None else 0), num(a[3])
+            elif t in ('SetSkillValue', 'ModSkillValue'): i, v = int(num(a[2]) or 0), num(a[3])
+            else: continue
+            if not isinstance(v, (int, float)) or i >= len(base) or not isinstance(base[i], (int, float)): continue
+            row = res.setdefault(i, [None] * 6)
+            row[k] = v if t.startswith('Set') else (row[k] if row[k] is not None else base[i]) + v
+    return {i: [x if x is not None else base[i] for x in row] for i, row in res.items()}, base
+
 _st = load('SkillTable.json'); MODS = Mods(rb, OPN, _st if isinstance(_st, list) else list(_st.values()))
 # passives that are switched off until something (usually a UW/UT) switches them on
 OFF_BY_DEFAULT = {r['Index'] for r in (_st if isinstance(_st, list) else _st.values()) if r.get('TriggerType') and r.get('TriggerDisabled') is True}
@@ -264,7 +295,10 @@ STACKS = {
              'ut3': {'stk': {'defDown': 50}, 'by': [{'src': 'ut3', 'set': [20, 24, 29, 35, 42, 50]}]}},
     'Zafir': {4610: {'stk': {'cdmg': 18}}},
     'Naila': {2124: {'stk': {'cdmg': 10}}},
-    'Glenwys': {'uw': {'stk': {'atk': 4, 'cdmg': 4}, 'dbl': 1, 'vs': {'atk': [.01, .012, .014, .017, .02, .025], 'cdmg': [.02, .024, .028, .034, .042, .05]}}, 8710: {'stk': {'pweak': 7}}},
+    'Glenwys': {'uw': {'stk': {'atk': 4, 'cdmg': 4}, 'dbl': 1, 'vs': {'atk': [.01, .012, .014, .017, .02, .025], 'cdmg': [.02, .024, .028, .034, .042, .05]}}, 8710: {'stk': {'pweak': 7}},
+                # UT4 casts 8747 (self) and 8748 (the ally with the highest ATK); nothing else does. Count it on the UT4
+                # row, for Glenwys herself (the S4 rows counted 60% Crit DMG without the UT4).
+                'ut4': {'_drop_at': ['8748:']}, 8747: {'drop': 1}, 8748: {'drop': 1}},
     # Phillop: S4 lowers P.DEF by a flat amount, 5 stacks. Skill 645 is his UW's Dragon Rage (ATK +0.8-2% by star, 100
     # stacks), already on the UW row: the copy listed as an S4 passive is dropped so it can't count twice.
     'Phillop': {640: {'stk': {'defFlat': 5}}, 645: {'drop': 1}, 'uw': {'stk': {'atk': 100}, 'vs': {'atk': [.008, .01, .012, .014, .017, .02]}}},
@@ -335,6 +369,11 @@ GEAR = {
     # Artemia: S4 Blessings of Light comes from normal attacks and S1-S3 (6440, 6444-6446), all one state (ArtemiaLight)
     # capped at 10: one row. Priscilla T3 S2 dark: target takes 30% more DMG (the per-form copies and the 15% parts summed
     # to 120%).
+    # Viska UT4: S4 parts 1-5 are the alternatives for 1-5 stacked Souls (5% per Soul at 5 stars); they were summed.
+    # Viska UW: the Soul debuff (M.DMG taken 25-60%) is also listed under skill 4346, set off by an S4 perk op with one
+    # op per UW star; the UW text describes one debuff, so it counts once.
+    'Viska': {'uw': {'_drop_at': ['4346:']}, 'ut4': {'fx': [{'k': 'nonHero', 'who': 'self', 'v': .05, 'vs': [.02, .024, .028, .034, .042, .05], 'at': '4348:1'}],
+                      'stk': {'nonHero': 5}, 'label': 'UT4 Symbol of Gluttony: [Yummy Souls!] DMG to Non-Hero enemies per stacked Soul, up to 5'}},
     'Artemia': {6440: {'stk': {'atkFlat': 10, 'nonHero': 10}, 'label': 'S4 Blessings of Light stacks (normal attacks, S1-S3)'},
                 6444: {'drop': 1}, 6445: {'drop': 1}, 6446: {'drop': 1}},
     'Priscilla': {'t3s2d': {'fx': [{'k': 'weak', 'v': .3, 'dur': 10, 'at': '4400:4'}]}},
@@ -344,7 +383,8 @@ for _h, _r in GEAR.items():
     assert not set(_t) & set(_r), (_h, set(_t) & set(_r))
     _t.update(_r)
 
-def apply_stacks(name, mods, tf):
+STAR_SET = []; FORMS_GONE = []
+def apply_stacks(name, mods, tf, idx=None):
     # gear that only raises a cap has no damage effect of its own, so it isn't listed yet: add it, to set its star
     for rule in (STACKS.get(name) or {}).values():
         for b in (rule.get('by', []) if isinstance(rule, dict) else []):
@@ -381,6 +421,8 @@ def apply_stacks(name, mods, tf):
         for m in hit:
             if rule.get('label'): m['label'] = f"{rule['label']} (skill {key})"
             if rule.get('strip'): m['fx'] = [e for e in m['fx'] if e['k'] not in rule['strip']]
+            if rule.get('_drop_at'):
+                m['fx'] = [e for e in m['fx'] if not any(e['at'].startswith(x) or (e['k'] == 'on' and f"{e.get('skill')}:".startswith(x)) for x in rule['_drop_at'])]
             if rule.get('fx'): m['fx'] = [dict(e) for e in rule['fx']]  # the effects, written out by hand
             if rule.get('norm'):  # one effect per target part: the plain effect if listed, else what the switch gives
                 tm = {}
@@ -425,6 +467,7 @@ def apply_stacks(name, mods, tf):
             by = {x['gear'][1]: x for x in es}
             base = dict(by[max(by)]); base.pop('gear', None); base.pop('cond', None)
             base['vs'] = [by[k]['v'] if k in by else 0 for k in range(6)]
+            if any(base['at'].startswith(x) for x in ((STACKS.get(name) or {}).get(src) or {}).get('_drop_at', [])): continue
             g = next((x for x in mods if x['src'] == src), None)
             if g is None:
                 info = (tf.get('uw') if src == 'uw' else (tf.get('uts') or {}).get(src[2:])) or {}
@@ -466,6 +509,47 @@ def apply_stacks(name, mods, tf):
     for mi, m in enumerate(mods):
         m['fx'] = [e for e in m['fx'] if e['k'] in ('on', 'disable') or e.get('off') or best[(e['at'], e['k'])][1] == mi]
     mods[:] = [m for m in mods if m.get('raisesCap') or m['src'] != 'passive' or any(e['k'] not in ('disable',) for e in m['fx'])]
+    # Parts switched off until gear (or a perk) switches them on were copied onto every row linking them, so switching
+    # one on counted it on each (Ezekiel S1 Crit DMG on four rows). Keep one copy: the skill's own row if it has it.
+    own, seen = {}, {}
+    for mi, m in enumerate(mods):
+        for e in m['fx']:
+            if not e.get('off') or e['k'] in ('on', 'disable'): continue
+            key = (e['at'], e['k']); sk = e['at'].split(':')[0]
+            if key not in own or (m['label'].endswith(f'(skill {sk})') and not mods[own[key]]['label'].endswith(f'(skill {sk})')): own[key] = mi
+    live = {(e['at'], e['k']) for m in mods for e in m['fx'] if not e.get('off') and e['k'] not in ('on', 'disable')}
+    # one debuff that each form of a skill switches on (Viska S1 forms 4314-4316: the Soul debuff): count it once
+    forms = {}
+    for mi, m in enumerate(mods):
+        for e in m['fx']:
+            if e.get('off') and e['k'] not in ('on', 'disable') and own.get((e['at'], e['k'])) == mi:
+                key = (int(e['at'].split(':')[0]) // 10, e['at'].split(':')[1], e['k'], e.get('v'), str(e.get('vs')), e.get('dur'), e.get('who'), e.get('type'))
+                forms.setdefault(key, (e['at'], e['k']))
+    first = set(forms.values())
+    gone_forms = {(e['at'], e['k']) for mi, m in enumerate(mods) for e in m['fx'] if e.get('off') and e['k'] not in ('on', 'disable')
+                  and own[(e['at'], e['k'])] == mi and (e['at'], e['k']) not in live and (e['at'], e['k']) not in first}
+    if gone_forms: FORMS_GONE.append((name, sorted(gone_forms)))
+    for m in mods:  # and the switches that turn those copies on count nothing either
+        for e in m['fx']:
+            if e['k'] == 'on' and e.get('gives'): e['gives'] = [g for g in e['gives'] if (g.get('at'), g['k']) not in gone_forms]
+    for mi, m in enumerate(mods):
+        m['fx'] = [e for e in m['fx'] if not e.get('off') or e['k'] in ('on', 'disable')
+                   or (own[(e['at'], e['k'])] == mi and (e['at'], e['k']) not in live and (e['at'], e['k']) in first)]
+    # a switch on one part listed on two rows (Annette S4 3446 also on 3440's row): keep the switch's own row
+    on_own = {}
+    for mi, m in enumerate(mods):
+        for e in m['fx']:
+            if e['k'] != 'on' or e.get('set') or m['src'] != 'passive': continue
+            sk = e['at'].split(':')[0]
+            if e['at'] not in on_own or m['label'].endswith(f'(skill {sk})'): on_own[e['at']] = mi
+    for mi, m in enumerate(mods):
+        if m['src'] == 'passive': m['fx'] = [e for e in m['fx'] if e['k'] != 'on' or e.get('set') or on_own.get(e['at'], mi) == mi]
+        seen_fx, fx = set(), []  # the same effect twice in one row (Jane UW, Isaiah UT4)
+        for e in m['fx']:
+            j = json.dumps(e, sort_keys=True)
+            if j not in seen_fx: seen_fx.add(j); fx.append(e)
+        m['fx'] = fx
+    mods[:] = [m for m in mods if m.get('raisesCap') or m['src'] != 'passive' or any(e['k'] != 'disable' for e in m['fx'])]
     # Gear values by star. A UW/UT has one op per star (91002510..91002515); the effects are read from the 5-star op.
     # Where the op's one changing number differs by star, the effect takes those six values (Gau UT2 Crit DMG 20-50%).
     for m in mods:
@@ -476,6 +560,45 @@ def apply_stacks(name, mods, tf):
             for e in [x] + list(x.get('gives') or []) if x['k'] == 'on' else [x]:
                 if 'vs' in e or not isinstance(e.get('v'), (int, float)) or not e['v'] or e['k'] in ('on', 'extraHit', 'disable'): continue
                 e['vs'] = [round(e['v'] * k, 6) for k in f]
+    # Gear that writes a skill part's value per star (SetSkillValue replaces it, ModSkill/ModSkillValue add to it):
+    # Isolet UT3 P.DMG taken 10% -> 25%, Crow UW ATK 30% + 45% at 5 stars. The effect kept the skill's own value.
+    if idx is not None:
+        for m in mods:
+            if not re.match(r'(uw|ut\d)$', m['src']): continue
+            for x in m['fx']:
+                for e in [x] + list(x.get('gives') or []) if x['k'] == 'on' else [x]:
+                    if 'vs' in e or e.get('vf') or not isinstance(e.get('v'), (int, float)) or not e['v'] or e['k'] in ('on', 'extraHit', 'disable'): continue
+                    try: sk, pt = map(int, e['at'].split(':'))
+                    except (ValueError, KeyError): continue
+                    if 90000000 <= sk: continue
+                    raw, base = star_raw(idx, m['src'], sk, pt)
+                    for i, vals in raw.items():
+                        if not base[i] or len(set(vals)) == 1: continue
+                        sc = e['v'] / base[i]
+                        if not any(abs(sc - u) < 1e-9 for u in (1, .1, .01, .001, .0001)): continue
+                        e['vs'] = [round(v * sc, 6) for v in vals]; e['v'] = e['vs'][5]; STAR_SET.append((name, m['src'], e['k'], e['at'], e['vs']))
+                        break
+    # A switch whose effects the same row already lists counts nothing (the engine counts the listed copy): drop it,
+    # so the row doesn't show the effect twice (Glenwys UT4).
+    for m in mods:
+        plain = {(e['at'], e['k']) for e in m['fx'] if e['k'] not in ('on', 'disable') and not e.get('off')}
+        m['fx'] = [e for e in m['fx'] if not (e['k'] == 'on' and e.get('gives') and all(g.get('v') for g in e['gives'])
+                                               and all((g.get('at'), g['k']) in plain for g in e['gives']))]
+    # A part the gear switches on is often counted on the skill's own passive row (it stacks there), which kept the
+    # skill's base value (Isolet S3: P.DMG taken 10% at any UT3 star). That copy follows the gear's star now.
+    gv = {}
+    for m in mods:
+        if not re.match(r'(uw|ut\d)$', m['src']): continue
+        for x in m['fx']:
+            for e in [x] + list(x.get('gives') or []) if x['k'] == 'on' else [x]:
+                if e.get('vs') and e.get('at'): gv.setdefault((e['at'], e['k']), (m['src'], e['vs']))
+    for m in mods:
+        if re.match(r'(uw|ut\d)$', m['src']): continue
+        for x in m['fx']:
+            for e in [x] + list(x.get('gives') or []) if x['k'] == 'on' else [x]:
+                hit = gv.get((e.get('at'), e['k']))
+                if not hit or 'vs' in e or e.get('vsFrom') or e.get('vf') or not isinstance(e.get('v'), (int, float)): continue
+                e['vs'], e['vsFrom'] = list(hit[1]), hit[0]; STAR_SET.append((name, m['src'] + '<' + hit[0], e['k'], e['at'], e['vs'], e['v']))
     return mods
 
 def hero_mods(idx, c, tf, skills):
@@ -610,7 +733,7 @@ for idx, c in sorted(rb.creatures_by_index.items()):
     if skills:
         cls = rb.get_hero_class_name(c.get('TagType', 0))
         heroes.append({'id': idx, 'name': name, 'class': cls, 'stars': stars, 'skills': skills,
-                       'mods': apply_stacks(name, hero_mods(idx, c, text_files.get(name) or hj, skills), text_files.get(name) or hj),
+                       'mods': apply_stacks(name, hero_mods(idx, c, text_files.get(name) or hj, skills), text_files.get(name) or hj, idx),
                        'perks': hero_board(c, text_files.get(name) or hj, cls)})
 
 factors = {str(t): [0] + [r.get(f'Factor{t}', 0) for r in sorted(lvl, key=lambda r: r['Level'])] for t in sorted(used_types)}
@@ -622,4 +745,5 @@ data = {'source': 'faberuser/kingsraid-table-data decoder' + (', SPRK tables (fa
 OUT.write_text('window.KR_HEROES=' + json.dumps(data, separators=(',', ':'), ensure_ascii=True) + ';\n', encoding='utf-8')
 print(RECON)
 if BOOK_AUDIT is not None: json.dump(BOOK_AUDIT, open(os.environ['KR_BOOK_AUDIT'], 'w'))
+if os.environ.get('KR_STAR_SET'): Path(os.environ['KR_STAR_SET']).write_text(chr(10).join(map(str, STAR_SET + ['FORMS'] + FORMS_GONE)), encoding='utf-8')
 print(end=''); print(f'{len(heroes)} heroes, {sum(len(h["skills"]) for h in heroes)} damage skills, factor types {sorted(used_types)}, {OUT.stat().st_size} bytes')
