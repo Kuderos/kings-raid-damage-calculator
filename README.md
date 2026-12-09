@@ -16,6 +16,20 @@ updated to use the game's damage formula from
 Or download the files and open `index.html` in a browser. Nothing needs to be
 installed. Your settings are saved in your browser.
 
+## Bosses tab
+
+The **Bosses** tab lists 50 bosses and 223 stages: World Bosses, Galgoria, Siegfried,
+Ascalon and ARCDIM raids, Challenge Raid, Shakmeh, Dragon Raids and Guild Raids. For
+each stage it shows the level, P.DEF, M.DEF, DMG reduction, weakness, HP and ATK, plus
+the boss effects that change your damage and its skill text. "Use" sends a stage's
+numbers to the Damage tab.
+
+The data in `bosses.js` comes from the game's tables, decoded with faber's
+[kingsraid-table-data](https://github.com/faberuser/kingsraid-table-data), and is
+rebuilt with `python tools/extract_bosses.py <path to kingsraid-table-data> bosses.js`.
+Each monster has a small per-star stat bonus that is not decoded yet, so treat DEF as
+about ±2%. HP and ATK have not been checked against in-game numbers.
+
 ## Hero picker (optional)
 
 The hero picker fills in a skill's ratio and flat damage from the game's skill

@@ -1,0 +1,221 @@
+"""Build bosses.js for the calculator from faber's decoded King's Raid tables.
+Usage: python -I extract_bosses.py <krtd folder> <out.js>
+
+Monster stats, from BattleCreatureCreateInfo.Create / CreatureStatDataContainer.GetStatData:
+  levelStat = base * LevelFactor(level) / LevelFactor(1)          (CreatureLevelStatTable2 + CreatureLevelFactorTable)
+  stat      = levelStat * StarFactor / 1000 (not for DEF) + per-star bonus (not decoded, assumed 0)
+  final     = stat * TierStat / 1000                               (MonsterTierTable, statRatio 1000)
+Then boss passives may override DEF (OperationType OverrideStat).
+"""
+import sys, json, re
+from pathlib import Path
+
+KR = Path(sys.argv[1]); OUT = Path(sys.argv[2])
+sys.path.insert(0, str(KR))
+import hero_tabledata as H  # reads decoded tables only
+
+rb = H.HeroTableDataRebuilder(KR / 'output')
+TJ = KR / 'output' / 'TableJit'
+load = lambda n: json.load(open(TJ / n, encoding='utf-8'))
+sv = rb._resolve_string_pool_value
+C = rb.creatures_by_index
+loc = rb.localization.get
+cname = lambda i: loc(f'CREATURE_NAME_{i}', '')
+clean = lambda t: re.sub(r'\s+', ' ', re.sub(r'\[[0-9A-Fa-f]{6}\]|\[-\]', '', t or '')).strip()
+
+# ---- op type names from the game's enum
+src = open(KR / 'dlls/Assembly-CSharp/Assembly-CSharp/NShared/OperationType.cs', encoding='utf-8-sig').read()
+OPN, n = {}, -1
+for line in src[src.index('enum OperationType'):].splitlines()[2:]:
+    m = re.match(r'\s*([A-Za-z_]\w*)\s*(?:=\s*(\d+))?\s*,?\s*$', line)
+    if m: n = int(m.group(2)) if m.group(2) else n + 1; OPN[n] = m.group(1)
+    if line.strip() == '}': break
+
+# ---- stat tables
+lvl_rows = {r[0]: r for r in load('CreatureLevelStatTable2.json')}
+lf = {(r['FactorIndex'], r['Level']): r for r in load('CreatureLevelFactorTable.json')}
+tiers = {r['Index']: r for r in load('MonsterTierTable.json')}
+star = {(r['CreatureIndex'], r['Star'], r['Transcended']): r['LevelStatFactor'] for r in load('CreatureStarGradeStatTable.json')}
+COLS = {'patk': 1, 'matk': 3, 'hp': 5, 'pdef': 7, 'mdef': 9}
+TIERK = {'patk': 'PhysicalAttack', 'matk': 'MagicalAttack', 'hp': 'MaxHp', 'pdef': 'PhysicalDefense', 'mdef': 'MagicalDefense'}
+
+def level_stat(row, col, level):
+    base, fac = row[col], row[col + 1]
+    a, b = lf.get((fac[0], 1)), lf.get((fac[0], level))
+    if not a or not b: return base
+    va, vb = a.get(f'Value{fac[1]}', 0), b.get(f'Value{fac[1]}', 0)
+    return base * vb // va if va and vb else base
+
+def stats(cid, st, level, tier):
+    row = lvl_rows.get(cid)
+    if not row: return None
+    sf = star.get((cid, st, 0), 1000); t = tiers.get(tier)
+    out = {}
+    for k, col in COLS.items():
+        v = level_stat(row, col, level)
+        if k not in ('pdef', 'mdef'): v = v * sf // 1000
+        if t: v = v * t[TIERK[k]] // 1000
+        out[k] = v
+    return out
+
+# ---- boss skills and the effects that matter for damage
+def skill_list(c, extra):
+    ids = [c.get(f'SkillIndex{i}') for i in range(1, 6)] + (c.get('ExtraSkill') or []) + (extra or [])
+    for i in range(1, 6): ids += c.get(f'LinkedSkillIndex{i}') or []
+    return [s for s in dict.fromkeys(ids) if s]
+
+EFF = re.compile(r'Weakness|Toughness|DefensePower|Defence|OverrideStat|Resist|^ModDamage|^SetDamage|^ModCritical')
+def pct(v, d=1): return f"{'+' if v > 0 else ''}{v / 10:g}%"
+def describe(name, vals):
+    try: v = float(vals[0]) if vals else None
+    except ValueError: v = None
+    if name == 'OverrideStat':
+        if not vals or not re.search(r'Defense|Critical|Tough|Weak', vals[0]): return None
+        return f"{vals[0]} fixed at {int(vals[2]):,}" if len(vals) > 2 and vals[1] == 'Custom' else None
+    if name == 'SetDamage' and vals: return f"takes only {vals[0]} DMG per hit (while active)"
+    if v is None: return None  # e.g. ModToughness with no value: CC immunity, not the Tough stat
+    label = {'ModWeakness': 'Weakness', 'ModPhysicalWeakness': 'P.Weakness', 'ModMagicalWeakness': 'M.Weakness',
+             'ModToughness': 'Tough', 'ModPhysicalToughness': 'P.Tough', 'ModMagicalToughness': 'M.Tough',
+             'ModDefensePower': 'DMG reduction', 'ModPhysicalDefensePower': 'P.DMG reduction', 'ModMagicalDefensePower': 'M.DMG reduction',
+             'ModDefenceR': 'DEF', 'ModPhysicalDefenceR': 'P.DEF', 'ModMagicalDefenceR': 'M.DEF'}.get(name)
+    if label: return f"{label} {pct(v)}"
+    if name in ('ModDefence', 'ModPhysicalDefence', 'ModMagicalDefence'): return f"{name[3:].replace('Defence', ' DEF').strip()} {int(v):+,}"
+    return f"{name} {vals[0]}"
+
+def effects(c, extra):
+    out = []
+    for s in skill_list(c, extra):
+        sname = clean(loc(f'SKILL_NAME_{s}', ''))
+        for k in range(1, 60):
+            op = rb.operation_data.get(f'{s}_{k}')
+            if not op: continue
+            nm = OPN.get(op['Type'], '')
+            if not EFF.search(nm) or nm.startswith('Get'): continue
+            vals = [sv(v) for v in (op.get('Value') or [])]
+            if op.get('TargetType'): continue  # debuffs the boss puts on heroes
+            d = describe(nm, vals)
+            if not d: continue
+            dur = op.get('DurationMs') or 0
+            perm = dur >= 999000 and not op.get('ConditionType')
+            defmod = None
+            if perm and re.fullmatch(r'Mod(Physical|Magical)?Defence(R)?', nm):
+                try: defmod = (nm, float(vals[0]))
+                except (ValueError, IndexError): pass
+            when = 'always' if dur == 0 or dur >= 999000 else f'{dur / 1000:g} sec'
+            if op.get('ConditionType'): when += ', on a condition'
+            e = {'skill': sname, 'text': d, 'when': when}
+            if defmod: e['def'] = defmod; e['when'] += ' (included in the DEF above)'
+            m2 = re.fullmatch(r'Mod(Physical|Magical)?(DefensePower|Weakness)', nm)
+            if perm and m2:
+                try: e['mod'] = (m2.group(2), m2.group(1) or 'Both', float(vals[0]) / 1000); e['when'] += ' (applied by Use)'
+                except (ValueError, IndexError): pass
+            out.append(e)
+    seen, res = set(), []
+    for e in out:
+        key = (e['skill'], e['text'], e['when'])
+        if key not in seen: seen.add(key); res.append(e)
+    return res
+
+def skills_text(c):
+    res = []
+    for i in range(1, 6):
+        s = c.get(f'SkillIndex{i}')
+        if not s: continue
+        nm, ds = clean(loc(f'SKILL_NAME_{s}', '')), clean(loc(f'SKILL_DESC_{s}', ''))
+        if nm or ds: res.append({'name': nm or f'Skill {i}', 'desc': ds[:600]})
+    return res
+
+def apply_overrides(st, eff):
+    for e in eff:
+        m = re.match(r'(PhysicalDefense|MagicalDefense) fixed at ([\d,]+)', e['text'])
+        if m: st['pdef' if m.group(1).startswith('Phys') else 'mdef'] = int(m.group(2).replace(',', ''))
+    # Permanent passive DEF: final = base x (1 + sum%) + sum flat (faber, section 1)
+    for k, kind in (('pdef', 'Physical'), ('mdef', 'Magical')):
+        pc = sum(v for e in eff if 'def' in e for nm, v in [e['def']] if nm.endswith('R') and kind in nm or nm in ('ModDefenceR',))
+        fl = sum(v for e in eff if 'def' in e for nm, v in [e['def']] if not nm.endswith('R') and (kind in nm or nm == 'ModDefence'))
+        st[k] = int(st[k] * max(1 + pc / 1000, 0) + fl)
+    return st
+
+# ---- spawn rows
+waves = {}
+for w in load('CampaignWaveTable.json'):
+    waves.setdefault((w['ChapterIndex'], w['DungeonIndex']), []).append(w)
+def wave_bosses(ch, dg):
+    for w in sorted(waves.get((ch, dg), []), key=lambda w: (w['Difficulty'], w['WaveIndex'])):
+        for c in (w.get('field_30') or []):
+            if len(c) > 17 and c[17] is True: yield c
+
+groups = {}
+def add(group, boss, variant, c, name_hint=None):
+    cid, st, level, tier, extra = c[0], c[1], c[2], c[3], (c[13] if len(c) > 13 else None)
+    cr = C.get(cid)
+    if not cr: return
+    s = stats(cid, st, level, tier)
+    if not s: return
+    eff = effects(cr, extra)
+    s = apply_overrides(s, eff)
+    key = (group, boss)
+    g = groups.setdefault(key, {'group': group, 'name': boss, 'variants': [], 'effects': [], 'skills': [], '_seen': set()})
+    v = {'label': variant, 'level': level, **s}
+    for kind, key in (('Physical', 'p'), ('Magical', 'm')):
+        v['red' + key] = round(sum(e['mod'][2] for e in eff if 'mod' in e and e['mod'][0] == 'DefensePower' and e['mod'][1] in (kind, 'Both')), 4)
+        v['weak' + key] = round(sum(e['mod'][2] for e in eff if 'mod' in e and e['mod'][0] == 'Weakness' and e['mod'][1] in (kind, 'Both')), 4)
+    g['variants'].append(v)
+    for e in eff:
+        k = (e['skill'], e['text'], e['when'])
+        if k not in g['_seen']: g['_seen'].add(k); g['effects'].append(e)
+    if not g['skills']: g['skills'] = skills_text(cr)
+
+# World bosses
+for ch, dg, nm in ((7001, 1, 'Mountain Fortress'), (7001, 2, 'Protianus'), (7004, 1, 'Xanadus')):
+    for c in wave_bosses(ch, dg): add('World Boss', nm, 'World Boss', c)
+
+# Raids in chapter 10: dungeon // 100 -> raid, % 100 -> stage (1xxx only; 2xxx repeats the same stats)
+RAID10 = {10: 'Galgoria', 11: 'Siegfried', 12: 'Ascalon', 30: 'ARCDIM', 31: 'ARCDIM X'}
+for (ch, dg), _ in sorted(waves.items()):
+    if ch == 10 and dg // 100 in RAID10 and 1000 <= dg < 2000 or (ch == 10 and dg // 100 in (30, 31)):
+        r = dg // 100
+        for c in wave_bosses(ch, dg):
+            nm = cname(c[0]) or ('Ascalon' if r == 12 else f'Boss {c[0]}')
+            add('Raid', f'{RAID10[r]} Raid' if r in (10, 11, 12) else nm, f'Stage {dg % 100}', c)
+
+# Dragon raids and Challenge Raids from RaidTable
+UNNAMED = {7703: 'Kerberen', 7705: 'Sithrael', 7706: 'Garrow', 7707: 'Thorpe', 7798: 'Dark Lord Kasel', 7799: 'Fallen Frey'}
+for r in load('RaidTable.json'):
+    for c in wave_bosses(r['ChapterIndex'], r['DungeonIndex']):
+        nm = cname(c[0]) or UNNAMED.get(c[0]) or f'Challenge Raid boss #{c[0]}'
+        if r['Type'] in (0, 1):
+            add('Dragon Raid', nm, f"{'Raid' if r['Type'] == 0 else 'Solo'} stage {r['Level']}", c)
+        elif r['Type'] in (7, 9):
+            add('Challenge Raid', nm, f"{'Season' if r['Type'] == 7 else 'Single Season'} stage {r['Level']}", c)
+        else:
+            add('Other Raid', nm, 'Raid', c)
+
+# Shakmeh
+for s in load('ShakmehBossTable.json'):
+    nm = 'Devourer Shakmeh' if s['DungeonIndex'] == 10 else 'Otherworldly Darkness Shakmeh'
+    for c in wave_bosses(s['ChapterIndex'], s['DungeonIndex']): add('Shakmeh', nm, 'Shakmeh', c)
+
+# Guild raids (Conquest): the boss of each chapter, stages 1-5
+for g in sorted(load('GuildRaidDungeonTable.json'), key=lambda g: (g['ChapterIndex'], g['Step'])):
+    cs = list(wave_bosses(g['ChapterIndex'], g['DungeonIndex']))
+    for c in cs:
+        nm = {6002: 'Xakios', 6003: 'Nordik', 6004: 'Nubis', 6005: 'Maviel', 6006: 'Gushak', 6007: 'Tyrfas', 6008: 'Lakreil', 6009: 'Manticore'}.get(g['ChapterIndex'], cname(c[0]))
+        add('Guild Raid', nm, f"Step {g['Step']}", c)
+
+out = []
+for g in groups.values():
+    g.pop('_seen')
+    for e in g['effects']: e.pop('def', None); e.pop('mod', None)
+    uniq, vs = set(), []
+    for v in g['variants']:
+        k = (v['label'], v['level'], v['pdef'], v['mdef'])
+        if k not in uniq: uniq.add(k); vs.append(v)
+    g['variants'] = sorted(vs, key=lambda v: (v['level'], v['label']))
+    out.append(g)
+ORDER = ['World Boss', 'Raid', 'Challenge Raid', 'Shakmeh', 'Dragon Raid', 'Guild Raid', 'Other Raid']
+out.sort(key=lambda g: (ORDER.index(g['group']), g['name']))
+data = {'source': 'faberuser/kingsraid-table-data (decoded game tables)', 'bosses': out}
+OUT.write_text('window.KR_BOSSES=' + json.dumps(data, separators=(',', ':'), ensure_ascii=True) + ';\n', encoding='utf-8')
+print(len(out), 'bosses,', sum(len(g['variants']) for g in out), 'variants,', OUT.stat().st_size, 'bytes')
+for g in out: print(f"  {g['group']:15} {g['name']:32} {len(g['variants']):2} variants  e.g. {g['variants'][-1]['label']} Lv{g['variants'][-1]['level']} P.DEF {g['variants'][-1]['pdef']:,} M.DEF {g['variants'][-1]['mdef']:,}  effects {len(g['effects'])}")

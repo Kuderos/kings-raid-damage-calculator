@@ -99,7 +99,7 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
       <button id="saveB">Save build</button><button id="undo" disabled>Undo</button><button id="reset">Reset</button><button id="io">Import / export</button>
     </div>
   </div>
-  <nav id="tabs"><a href="#damage">Damage</a><a href="#buffs">Support buffs</a><a href="#galgoria">Galgoria TM</a><a href="#about">About</a></nav>
+  <nav id="tabs"><a href="#damage">Damage</a><a href="#buffs">Support buffs</a><a href="#galgoria">Galgoria TM</a><a href="#bosses">Bosses</a><a href="#about">About</a></nav>
 </header>
 
 <main>
@@ -134,6 +134,13 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
   <div class="card"><h2>TM bonuses</h2><div class="fields" id="gIn"></div></div>
 </section>
 
+<section class="view" id="v-bosses">
+  <div class="card"><h2>Bosses</h2>
+    <div class="flds"><label class="fld">Search<input id="bSearch" placeholder="Boss name, e.g. Urkak"></label><label class="fld">Type<select id="bGroup"></select></label></div>
+    <p class="note">Stats come from the game's own tables (decoded by faber): base stats for the boss's level × its monster tier, plus DEF from passives that last the whole fight (some are not in the skill text, like Galgoria's +60,000). Each monster also has a small per-star stat bonus that is not decoded yet, so treat DEF as about ±2%. HP and ATK are listed for reference only. "Use" sends that DEF, level, DMG reduction and weakness to the Damage tab (P for physical hits, M for magic). DMG reduction and weakness only count passives that last the whole fight with no condition; phase effects are listed under each boss.</p>
+  </div>
+  <div id="bossList"></div>
+</section>
 <section class="view" id="v-about">
   <div class="cols">
     <div class="card"><h2>What changed from the sheet</h2>
@@ -160,6 +167,7 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
 <div class="toast" id="toast" role="status"></div>
 
 <script src="heroes.js"></script>
+<script src="bosses.js"></script>
 <script src="engine.js"></script>
 <script>
 {
@@ -227,7 +235,7 @@ function buildDamage() {
   + card('Target', flds(f('target.atkLv', 'Your level'), f('target.defLv', 'Target level'), f('def.target', 'Target DEF'), f('target.defBuff', 'Target DEF buffs', 'pct'),
       ...S.def.shred.map((_, i) => f('def.shred.' + i, '%DEF shred ' + (i + 1), 'pct')), f('def.flat', 'Flat DEF shred'), f('def.pen', 'Penetration on sheet'), f('target.pctPen', '%Pen (share of target DEF)', 'pct'),
       f('target.weakness', 'Target weakness', 'pct'), f('target.tough', 'Target tough', 'pct'), f('target.critTaken', 'Target CDMG taken', 'pct'), f('target.dmgRed', 'Target DMG reduction (Def Power)', 'pct')),
-    `<div class="chips">${KR.BOSSES.flatMap(b => b[2]).map(([n, def, red, w], i) => `<button data-boss="${i}">${n}: DEF ${def.toLocaleString('en-US')}${red ? ', DMG red. ' + pc(red, 0) : ''}${w ? ', weakness +' + pc(w, 0) : ''}</button>`).join('')}</div><div class="out" id="oDef"></div>`)
+    `<div class="chips">${KR.BOSSES.flatMap(b => b[2]).map(([n, def, red, w], i) => `<button data-boss="${i}">${n}: DEF ${def.toLocaleString('en-US')}${red ? ', DMG red. ' + pc(red, 0) : ''}${w ? ', weakness +' + pc(w, 0) : ''}</button>`).join('')}</div><p class="note">Raids, Challenge Raid, Shakmeh and more: pick one on the <a href="#bosses">Bosses</a> tab.</p><div class="out" id="oDef"></div>`)
   + card('Normal attack buffs', flds(...KR.AA_BUFFS.map(([n, o], i) => sel('aa.' + i, n, o))), S.hit.type === 'aa' ? '' : `<p class="note">These count only when the hit type is Normal attack.</p>`)
   + card('Attack speed', flds(f('aspd.sheet', 'ATK speed on sheet'), ...S.aspd.buffs.map((_, i) => f('aspd.buffs.' + i, 'ATK speed buff ' + (i + 1)))), `<div class="out" id="oSpd"></div>`)
   + card('ATK or CDMG?', `<p class="note" style="margin:0 0 10px">Try moving gear stats between %ATK and %CDMG. Solo uses only the damage dealer's own buffs; 4-man adds Supports 1–3 and the artifact above.</p>` + flds(f('swap.a.atk', 'A: change %ATK', 'pct'), f('swap.a.cdmg', 'A: change %CDMG', 'pct'), f('swap.b.atk', 'B: change %ATK', 'pct'), f('swap.b.cdmg', 'B: change %CDMG', 'pct')), `<div class="scroll" style="margin-top:12px"><table id="oSwap"></table></div>`);
@@ -302,7 +310,7 @@ const save = () => store.set(KEY, S);
 let typing;
 document.addEventListener('toggle', e => { if (e.target.id === 'fine') fineOpen = e.target.open; }, true);
 document.addEventListener('input', e => {
-  const el = e.target, p = el.dataset?.p; if (!p) { if (el.id === 'gTime') { S.galg.time = +el.value; save(); drawGalg(); } return; }
+  const el = e.target, p = el.dataset?.p; if (!p) { if (el.id === 'gTime') { S.galg.time = +el.value; save(); drawGalg(); } if (el.id === 'bSearch' || el.id === 'bGroup') buildBosses(); return; }
   const k = el.dataset.k;
   if (k === 'text' || k === 'str') { set(p, el.value); if (p === 'pick.hero' || p === 'pick.slot') { const h = HD.heroes.find(x => x.name === S.pick.hero); const sk = p === 'pick.hero' ? h.skills[h.skills.length - 1] : h.skills.find(x => x.slot === +S.pick.slot); S.pick.slot = sk.slot; S.pick.op = 0; S.pick.hits = sk.hits; S.pick.book = Math.min(S.pick.book, sk.books.length); } if (p.startsWith('pick.')) applyPick(); if (k === 'str') { snap(); save(); buildDamage(); render(); return; } }
   else { const n = parseFloat(String(el.value).replace(',', '.')); if (!isFinite(n)) return; if (!typing) snap(); clearTimeout(typing); typing = setTimeout(() => typing = null, 800); set(p, k === 'pct' ? n / 100 : n); if (p.startsWith('pick.')) applyPick(); }
@@ -310,6 +318,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('click', e => {
   const t = e.target.closest('button'); if (!t) return;
+  if (t.dataset.bdef && BD) { const [i, j, k] = t.dataset.bdef.split(':'), b = BD.bosses[i], v = b.variants[j]; snap(); const m = k === 'mdef'; S.def.target = v[k]; S.target.defLv = v.level; S.target.dmgRed = m ? v.redm : v.redp; S.target.weakness = m ? v.weakm : v.weakp; save(); buildDamage(); render(); location.hash = '#damage'; toast(`Target: ${b.name}, ${v.label}, ${k === 'pdef' ? 'P' : 'M'}.DEF ${full(v[k])}`); }
   if (t.dataset.boss) { snap(); const [, def, red, w] = KR.BOSSES.flatMap(b => b[2])[t.dataset.boss]; S.def.target = def; S.target.dmgRed = red; S.target.weakness = w || 0; save(); buildDamage(); render(); }
   if (t.dataset.kind) { S.galg.kind = t.dataset.kind; save(); drawGalg(); }
 });
@@ -333,10 +342,25 @@ $('#quirks').innerHTML = KR.QUIRKS.map(q => `<li>${esc(q)}</li>`).join('');
 $('#formula').innerHTML = KR.FORMULA.map(q => `<li>${esc(q)}</li>`).join('');
 $('#bossRef').innerHTML = KR.BOSSES.map(b => `<p style="margin:0 0 8px"><b>${esc(b[0])}</b><br><span class="lbl">${esc(b[1])}</span></p>`).join('');
 
-const VIEWS = ['damage', 'buffs', 'galgoria', 'about'];
+const BD = window.KR_BOSSES;
+const pm = (p, m) => p === m ? (p ? pc(p, 1) : '—') : `P ${pc(p, 1)} / M ${pc(m, 1)}`;
+function buildBosses() {
+  if (!BD) { $('#bossList').innerHTML = card('No boss data', '<p class="note">bosses.js did not load.</p>'); return; }
+  const g = $('#bGroup');
+  if (!g.options.length) g.innerHTML = ['All', ...new Set(BD.bosses.map(b => b.group))].map(x => `<option>${esc(x)}</option>`).join('');
+  const q = $('#bSearch').value.trim().toLowerCase(), grp = g.value;
+  const list = BD.bosses.map((b, i) => [b, i]).filter(([b]) => (grp === 'All' || b.group === grp) && (!q || b.name.toLowerCase().includes(q)));
+  $('#bossList').innerHTML = list.length ? list.map(([b, i]) => card(`${esc(b.name)} <span class="lbl" style="font-family:Inter,sans-serif;font-size:13px;letter-spacing:0">${esc(b.group)}</span>`,
+    `<div class="scroll"><table><thead><tr><th>Where</th><th>Lv</th><th>P.DEF</th><th>M.DEF</th><th>DMG red.</th><th>Weakness</th><th>HP</th><th>P.ATK</th><th>M.ATK</th><th>Use</th></tr></thead><tbody>${b.variants.map((v, j) =>
+      `<tr><td>${esc(v.label)}</td><td>${v.level}</td><td>${full(v.pdef)}</td><td>${full(v.mdef)}</td><td>${pm(v.redp, v.redm)}</td><td>${pm(v.weakp, v.weakm)}</td><td>${full(v.hp)}</td><td>${full(v.patk)}</td><td>${full(v.matk)}</td><td><button data-bdef="${i}:${j}:pdef">P</button> <button data-bdef="${i}:${j}:mdef">M</button></td></tr>`).join('')}</tbody></table></div>`
+    + (b.effects.length ? `<h3>Effects that change your damage</h3><ul class="note" style="margin:4px 0 0;padding-left:18px">${b.effects.map(e => `<li><b>${esc(e.text)}</b> · ${esc(e.skill || 'passive')} · ${esc(e.when)}</li>`).join('')}</ul>` : '')
+    + (b.skills.length ? `<details style="margin-top:8px"><summary class="lbl">Skills (${b.skills.length})</summary>${b.skills.map(k => `<p class="note"><b>${esc(k.name)}</b><br>${esc(k.desc)}</p>`).join('')}</details>` : ''))).join('')
+    : card('No match', '<p class="note">No boss matches that search.</p>');
+}
+const VIEWS = ['damage', 'buffs', 'galgoria', 'bosses', 'about'];
 const route = () => { const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'damage';
   VIEWS.forEach(n => $('#v-' + n).classList.toggle('on', n === v));
-  document.querySelectorAll('#tabs a').forEach(a => a.toggleAttribute('aria-current', a.hash === '#' + v)); if (v === 'galgoria') drawGalg(); };
+  document.querySelectorAll('#tabs a').forEach(a => a.toggleAttribute('aria-current', a.hash === '#' + v)); if (v === 'galgoria') drawGalg(); if (v === 'bosses' && !$('#bossList').innerHTML) buildBosses(); };
 addEventListener('hashchange', route);
 fillBuilds(); buildDamage(); buildBuffs(); render(); route();
 }
