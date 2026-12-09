@@ -94,6 +94,7 @@ svg text{font:12px Inter,sans-serif;fill:var(--mute);paint-order:stroke;stroke:v
 .sn{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font:700 15px Cinzel,serif;background:color-mix(in srgb,var(--gold) 18%,transparent);color:var(--gold2)}
 table.xfer td,table.xfer th{white-space:normal;text-align:left;vertical-align:top}code{font:13px ui-monospace,Consolas,monospace;background:var(--field);padding:1px 5px;border-radius:5px}
 .credits{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px 24px}.credits h3{margin-top:4px;font-size:14px;text-transform:none;letter-spacing:0;color:var(--gold2)}
+ul.ex{margin:6px 0 4px;padding-left:18px;font-size:14px;color:var(--mute)}ul.ex li{margin:3px 0}ul.ex b{color:var(--ink)}
 .flags { margin: 8px 0 0; padding-left: 18px; } .flags li { margin: 2px 0; }
 .pickhead{display:grid;grid-template-columns:150px minmax(0,1fr);gap:14px;align-items:start}
 .pfull{width:100%;max-height:260px;object-fit:contain;filter:drop-shadow(0 6px 10px rgba(0,0,0,.35))}
@@ -208,8 +209,7 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
 
   <div class="steps">
     <div class="card step"><span class="sn">1</span><div><h3>ATK</h3>
-      <p>Base ATK (hero, gear, UW, soul weapon, runes, pet) × (1 + all %ATK buffs and debuffs) + flat ATK.</p>
-      <p class="note">All %ATK is added <b>before</b> it is applied: +40% and −30% make +10%, not 1.4 × 0.7. A net debuff past −50% is softened and never reaches −100% (−100% applies as −75%).</p></div></div>
+      <p>Three layers, each multiplying the one before:</p><ol class="q"><li><b>Sheet ATK:</b> hero, gear, UW, soul weapon and runes, with their %ATK lines.</li><li><b>Pet:</b> × (1 + pet %ATK) + pet flat ATK.</li><li><b>Battle buffs:</b> × (1 + all %ATK buffs and debuffs added together) + flat ATK buffs.</li></ol><p class="note">Inside the battle layer, +40% and −30% make +10%, not 1.4 × 0.7. A net debuff past −50% is softened (see below).</p></div></div>
     <div class="card step"><span class="sn">2</span><div><h3>Raw amount</h3>
       <p>ATK × the skill's % + its flat damage. Skill books, perks, transcendence and UW changes all edit the skill's % directly.</p></div></div>
     <div class="card step"><span class="sn">3</span><div><h3>DEF and penetration</h3>
@@ -251,8 +251,21 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
   <div class="card">
     <h2>Things that trip people up</h2>
     <ul class="q">
-      <li><b>Same-kind buffs add, different kinds multiply.</b> Ten %ATK buffs share one bracket, so each new one is worth less. A Crit DMG or boss-damage buff starts its own bracket.</li>
-      <li><b>DEF shred and ATK debuffs soften past −50%.</b> Going from −50% to −100% only adds 25 points.</li>
+      <li><b>Buffs in the same bracket add; brackets multiply.</b> So a buff is worth less the more of its kind you already have.
+        <ul class="ex">
+          <li><b>%ATK buffs:</b> 1,000,000 sheet ATK with a +12.5% pet gives 1,125,000. Battle buffs of +50% and +30% add to +80%: 1,125,000 × 1.8 = 2,025,000. One more +30% buff makes it ×2.1, only <b>+16.7%</b> more damage, not +30%.</li>
+          <li><b>Pet %ATK</b> is its own layer, so its +12.5% is a full +12.5% however many battle buffs you have.</li>
+          <li><b>Crit DMG</b> all adds into one crit bracket too: at +150% Crit DMG a hit crits for ×3.5, and another +30% makes it ×3.8, <b>+8.6%</b>.</li>
+          <li><b>DMG to bosses</b> is the exception: every separate effect multiplies. Two different +30% effects give 1.3 × 1.3 = <b>×1.69</b>. Stacks of the <i>same</i> effect add: 1 + 0.3 × stacks.</li>
+        </ul></li>
+      <li><b>DEF shred and ATK debuffs soften past −50%.</b> All shred and DEF buffs on the target add up first, then anything past −50% is bent so it never reaches −100%.
+        <ul class="ex">
+          <li>A boss with 100,000 DEF and a net −50% has 50,000 DEF.</li>
+          <li>Net −80% gives about −67.5%: <b>32,500 DEF</b>, not 20,000.</li>
+          <li>Net −100% gives −75%: <b>25,000 DEF</b>, and even −300% only reaches −95.5%.</li>
+          <li>A +20% DEF buff on the boss cancels 20 points of shred <i>before</i> the softening, so it hurts more when you're past −50%.</li>
+          <li>ATK debuffs on an enemy follow the same rule.</li>
+        </ul></li>
       <li><b>Pen has a curve.</b> The first 450 points are worth full value; past 1,000 each point adds little.</li>
       <li><b>Ignore-DEF hits</b> skip DEF entirely, so shred and pen do nothing for them. "DMG that ignores DEF +X%" boosts them instead.</li>
       <li><b>Skill power ≠ books.</b> The Skill power stat skips normal attacks; skill-specific power (books, Mana Charge) doesn't.</li>
