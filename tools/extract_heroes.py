@@ -203,6 +203,72 @@ def hero_board(c, tf, cls):
     if t5: b['t5'] = t5
     return b
 
+# Stacking effects, checked one by one against the skill text (2026-12-09). Key: a passive's skill id, or 'uw'/'utN'.
+# stk = {effect kind: stack cap}; only those kinds multiply with the stack count, the mod's other effects count once.
+# by = gear that changes the cap: set = the new cap (a list = by the gear's star, 0★..5★), add = extra stacks.
+# vs = star values the tables lack (from the item's text). The Lilia UT3 cap of 30 is from the user (not in the text).
+_V = [0.02, 0.024, 0.029, 0.035, 0.042, 0.05]
+STACKS = {
+    'Laudia': {5840: {'stk': {'pen': 10}, 'by': [{'src': 'uw', 'set': [14, 15, 16, 17, 18, 20]}]}},
+    'Lilia': {'ut3': {'stk': {'cdmg': 30}, 'vs': {'cdmg': _V}, 'one': ['cdmg']}},
+    'Gau': {540: {'stk': {'atkFlat': 20, 'nonHero': 20}, 'by': [{'src': 'ut4', 'set': 30}]}},
+    'Selene': {1020: {'stk': {'atkFlat': 3}}},
+    'Reina': {1840: {'stk': {'atkFlat': 8, 'cdmg': 8}, 'by': [{'src': 'ut4', 'add': 2}]}, 'uw': {'stk': {'cdmg': 5}}},
+    'Aisha': {2634: {'stk': {'defDown': 10}}, 2648: {'stk': {'cdmg': 10}}},
+    'Theo': {4014: {'stk': {'cdmg': 30}}},
+    'Lavril': {5434: {'stk': {'mweak': 10}, 'by': [{'src': 'ut3', 'add': 2}]}},
+    'Seria': {5540: {'stk': {'cdmg': 15, 'nonHero': 15}}, 5545: {'stk': {'cdmg': 15, 'nonHero': 15}}},
+    'Erze': {5640: {'stk': {'atkFlat': 25, 'nonHero': 25}}},
+    'Isolet': {8225: {'stk': {'atk': 15}}},
+    'Talisha': {9940: {'stk': {'atkFlat': 60, 'nonHero': 60}}},
+    'Hanus': {9751: {'stk': {'atk': 15, 'pen': 15}}, 9752: {'stk': {'atk': 15, 'pen': 15}}},
+    'May': {9014: {'stk': {'atkFlat': 8, 'pen': 8, 'nonHero': 10}}, 9015: {'stk': {'atkFlat': 8}}},
+    'Valance': {k: {'stk': {'weak': 7}} for k in [*range(11134, 11140), *range(11155, 11159)]},
+    'Esker': {6940: {'stk': {'atkFlat': 13, 'nonHero': 13}}, 6939: {'stk': {'sp': 10}}},
+    'Artemia': {k: {'stk': {'atkFlat': 10, 'nonHero': 10}} for k in (6440, 6444, 6445, 6446)},
+    'Bernheim': {7840: {'stk': {'atkFlat': 50}}},
+    'Yuria': {4744: {'stk': {'mweak': 15}, 'by': [{'src': 'ut4', 'add': 10}]}},
+    'Epis': {920: {'stk': {'atkFlat': 100}}, 'uw': {'stk': {'atk': 5}}},
+    'Nia': {k: {'stk': {'atkFlat': 5}} for k in (6819, 6829, 6839, 6840, 6845)},
+    'Scarlet': {6245: {'stk': {'pweak': 10}}},
+    'Shakmeh': {8024: {'stk': {'pweak': 5}, 'by': [{'src': 'ut2', 'set': [6, 7, 8, 9, 10, 12]}]}},
+    'Gremory': {8634: {'stk': {'mweak': 10}}},
+    'Lewisia': {3240: {'stk': {'atk': 0}, 'by': [{'src': 'ut4', 'set': [10, 12, 14, 17, 20, 25]}]}},
+    'Jane': {2524: {'stk': {'atk': 8, 'cdmg': 8}}, 'ut2': {'stk': {'atk': 8, 'cdmg': 8}}},
+    'Nyx': {'ut2': {'stk': {'cdmg': 5}}},
+    'Gladi': {'uw': {'stk': {'cdmg': 10}}},
+    'Baudouin': {'uw': {'stk': {'atk': 7}}},
+    'Glenwys': {'uw': {'stk': {'atk': 4, 'cdmg': 4}}},
+    'Kara': {'uw': {'stk': {'atk': 40}, 'by': [{'src': 'uw', 'set': [15, 20, 25, 30, 35, 40]}]},
+             'ut3': {'stk': {'defDown': 50}, 'by': [{'src': 'ut3', 'set': [20, 24, 29, 35, 42, 50]}]}},
+    'Rehartna': {4840: {'stk': {'boss': 3}, 'by': [{'src': 'ut4', 'set': 6}]}},
+}
+
+def apply_stacks(name, mods, tf):
+    # gear that only raises a cap has no damage effect of its own, so it isn't listed yet: add it, to set its star
+    for rule in (STACKS.get(name) or {}).values():
+        for b in rule.get('by', []):
+            if not any(m['src'] == b['src'] for m in mods):
+                info = (tf.get('uw') if b['src'] == 'uw' else (tf.get('uts') or {}).get(b['src'][2:])) or {}
+                desc = re.sub(r'\[[0-9a-fA-F]{6}\]|\[-\]', '', info.get('description', ''))
+                mods.append({'src': b['src'], 'fx': [], 'label': f"{b['src'].upper()} {info.get('name', '')}: {desc}", 'raisesCap': 1})
+    for key, rule in (STACKS.get(name) or {}).items():
+        hit = [m for m in mods if (m['src'] == key if isinstance(key, str) else m['src'] == 'passive' and m['label'].endswith(f'(skill {key})'))]
+        assert hit, (name, key)
+        for m in hit:
+            for k, vs in (rule.get('vs') or {}).items():
+                for e in m['fx']:
+                    if e['k'] == k: e['vs'] = vs
+            for k in rule.get('one') or []:  # the same effect listed twice (two linked skills): keep one
+                first = next(i for i, e in enumerate(m['fx']) if e['k'] == k)
+                m['fx'] = [e for i, e in enumerate(m['fx']) if e['k'] != k or i == first]
+            m['stk'] = dict(rule['stk'])
+            if rule.get('by'): m['capBy'] = rule['by']
+            caps = [*m['stk'].values()] + [b['add'] + max(m['stk'].values()) for b in rule.get('by', []) if 'add' in b] \
+                + [max(b['set']) if isinstance(b['set'], list) else b['set'] for b in rule.get('by', []) if 'set' in b]
+            m['max'] = max(caps)
+    return mods
+
 def hero_mods(idx, c, tf, skills):
     """Every damage-relevant modifier of one hero, with what it does in engine terms (see hero_mods.py)."""
     fam = {}
@@ -330,7 +396,7 @@ for idx, c in sorted(rb.creatures_by_index.items()):
     if skills:
         cls = rb.get_hero_class_name(c.get('TagType', 0))
         heroes.append({'id': idx, 'name': name, 'class': cls, 'stars': stars, 'skills': skills,
-                       'mods': hero_mods(idx, c, text_files.get(name) or hj, skills),
+                       'mods': apply_stacks(name, hero_mods(idx, c, text_files.get(name) or hj, skills), text_files.get(name) or hj),
                        'perks': hero_board(c, text_files.get(name) or hj, cls)})
 
 factors = {str(t): [0] + [r.get(f'Factor{t}', 0) for r in sorted(lvl, key=lambda r: r['Level'])] for t in sorted(used_types)}

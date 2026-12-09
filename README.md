@@ -116,6 +116,10 @@ Some parts grow with stacks on the target, such as Laudia's Blades of Arlaq
 the stacks at the first hit and whether each hit adds one; "Each hit by stacks" lists
 every hit, so Laudia's 30 blades show from 0 to 29 stacks.
 
+Passives, UWs and UTs that stack (Laudia's [Blessing of Oasis], Lilia's UT3 Crit DMG, Talisha's gems...) have a stack
+count on the Hero modifiers card, up to the cap from the skill text. A UW or UT that raises a cap (Laudia's UW, Yuria's
+UT4) raises it once its star is set.
+
 ## Credits
 
 - Dunavin, for the original v1.3 calculator sheet.

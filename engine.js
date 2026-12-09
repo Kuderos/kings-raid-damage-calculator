@@ -186,6 +186,16 @@
   }
   // ctx.atk: the hero's stat ATK, for buffs worth a share of the caster's own ATK ($ByPhysicalAttack). P.DEF, M.DEF and
   // Max HP come from the modifier card's fields.
+  // A stacking mod's cap for one effect kind (or its highest), after the gear that raises it: set = the new cap (by the
+  // gear's star when a list), add = extra stacks. Gear counts once owned (sel.n = star + 1).
+  function stackCap(h, m, sel, kind) {
+    const base = kind ? m.stk[kind] : Math.max(...Object.values(m.stk));
+    return (m.capBy || []).reduce((c, b) => {
+      const gi = h.mods.findIndex(x => x.src === b.src), n = gi < 0 ? 0 : +((sel.n || {})[gi]) || 0;
+      if (!n) return c;
+      return b.set != null ? (Array.isArray(b.set) ? b.set[Math.min(n - 1, b.set.length - 1)] : b.set) : c + (b.add || 0);
+    }, base);
+  }
   function modTotals(D, pick, sel, ctx = {}) {
     const T = { atk: 0, atkFlat: 0, cdmg: 0, pen: 0, amp: 0, boss: 0, nonHero: 0, weak: 0, shred: 0, sp: 0, ign: false, lines: [], partOn: false };
     const h = D && D.heroes.find(x => x.name === pick.hero), s = h && h.skills.find(x => x.slot === +pick.slot);
@@ -224,8 +234,11 @@
     h.mods.forEach((m, i) => {
       const n = count(m, i); if (!n) return;
       const gear = m.src === 'uw' || /^ut\d/.test(m.src), star = gear ? n - 1 : null;
-      const times = gear ? (m.max ? Math.min(+((sel.k || {})[i] ?? m.max), m.max) : 1) : n;  // stacking UT: its own stack count
-      m.fx.forEach(e => { if (e.off && !enabled.has(e.at)) return; if (e.k === 'on' && inMods.has(e.skill + ':' + e.part)) return apply({ ...e, gives: null }, times, star); apply(e, times, star); });
+      // m.stk: only these effect kinds stack, each up to its cap (gear can raise it); the mod's other effects count once
+      const cap = m.stk ? stackCap(h, m, sel) : m.max;
+      const times = gear ? (cap ? Math.min(+((sel.k || {})[i] ?? cap), cap) : 1) : (m.stk ? Math.min(n, cap) : n);  // stacking UT: its own stack count
+      const each = e => !m.stk ? times : e.k in m.stk ? Math.min(times, stackCap(h, m, sel, e.k)) : Math.min(times, 1);
+      m.fx.forEach(e => { if (e.off && !enabled.has(e.at)) return; if (e.k === 'on' && inMods.has(e.skill + ':' + e.part)) return apply({ ...e, gives: null }, each(e), star); apply(e, each(e), star); });
       T.lines.push(m.label.split(':')[0] + (gear ? ` ${n - 1}★` : '') + (times > 1 ? ` ×${times}` : ''));
     });
     return T;
@@ -498,6 +511,6 @@
     return sets.map(x => ({ ...x, gain: times.map(t => tmScore(S, r, x.counts, t) - 1) }));
   }
 
-  const api = { compute, defaults, sheetExample, stackInfo, scaleMod, hitDamage, heroSkill, partHits, modTotals, defK, soften, FORMULA, TEAM_COLS, TEAM_ROWS, AA_BUFFS, LAVRIL_OPTS, GALG_TIMES, GALG_MIXES, BOSSES, QUIRKS, TM_LINES, tmScore, tmRank, tmSetup, tmCurve, penCurve, shredCurve, aspdCurve };
+  const api = { compute, defaults, sheetExample, stackInfo, scaleMod, hitDamage, heroSkill, partHits, modTotals, stackCap, defK, soften, FORMULA, TEAM_COLS, TEAM_ROWS, AA_BUFFS, LAVRIL_OPTS, GALG_TIMES, GALG_MIXES, BOSSES, QUIRKS, TM_LINES, tmScore, tmRank, tmSetup, tmCurve, penCurve, shredCurve, aspdCurve };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.KR = api;
 })(this);
