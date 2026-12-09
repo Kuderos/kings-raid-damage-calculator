@@ -129,7 +129,7 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
 @media (max-width:600px){.fields{grid-template-columns:repeat(2,minmax(0,1fr))}.top{padding-top:14px}.kv b{font-size:16px}}
 @media (max-width:600px){.card{padding:14px 14px}.prow{padding:6px 8px;gap:8px}.ptier{font-size:20px;width:20px}.perk{width:44px;height:44px}.ptiles,.ppair{gap:5px}.pline{gap:10px}.perk .pc{font-size:11px}.mod{flex-wrap:wrap}.mod>div:last-child{flex:1 1 100%}.mod select{width:auto;min-width:120px}}
 @media (prefers-reduced-motion:reduce){.lad .bar i{transition:none}}
-.ws{width:100%;font-size:13px;margin:6px 0 10px;table-layout:fixed;border-collapse:collapse}.ws td{padding:3px 4px;vertical-align:top;white-space:normal;text-align:left;overflow-wrap:anywhere}.ws td:first-child{width:26px}.ws td.num{width:72px;text-align:right}.ws tr.cur td{font-weight:600}.ws .num{white-space:nowrap}#wsTotal:empty+#wsParts:empty+#skName{margin-top:0}#wsTotal:not(:empty)~#rTotal{font-size:1.5em}
+.ws{width:100%;font-size:13px;margin:8px 0 4px;border-collapse:collapse;table-layout:fixed}.ws td{padding:6px 4px;vertical-align:middle;white-space:normal;text-align:left;border-top:1px solid var(--line)}.ws tr:first-child td{border-top:0}.ws td:first-child{width:26px;padding-left:0}.ws td.num{width:76px;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.ws input{width:16px;height:16px;min-height:0;margin:0;padding:0;accent-color:var(--red);cursor:pointer;vertical-align:middle}.ws tr.off td:not(:first-child){color:var(--mute)}.ws tr.cur td{font-weight:600}.ws .tag{display:inline-block;font-size:11px;font-weight:500;line-height:16px;padding:0 6px;margin:2px 0 0 4px;border-radius:8px;border:1px solid var(--line);color:var(--mute)}.ws .tag.pick{border-color:var(--red);color:var(--red)}#wsTotal:not(:empty)~#rTotal{font-size:1.5em}
 </style>
 </head>
 <body>
@@ -324,11 +324,11 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
 <div class="toast" id="toast" role="status"></div>
 
 <!-- ?v= makes browsers fetch new scripts after an update (GitHub Pages caches them 10 min): change it whenever a .js file changes -->
-<script src="heroes.js?v=2026-12-09q"></script>
-<script src="icons/index.js?v=2026-12-09q"></script>
-<script src="bosses.js?v=2026-12-09q"></script>
-<script src="engine.js?v=2026-12-09q"></script>
-<script src="ocr/read.js?v=2026-12-09q"></script>
+<script src="heroes.js?v=2026-12-09r"></script>
+<script src="icons/index.js?v=2026-12-09r"></script>
+<script src="bosses.js?v=2026-12-09r"></script>
+<script src="engine.js?v=2026-12-09r"></script>
+<script src="ocr/read.js?v=2026-12-09r"></script>
 <script>
 {
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -577,8 +577,13 @@ function render() {
   const ws = q && HD ? wholeSkill(q) : null;
   $('#wsName').textContent = ws ? `${q.hero.name} S${q.skill.slot} ${q.skill.name}: whole skill (${ws.n} of ${ws.rows.length} part${ws.rows.length > 1 ? 's' : ''})` : '';
   $('#wsTotal').textContent = ws ? fmt(ws.total) : ''; $('#wsTotal').title = ws ? full(ws.total) : '';
-  $('#wsParts').innerHTML = ws ? `<table class="ws"><tbody>${ws.rows.map(x => `<tr class="${x.cur ? 'cur' : ''}"><td><input type="checkbox" data-ws="${x.i}" ${x.use ? 'checked' : ''} aria-label="Count part ${x.i + 1}"></td><td>${partText(x.o)}${x.cur ? ' <span class="lbl">(picked)</span>' : ''}${!x.on ? ' <span class="lbl">(off until a perk or UT switches it on)</span>' : ''}</td><td class="num">${fmt(x.dmg)}</td></tr>`).join('')}</tbody></table>`
-    + `<p class="note" style="margin:0 0 8px">Ticked parts add up to the whole skill, one cast. Conditional, alternative and switched-off parts start unticked: tick the ones that happen in your fight. A DoT counts one application.</p>` : '';
+  const tag = (t, c = '') => `<span class="tag ${c}">${t}</span>`;
+  const short = x => { const o = x.o, n = KR.partHits(q.skill, x.i), pct = v => +(v / 10).toFixed(1) + '%';
+    return o.dot ? `DoT ${pct(o.r)} a tick${o.ticks ? ` ×${o.ticks}` : ''}` : `${o.r || !o.ps ? pct(o.r) + ' ATK' : ''}${o.ps ? `${o.r ? ' + ' : ''}${pct(o.ps)} a stack` : ''}${n > 1 ? ` ×${n}` : ''}`; };
+  $('#wsParts').innerHTML = ws ? `<table class="ws"><tbody>${ws.rows.map(x => `<tr class="${x.cur ? 'cur' : ''} ${x.use ? '' : 'off'}"><td><input type="checkbox" data-ws="${x.i}" ${x.use ? 'checked' : ''} aria-label="Count part ${x.i + 1}"></td>`
+      + `<td>${short(x)}${x.cur ? tag('picked', 'pick') : ''}${x.o.cond && !x.o.dot ? tag('if condition') : ''}${!x.on ? tag('needs perk/UT') : ''}${x.o.variant ? tag('variant') : ''}${x.o.ign ? tag('ignores DEF') : ''}</td>`
+      + `<td class="num">${fmt(x.dmg)}</td></tr>`).join('')}</tbody></table>`
+    + `<p class="note" style="margin:0 0 10px">Tick the parts that happen in your fight. A DoT counts one application.</p>` : '';
   $('#skName').textContent = ws ? 'Picked part: ' + (S.skill.name || 'Skill') : (S.skill.name || 'Skill') + ', one hit';
   $('#rTotal').textContent = fmt(R.totalDmg); $('#rTotal').title = full(R.totalDmg);
   $('#rAfter').textContent = S.hit.crit ? fmt(R.noCrit) : '';
