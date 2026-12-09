@@ -11,7 +11,9 @@ updated to use the game's damage formula from
 
 ## Use it
 
-Download the files and open `index.html` in a browser. Nothing needs to be
+**Open it online: https://kuderos.github.io/kings-raid-damage-calculator/**
+
+Or download the files and open `index.html` in a browser. Nothing needs to be
 installed. Your settings are saved in your browser.
 
 ## Hero picker (optional)
