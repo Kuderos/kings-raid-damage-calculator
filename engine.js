@@ -81,7 +81,7 @@
     lavril: { base: 0, gear: 4, rune: 1.38, uw: .75, ut2: .5, esker: 0, vero: .5, mechT2: .3, sheaSW: 0, sheaUT3: 0, artifact: .6, medUT: .5 },
     mediana: { sheetAtk: 1701655, flat: [0, 0, 170976, 0, 527201, 0, 0], atk: [.85, .25, .15, .35, 0, 0, 1.2, 1.8, .1, .3] },
     may: { sheetAtk: 1691332, petAtk: .125, petFlat: 1200, stacks: 8, flat: [0, 0, 170976, 0, 0, 0, 0], atk: [.45, .25, .15, .35, .5, 0, .3, .8, .1, .3] },
-    galg: { wizSieg: 0, pieces25: 0, atkAura: 0, cdmgAura: 0, time: 210, kind: 'phys' },
+    galg: { set: 0, wizSieg: 0, pieces25: 0, atkAura: 0, cdmgAura: 0, time: 210, kind: 'phys' },
     tm: { time: 180, enemies: 1, hp95: 1, mana: .3, skillStacks: 10, battles: 1, pieces: 4, hero: 1, team: 1, skill: 1, aa: 0, dot: 0, ign: 0 },
     pick: { hero: 'Laudia', slot: 3, op: 0, level: 100, stars: 5, book: 3, hits: 30 },
     mods: { hero: '', n: {}, g: {}, k: {}, t1: [], t2: [], enemies: 1 }  // ticked hero modifiers, see modTotals
@@ -141,7 +141,8 @@
     const hits = Math.max(1, +p.hits || 1), books = +p.book > 0 ? (s.books[+p.book - 1] || 0) : 0;
     const ratio = sc(o.r, o.rf) / 1000, flat = sc(o.f, o.ff);
     // flags from the tables: ign = the part skips DEF; cond = it only fires while a condition holds (marks, HP...)
-    return { hero: h, skill: s, part: o, perHit: { ratio, flat }, ratio: ratio * hits, flat: flat * hits, hits, books, ignoresDef: !!o.ign, conditional: !!o.cond };
+    // dot = damage over time: each tick is one hit, ticks can't crit (NoCritical in the tables), 'Continuous DMG' boosts it
+    return { hero: h, skill: s, part: o, perHit: { ratio, flat }, ratio: ratio * hits, flat: flat * hits, hits, books, ignoresDef: !!o.ign, conditional: !!o.cond, dot: !!o.dot };
   }
 
   /* Hero modifiers (perks, UW, UT, passives) read from the game's operations by tools/hero_mods.py.
@@ -152,6 +153,7 @@
     const h = D && D.heroes.find(x => x.name === pick.hero), s = h && h.skills.find(x => x.slot === +pick.slot);
     if (!h || !s || !sel || sel.hero !== h.name) return T;
     const part = s.ops[Math.min(+pick.op || 0, s.ops.length - 1)], magic = part.kind === 'magic', enemies = Math.max(1, +sel.enemies || 1);
+    const isPart = e => e.part === part.op || (part.same || []).includes(e.part);  // same = identical copies merged into this part
     const val = (e, star) => e.perEnemy != null ? e.perEnemy * enemies : e.vs && star != null ? (e.vs[star] ?? e.v) : e.v;
     const apply = (e, n, star, why) => {
       const v = val(e, star) * n;
@@ -161,9 +163,9 @@
         case 'boss': T.boss += v; break; case 'nonHero': T.nonHero += v; break;
         case 'weak': T.weak += v; break; case 'pweak': if (!magic) T.weak += v; break; case 'mweak': if (magic) T.weak += v; break;
         case 'defDown': if (e.type === 'def' || (e.type === 'mdef') === magic) T.shred += v; break;
-        case 'sp': if (e.skill === part.skill && e.part === part.op) T.sp += v; break;
-        case 'ign': if (e.skill === part.skill && e.part === part.op) T.ign = true; break;
-        case 'on': if (e.skill === part.skill && e.part === part.op) T.partOn = true;
+        case 'sp': if (e.skill === part.skill && isPart(e)) T.sp += v; break;
+        case 'ign': if (e.skill === part.skill && isPart(e)) T.ign = true; break;
+        case 'on': if (e.skill === part.skill && isPart(e)) T.partOn = true;
           (e.gives || []).forEach(g => apply(g, n, star)); break;
       }
     };
@@ -385,20 +387,37 @@
     { id: 27, name: 'Crit DMG of all allies +10% (aura)', stat: 'cdmg', v: .1, team: 1, note: 'Shown for this hero; every ally gets it.' }];
   const TM_TYPES = [['skill', 'skill', false], ['aa', 'aa', false], ['dot', 'dot', false], ['ign', 'skill', true]];
 
-  // Average damage over the fight with counts[i] pieces of TM_LINES[i], relative to none (1 = no change).
-  function tmScore(S, r, counts) {
+  // Bonuses from the rest of the team and the raid set, at time t (sec). From the v1.3 sheet's Galgoria tab; the ramping set
+  // bonus is the sheet's model, not found in the decoded tables (see Open questions).
+  function tmTeamAt(S, t) {
+    const G = S.galg || {}, a = { atk: .05 * (+G.atkAura || 0), cdmg: .1 * (+G.cdmgAura || 0), amp: 0 };
+    if (G.set === 'phys') { const g = Math.min(.1225 + .0075 * Math.floor((t - 15) / 5), .25); a.atk += Math.max(g, .1225); a.amp += Math.max(g, .1225); }
+    if (G.set === 'magic') a.cdmg += Math.max(Math.min(.245 + .015 * Math.floor((t - 15) / 5), .5), .245);
+    if (+G.wizSieg) a.amp += t <= 25 ? .02 : .04;
+    if (t <= 200) a.amp += .025 * (+G.pieces25 || 0);
+    return a;
+  }
+  const tmTeamTimed = S => { const G = S.galg || {}; return G.set === 'phys' || G.set === 'magic' || +G.wizSieg || +G.pieces25; };
+
+  // Damage with counts[i] pieces of TM_LINES[i], relative to none (1 = no change): the average over the fight,
+  // or, with `at` (sec), the damage at that moment.
+  function tmScore(S, r, counts, at) {
     const F = S.tm, B = r.hitBase, T = Math.max(1, +F.time || 1), mix = TM_TYPES.map(([k]) => Math.max(0, +F[k] || 0)), tot = mix.reduce((a, b) => a + b, 0) || 1;
     const fixed = { atk: 0, cdmg: 0, pen: 0, ign: 0, dot: 0, aa: 0, amp: 0 }, timed = [];
     TM_LINES.forEach((L, i) => { const n = counts[i] || 0; if (!n) return; const k = L.on ? +L.on(F) || 0 : 1;
       if (L.ramp || L.until) timed.push([L, n * k]); else fixed[L.stat] += L.v * n * k; });
-    const dmg = (a, type, ign) => hitDamage({ ...B, type, ignoresDef: ign, atk: atkOf(r.petAtk, r.atkBuffPct + a.atk, r.flatBuff), cdmg: r.cdmg + a.cdmg,
+    const dmg = (a, type, ign) => hitDamage({ ...B, type, ignoresDef: ign, crit: type === 'dot' ? false : B.crit || B.type === 'dot',  // DoTs never crit; with a DoT part picked, its skills' hits still do
+      atk: atkOf(r.petAtk, r.atkBuffPct + a.atk, r.flatBuff), cdmg: r.cdmg + a.cdmg,
       pen: B.pen + a.pen, ignoreDefPow: B.ignoreDefPow + a.ign, dotPow: B.dotPow + a.dot, aa: B.aa * (1 + a.aa), amp: B.amp + a.amp }).total;
-    const zero = { atk: 0, cdmg: 0, pen: 0, ign: 0, dot: 0, aa: 0, amp: 0 };
-    const step = Math.max(1, T / 240), ts = timed.length ? Array.from({ length: Math.ceil(T / step) }, (_, i) => Math.min(T, (i + .5) * step)) : [0];
+    const step = Math.max(1, T / 240);
+    const ts = at != null ? [at] : timed.length || tmTeamTimed(S) ? Array.from({ length: Math.ceil(T / step) }, (_, i) => Math.min(T, (i + .5) * step)) : [0];
     let score = 0;
-    TM_TYPES.forEach(([k, type, ign], ti) => { if (!mix[ti]) return; const base = dmg(zero, type, ign) || 1; let s = 0;
-      ts.forEach(t => { const a = { ...fixed }; timed.forEach(([L, n]) => { a.amp += n * (L.ramp ? L.v * Math.min(Math.floor(t / L.ramp[0]), L.ramp[1]) : t < L.until ? L.v : 0); }); s += dmg(a, type, ign); });
-      score += mix[ti] / tot * s / ts.length / base; });
+    TM_TYPES.forEach(([k, type, ign], ti) => { if (!mix[ti]) return; let with_ = 0, without = 0;
+      ts.forEach(t => { const tm = tmTeamAt(S, t), z = { atk: tm.atk, cdmg: tm.cdmg, pen: 0, ign: 0, dot: 0, aa: 0, amp: tm.amp }, a = { ...fixed };
+        a.atk += tm.atk; a.cdmg += tm.cdmg; a.amp += tm.amp;
+        timed.forEach(([L, n]) => { a.amp += n * (L.ramp ? L.v * Math.min(Math.floor(t / L.ramp[0]), L.ramp[1]) : t < L.until ? L.v : 0); });
+        with_ += dmg(a, type, ign); without += dmg(z, type, ign); });
+      score += mix[ti] / tot * with_ / (without || 1); });
     return score;
   }
 
@@ -423,6 +442,12 @@
     return { N, lines, best, bestGain: cur - 1, counts, base: { atk: r.totalAtk, atkPct: r.atkBuffPct, cdmg: r.cdmg, amp: r.amp } };
   }
 
-  const api = { compute, defaults, hitDamage, heroSkill, partHits, modTotals, defK, soften, FORMULA, TEAM_COLS, TEAM_ROWS, AA_BUFFS, LAVRIL_OPTS, GALG_TIMES, GALG_MIXES, BOSSES, QUIRKS, TM_LINES, tmScore, tmRank, tmSetup, penCurve, shredCurve, aspdCurve };
+  // Gain at each moment of the fight for a few setups ({label, counts}), for the TM tab's chart.
+  function tmCurve(S0, heroes, sets, times) {
+    const S = tmSetup(S0), r = compute(S, { heroes });
+    return sets.map(x => ({ ...x, gain: times.map(t => tmScore(S, r, x.counts, t) - 1) }));
+  }
+
+  const api = { compute, defaults, hitDamage, heroSkill, partHits, modTotals, defK, soften, FORMULA, TEAM_COLS, TEAM_ROWS, AA_BUFFS, LAVRIL_OPTS, GALG_TIMES, GALG_MIXES, BOSSES, QUIRKS, TM_LINES, tmScore, tmRank, tmSetup, tmCurve, penCurve, shredCurve, aspdCurve };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.KR = api;
 })(this);

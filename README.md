@@ -50,13 +50,16 @@ Ranks every damage-related Technomagic (TM) gear line for your fight and hero, u
 - Set where the hero's damage comes from: skills, normal attacks, continuous damage (DoT), skills that ignore DEF, or a mix.
 - Choose which buffs to count: the hero's own (Damage dealer column and Hero modifiers card) and the supports, artifacts and normal-attack buffs. The more %ATK, %CDMG or AMP is already there, the less a line of that kind adds. The Damage tab's TM column is never counted, since those are the lines being ranked.
 - Each line shows its average damage gain over the whole fight for 1 piece and for all pieces, plus a suggested best mix.
+- A **Gain over the fight** chart shows the best mix and the top lines at each moment, so you can see where a ramping line (3% every 15 s) passes a flat one. It replaces the old Galgoria TM tab.
+- **Rest of the team** takes what other heroes' TM gear gives this hero (aura pieces, 2.5%/200 s pieces, the Siegfried set and the Galgoria set ramp from the v1.3 sheet).
+- For the picked hero, it lists one cast of each skill and one application of each DoT on your setup, to help estimate the damage shares. For a DoT hero like Lorraine, set the DoT share and the Continuous DMG line moves up.
 
 The line values come from the game tables (EquipOptionTable 8101-8147 and their skill operations). "DMG dealt to enemies" lines count as AMP. Three things are not in the decoded tables and are marked in the tab: the 3%/15 s line's 12-stack cap (fitted exactly to the v1.3 sheet's curve), the skill-use ATK line's max stacks, and the enemy count for the "several enemies" line.
 
 ## Hero picker
 
 The hero picker fills in a skill's ratio and flat damage from the game's skill
-tables: 103 heroes and 288 damage skills, exact for any hero level and star grade.
+tables: 103 heroes and 296 damage skills, exact for any hero level and star grade.
 Its data, `heroes.js`, comes from SPRK's tables and skill text; the rebuild command
 is in [SPRK_DATA_NOTES.md](SPRK_DATA_NOTES.md).
 
@@ -65,6 +68,9 @@ Hero portraits (`portraits/`) and perk, UW and UT icons (`icons/`) are from fabe
 
 Hit counts are read from the skill text where it gives one; skills that don't say
 default to 1 hit, so check that field.
+
+Damage over time (DoT) parts, such as Lorraine's Poison, are listed too: "Hits" is the
+ticks of one application, they never crit, and Continuous DMG boosts them.
 
 ## Credits
 
