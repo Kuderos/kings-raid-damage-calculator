@@ -256,15 +256,8 @@ effect kind, a cap; any other effect of the same passive counts once. Gear that 
   - His real S4 (skill 640) lowers the target's P.DEF by a flat 15 + level scaling (3,559 at level 100), up to 5
     stacks. It counts as a new modifier kind, flat DEF off the target, in the "Flat DEF shred" step.
   - No other hero has a flat enemy DEF reduction in the tables.
+- **Rehartna S4 Crit DMG (fixed):** her T3 S4 dark perk switches on +12% Crit DMG for all allies a stack (screenshot from
+  the game, 2026-12-09). It stacks with the boss part: 3 stacks, 6 with UT4, so 36% or 72%.
 
 ### Open questions
 
-- Rehartna S4 Crit DMG +12% for allies (op 4840:3): switched off in the tables, and nothing found turns it on. Her UT4
-  raises its MaxStack to 6 in the client, so it may stack once something enables it.
-
-## Suggested order
-
-1. **A:** done (see above). Taily's formula is Arena-only and left out.
-2. **B:** done (see above), apart from Lucias, Taily and Cain.
-3. **E:** done (see above). **G:** list on the hero's card as "not counted", or add HP and DEF inputs to the hit.
-4. Re-run against the SPRK client's newer tables (2026-12-06) and diff.
