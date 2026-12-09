@@ -176,6 +176,64 @@ listed in `tools/hero_mods.py` (`WHO_FROM_TEXT`):
 A value written `'TRUE'` in upper case was missed for "DMG to non-hero enemies". Reading it fixed Glenwys UT4, Nicky S2
 ("If the target is not a Hero, increases DMG by 100%"), Cecilia UT4 and Lavril S4.
 
+## Stacking effects (fixed 2026-12-09)
+
+Only 4 of the 399 passives could stack before; every other passive was on or off. Laudia's [Blessing of Oasis]
+(+30 penetration a stack, 10 stacks, 14–20 with her UW) counted once. Each stacking sentence in every hero's skill, UW
+and UT text was read and matched to the effect it multiplies. The list is `STACKS` in `tools/extract_heroes.py`: per
+effect kind, a cap; any other effect of the same passive counts once. Gear that sets or raises a cap changes the picker.
+
+- **Passives:**
+  - Laudia S4 ×10, 14–20 with her UW.
+  - Gau S4 ×20, 30 with UT4.
+  - Selene S4 ×3.
+  - Reina S4 ×8, +2 with UT4.
+  - Aisha S3 M.DEF down ×10, S4 Crit DMG ×10.
+  - Theo S1 Crit DMG ×30.
+  - Lavril S3 ×10, +2 with UT3.
+  - Seria S4 Crit DMG and non-hero DMG ×15.
+  - Erze S4 ×25.
+  - Isolet S4 ATK ×15.
+  - Talisha S4 ×60.
+  - Hanus ATK and penetration ×15.
+  - May S1 ×8, non-hero DMG ×10.
+  - Valance [Manipulated] ×7.
+  - Esker S4 ×13, S3 DMG ×10.
+  - Artemia [Blessings of Light] ×10.
+  - Bernheim S4 ×50.
+  - Yuria [Stigma of Stars] ×15, 25 with UT4.
+  - Epis S4 ×100.
+  - Nia ATK ×5.
+  - Scarlet S4 P.DMG taken ×10.
+  - Shakmeh [Grudge] ×5, 6–12 with UT2.
+  - Gremory [Pippi's Mark] ×10.
+  - Lewisia ATK ×10–25, only with UT4.
+  - Jane UT2 ×8.
+  - Rehartna S4 boss DMG ×3, 6 with UT4.
+- **Gear:**
+  - Lilia UT3 Crit DMG ×30 (2–5% a stack by star).
+  - Epis UW ATK ×5.
+  - Reina UW Crit DMG ×5.
+  - Nyx UT2 ×5.
+  - Gladi UW Crit DMG ×10.
+  - Baudouin UW ×7.
+  - Glenwys UW ×4.
+  - Kara UW ATK ×15–40 by star.
+  - Kara UT3 M.DEF down ×20–50 by star.
+- **Lilia UT3:** the 30-stack cap is from the user; the UT text gives none. Its Crit DMG was a flat 2% at every star
+  and is now 2/2.4/2.9/3.5/4.2/5% from the text. It was listed twice (two linked skills) and now counts once.
+
+### Open questions
+
+- Lilia UT3's cap of 30 isn't in the game text. Does it hold at every star?
+- Glenwys UW: "all effects are doubled at max stack" isn't modelled (4 stacks count as 4, not 8).
+- Laudia T3 S4 light "Gains 2 stack of [Blessing of Oasis]": read as faster stacking, not a higher cap.
+- Reina S4 per-stack Crit DMG (+2% a stack, from UT4) counts at UT4's 0★ value at every star.
+- No passive in the tables for Zafir S1 (Crit DMG +5% a use, ×18), Naila S2 (Crit DMG +5%, ×10), Glenwys S1
+  (P.DMG taken +4%, ×7), Nyx S4 (ATK +10% a Blade), Chrisha's Lights: not counted.
+- Phillop S4's table value (ATK 0.8%) doesn't match its text (P.DEF down): left on/off.
+- Rehartna's boss DMG a stack doesn't grow with her UT4 star.
+
 ## Suggested order
 
 1. **A:** done (see above). Taily's formula is Arena-only and left out.
