@@ -247,7 +247,7 @@ STACKS = {
     # Phillop: S4 lowers P.DEF by a flat amount, 5 stacks. Skill 645 is his UW's Dragon Rage (ATK +0.8-2% by star, 100
     # stacks), already on the UW row: the copy listed as an S4 passive is dropped so it can't count twice.
     'Phillop': {640: {'stk': {'defFlat': 5}}, 645: {'drop': 1}, 'uw': {'stk': {'atk': 100}, 'vs': {'atk': [.008, .01, .012, .014, .017, .02]}}},
-    'Rehartna': {4840: {'stk': {'boss': 3}, 'by': [{'src': 'ut4', 'set': 6}], 'vs': {'boss': [.03, .036, .043, .052, .062, .075]}, 'vsFrom': 'ut4'}},
+    'Rehartna': {4840: {'stk': {'boss': 3, 'cdmg': 3}, 'by': [{'src': 'ut4', 'set': 6}], 'vs': {'boss': [.03, .036, .043, .052, .062, .075]}, 'vsFrom': 'ut4'}},
 }
 
 # Active-skill ops that stack a buff or mark, not listed with the passives: skill id -> op numbers (None = all).
