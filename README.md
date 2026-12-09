@@ -30,19 +30,17 @@ rebuilt with `python tools/extract_bosses.py <path to kingsraid-table-data> boss
 Each monster has a small per-star stat bonus that is not decoded yet, so treat DEF as
 about ±2%. HP and ATK have not been checked against in-game numbers.
 
-## Hero picker (optional)
+## Hero picker
 
 The hero picker fills in a skill's ratio and flat damage from the game's skill
-tables. Its data file, `heroes.js`, is not in this repository because it is
-datamined game data. To build it yourself:
+tables: 101 heroes and 284 damage skills, exact for any hero level and star grade.
+Its data, `heroes.js`, comes from the game's tables, decoded with faber's
+[kingsraid-table-data](https://github.com/faberuser/kingsraid-table-data). To rebuild
+it after a data update, run
+`python tools/extract_heroes.py <path to kingsraid-table-data> heroes.js`.
 
-1. Clone [faberuser/kingsraid-table-data](https://github.com/faberuser/kingsraid-table-data)
-   and run its decoders so that `output/` exists.
-2. Run `python tools/extract_heroes.py <path to kingsraid-table-data> heroes.js`.
-3. Put `heroes.js` next to `index.html`.
-
-Without `heroes.js`, the calculator still works: type the skill values in under
-"Fine-tune values".
+Hit counts are read from the skill text where it gives one; skills that don't say
+default to 1 hit, so check that field.
 
 ## Credits
 
