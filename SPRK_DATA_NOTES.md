@@ -3,9 +3,13 @@
 Hero data now comes from **SPRK** (faber's server emulator):
 - the CBT phase 2 tables we had, with SPRK's 28 patched tables laid over them (github.com/faberuser/sprk, `client/overrides`, last table change 2026-11-27)
 - SPRK's rendered skill text and level-scaling tables (github.com/faberuser/kingsraid-data, `table-data/sprk`, 2026-12-04)
+- since 2026-12-09, the tables come from the SPRK game client itself (`King's Raid_Data/Documents/Patch/StandaloneWindows/TableJit`,
+  patched 2026-12-06), decoded with the same tools. They are newer than the repo's overrides: Viska's S1 and S3 book IV
+  are +25% DMG (the older tables had S3 book IV empty), Aisha S3 has 2 damage parts, Theo S3 has 3, and Lucikiel S2 hits twice.
 
 Rebuild with:
-`python -I tools/extract_heroes.py <merged tables> heroes.js --text <kingsraid-data>/table-data/sprk/en/heroes --scaling <kingsraid-data>/table-data/sprk/formula-scaling.json --label "SPRK, data of 2026-12-04"`
+`python -I tools/extract_heroes.py <merged tables> heroes.js --text <kingsraid-data>/table-data/sprk/en/heroes --scaling <kingsraid-data>/table-data/sprk/formula-scaling.json --label "SPRK game client tables of 2026-12-06"`
+(`<merged tables>` is the decoded client folder: `output/TableJit`, `output/TableData` and `output/heroes`.)
 
 ## What's new in the data
 - **Hit counts** come from the skill text ("over 10 times", "3 * (...)", "(...) * 30"), and per damage part where the text gives one. Gremory S3: 10 hits (was 20).
