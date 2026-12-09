@@ -74,6 +74,14 @@ svg text{font:12px Inter,sans-serif;fill:var(--mute);paint-order:stroke;stroke:v
 .tmbar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;min-width:80px}.tmbar i{display:block;height:100%;background:linear-gradient(90deg,var(--red),var(--gold));border-radius:4px}
 #tmBest{border-top:0;margin-top:0;padding-top:0;grid-template-columns:minmax(0,3fr) minmax(0,1fr)}#tmBest b{white-space:normal}
 .mod { display: flex; gap: 10px; align-items: flex-start; padding: 6px 0; border-top: 1px solid var(--line, #3335); } .mod select { min-width: 92px; }
+.perk{position:relative;width:56px;height:56px;padding:0;border:2px solid var(--line);border-radius:8px;background:#000;overflow:hidden;cursor:pointer}
+.perk img,.perk .ico{width:100%;height:100%;display:block;filter:grayscale(1) brightness(.75);transition:filter .15s}.perk:hover img,.perk:hover .ico{filter:grayscale(.3)}.ico{display:block;background-repeat:no-repeat}
+.perk.on{border-color:var(--gold);box-shadow:0 0 0 2px color-mix(in srgb,var(--gold) 55%,transparent),0 0 10px var(--gold)}.perk.on img,.perk.on .ico{filter:none}
+.perk .pc{position:absolute;right:2px;bottom:0;font:700 13px/1 Inter,sans-serif;color:#5ab4ff;text-shadow:0 0 2px #000,0 0 2px #000}
+.perk .pdot{position:absolute;left:3px;top:3px;width:8px;height:8px;border-radius:50%;background:var(--red2);box-shadow:0 0 0 1px #fff8}.perk.hit .pdot{background:var(--gold);width:10px;height:10px}
+.pboard{display:grid;gap:6px;margin:6px 0 10px}.prow{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--field)}
+.ptier{font:700 26px Cinzel,serif;color:var(--red2);width:26px;text-align:center}.ptiles,.pline,.ppair{display:flex;flex-wrap:wrap;gap:6px}.pcol{display:grid;gap:8px}.pline{gap:14px}
+.picon{width:32px;height:32px;border-radius:6px;flex:none}
 .mlab { font-size: 13px; } .mfx { font-size: 12px; opacity: .85; } .fxhit { color: var(--accent, #f5b942); font-weight: 600; } .fxoff { opacity: .45; }
 .flags { margin: 8px 0 0; padding-left: 18px; } .flags li { margin: 2px 0; }
 .pickhead{display:grid;grid-template-columns:150px minmax(0,1fr);gap:14px;align-items:start}
@@ -197,6 +205,7 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
 <div class="toast" id="toast" role="status"></div>
 
 <script src="heroes.js"></script>
+<script src="icons/index.js"></script>
 <script src="bosses.js"></script>
 <script src="engine.js"></script>
 <script>
@@ -207,7 +216,7 @@ const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } cat
 const merge = (d, s) => { if (s == null || typeof d !== typeof s) return d; if (Array.isArray(d)) return d.map((v, i) => merge(v, s[i])); if (typeof d === 'object') { for (const k in d) d[k] = merge(d[k], s[k]); return d; } return s; };
 // Saves from before books had their own field kept books inside Skill power.
 function load(v) { const s = merge(KR.defaults(), v); if (v && v.hit && !('bookPower' in v.hit)) s.hit.bookPower = 0; s.tm.pieces = Math.max(1, Math.min(4, Math.round(+s.tm.pieces || 4)));
-  if (v && v.mods) { s.mods.n = { ...(v.mods.n || {}) }; s.mods.g = { ...(v.mods.g || {}) }; s.mods.k = { ...(v.mods.k || {}) }; } return s; }
+  if (v && v.mods) { s.mods.n = { ...(v.mods.n || {}) }; s.mods.g = { ...(v.mods.g || {}) }; s.mods.k = { ...(v.mods.k || {}) }; s.mods.t1 = [...(v.mods.t1 || [])]; s.mods.t2 = [...(v.mods.t2 || [])]; } return s; }
 let S = load(window.claude?.hot?.data?.S || store.get(KEY)), R, hist = [];
 window.claude?.hot?.snapshot?.(() => ({ S }));
 
@@ -269,11 +278,17 @@ const fxText = (e, star) => {
     extraHit: () => 'adds its own hit (not counted in this hit)' }[e.k];
   return t ? t() + ally + (e.cond ? ` · when: ${e.cond}` : '') + (e.dur ? ` · ${e.dur}s` : '') : '';
 };
+const ASSETS = 'https://cdn.jsdelivr.net/gh/faberuser/kingsraid-data@main/assets/';
+const iconImg = (path, cls = '') => {  // one sheet of 64px icons per hero (icons/), faber's site if an icon is missing
+  const x = (window.KR_ICONS || {})[path];
+  if (x) return `<i class="ico ${cls}" style="background-image:url(icons/${x[0]}.webp);background-size:${x[2] * 100}% 100%;background-position:${x[2] > 1 ? x[1] / (x[2] - 1) * 100 : 0}% 0"></i>`;
+  return `<img class="${cls}" alt="" src="${ASSETS + path.split('/').map(encodeURIComponent).join('/')}" onerror="this.style.visibility='hidden'">`; };
+const PERK_COST = { t1: 10, t2: 15, t3: 15, t5: 15 };  // perk point cost shown on each tile, as in the game
 function modsCard() {
   const h = HD && HD.heroes.find(x => x.name === S.pick.hero);
-  if (!h || !h.mods || !h.mods.length) return '';
-  if (S.mods.hero !== h.name) S.mods = { hero: h.name, n: {}, g: {}, k: {}, enemies: S.mods.enemies || 1 };
-  S.mods.k = S.mods.k || {};
+  if (!h || !h.mods) return '';
+  if (S.mods.hero !== h.name) S.mods = { hero: h.name, n: {}, g: {}, k: {}, t1: [], t2: [], enemies: S.mods.enemies || 1 };
+  S.mods.k = S.mods.k || {}; S.mods.t1 = S.mods.t1 || []; S.mods.t2 = S.mods.t2 || [];
   const s = h.skills.find(x => x.slot === +S.pick.slot), part = s && s.ops[Math.min(+S.pick.op || 0, s.ops.length - 1)];
   const hits = e => part && ['sp', 'ign', 'on'].includes(e.k) && e.skill === part.skill && e.part === part.op;
   const other = e => ['sp', 'ign'].includes(e.k) || (e.k === 'on' && !e.gives);
@@ -282,23 +297,38 @@ function modsCard() {
   const row = (ctl, m, star) => `<div class="mod">${ctl}<div><div class="mlab" title="${label(m)}">${label(m)}</div><div class="mfx">${fxList(m, star)}</div></div></div>`;
   const numSel = (i, opts, lab) => `<select data-p="mods.n.${i}" data-k="sel">${opts.map(o => `<option value="${o}" ${+(S.mods.n[i] || 0) === o ? 'selected' : ''}>${lab(o)}</option>`).join('')}</select>`;
   const M = h.mods.map((m, i) => ({ m, i }));
-  const groups = [...new Set(h.mods.filter(m => m.group).map(m => m.group))];
-  const grp = g => { const ms = M.filter(x => x.m.group === g), cur = +(S.mods.g[g] || 0);
-    const ctl = `<select data-p="mods.g.${g}" data-k="sel"><option value="0">None</option>${ms.map(x => `<option value="${x.i + 1}" ${cur === x.i + 1 ? 'selected' : ''}>${/l$/.test(x.m.src) ? 'Light' : 'Dark'}</option>`).join('')}</select>`;
-    const shown = ms.find(x => x.i + 1 === cur) || null;
-    return `<div class="mod">${ctl}<div>${ms.map(x => `<div class="${shown && shown !== x ? 'fxoff' : ''}"><div class="mlab">${label(x.m)}</div><div class="mfx">${fxList(x.m)}</div></div>`).join('')}</div></div>`; };
+  const P = h.perks || {}, info = HD.perkInfo || {};
+  // which side of a light/dark group is picked: 'l', 'd' or '' (older saves store the mod's number)
+  const side = g => { const v = S.mods.g[g]; if (v === 'l' || v === 'd') return v; const x = +v && h.mods[+v - 1]; return x ? x.src.slice(-1) : ''; };
+  const modOf = src => M.find(x => x.m.src === src), modNamed = (t, nm) => M.find(x => x.m.src === t && x.m.label.split(':')[0] === nm);
+  const tile = (key, icon, name, text, on, cost, m) => `<button class="perk${on ? ' on' : ''}${m && m.m.fx.some(hits) ? ' hit' : ''}" data-perk="${esc(key)}" aria-pressed="${on}" title="${esc(name + ': ' + text)}${m ? '' : '\n(no damage effect)'}">`
+    + iconImg(icon) + `<span class="pc">${cost}</span>${m ? '<i class="pdot" aria-hidden="true"></i>' : ''}</button>`;
+  const picked = [];
+  const tierRow = (t, body) => `<div class="prow"><div class="ptier">${t}</div><div class="ptiles">${body}</div></div>`;
+  const t12 = t => (P[t] || []).map(nm => { const on = S.mods[t].includes(nm), m = modNamed(t, nm), pi = info[nm] || {};
+    if (on) picked.push({ icon: pi.icon, name: nm, text: pi.text, m }); return tile(`${t}:${nm}`, pi.icon || '', nm, pi.text || '', on, PERK_COST[t], m); }).join('');
+  const lr = (g, src, x, name) => { const sd = side(g); return ['l', 'd'].filter(k => x[k]).map(k => { const on = sd === k, m = modOf(src + k);
+    if (on) picked.push({ icon: x[k].icon, name: `${name} ${k === 'l' ? 'light' : 'dark'}`, text: x[k].text, m }); return tile(`${g}:${k}`, x[k].icon, `${name} ${k === 'l' ? 'light' : 'dark'}`, x[k].text, on, PERK_COST[g === 't5' ? 't5' : 't3'], m); }).join(''); };
+  const t3 = P.t3 || {}, sl = Object.keys(t3).sort();
+  const t3rows = [sl.slice(0, 2), sl.slice(2)].filter(r => r.length).map(r => `<div class="pline">${r.map(k => `<div class="ppair">${lr('t3s' + k, 't3s' + k, t3[k], 'S' + k)}</div>`).join('')}</div>`).join('');
+  const board = `<div class="pboard">` + (P.t1 ? tierRow(1, t12('t1')) : '') + (P.t2 ? tierRow(2, t12('t2')) : '')
+    + (sl.length ? tierRow(3, `<div class="pcol">${t3rows}</div>`) : '') + (P.t5 ? tierRow(5, `<div class="ppair">${lr('t5', 't5', P.t5, 'T5')}</div>`) : '') + `</div>`;
+  const used = S.mods.t1.length * PERK_COST.t1 + S.mods.t2.length * PERK_COST.t2 + sl.filter(k => side('t3s' + k)).length * PERK_COST.t3 + (side('t5') ? PERK_COST.t5 : 0);
+  const tierOf = x => /^T5/.test(x.name) ? 4 : /^S\d/.test(x.name) ? 3 : (P.t1 || []).includes(x.name) ? 1 : 2; picked.sort((a, b) => tierOf(a) - tierOf(b));
+  const pickedList = picked.length ? picked.map(x => `<div class="mod">${iconImg(x.icon || '', 'picon')}<div><div class="mlab">${esc(x.name)}: ${esc(x.text || '')}</div><div class="mfx">${x.m ? fxList(x.m.m) || '<span class="fxoff">No damage effect</span>' : '<span class="fxoff">No damage effect</span>'}</div></div></div>`).join('')
+    : `<p class="note">Click perks to pick them, like the game's perk screen. A red dot marks perks that change damage.</p>`;
   const gear = M.filter(x => x.m.src === 'uw' || /^ut\d/.test(x.m.src));
-  const cls = M.filter(x => /^t[12]$/.test(x.m.src)), pas = M.filter(x => x.m.src === 'passive');
+  const pas = M.filter(x => x.m.src === 'passive');
   const starOpt = v => v ? (v - 1) + '★' : 'Not owned';
   const cnt = x => { const mx = x.m.max || (x.m.stack ? 10 : 1); return Array.from({ length: mx + 1 }, (_, k) => k); };
+  const gearIcon = src => iconImg(`heroes/${h.name}/${src === 'uw' ? 'uw' : 'ut/' + src.slice(2)}.png`, 'picon');
   return card('Hero modifiers', `<p class="note" style="margin:0 0 8px">Read from the game's tables for ${esc(h.name)}. Highlighted effects change the damage part you picked; greyed ones change other parts. Don't also type these into the Team buffs "Damage dealer" column, or they count twice.</p>`
     + `<div class="out" id="modOut"></div>`
-    + `<h3>Skill perks (T3) and T5</h3>` + groups.map(grp).join('')
-    + (gear.length ? `<h3>Unique weapon and treasures</h3>` + gear.map(x => row(numSel(x.i, [0, 1, 2, 3, 4, 5, 6], starOpt)
+    + `<h3>Perks <span class="note" style="font-weight:400">· ${used} points</span></h3>` + board + pickedList
+    + (gear.length ? `<h3>Unique weapon and treasures</h3>` + gear.map(x => row(gearIcon(x.m.src) + numSel(x.i, [0, 1, 2, 3, 4, 5, 6], starOpt)
         + (x.m.max ? `<select data-p="mods.k.${x.i}" data-k="sel" title="Stacks">${Array.from({ length: x.m.max + 1 }, (_, k) => `<option value="${k}" ${+(S.mods.k[x.i] ?? x.m.max) === k ? 'selected' : ''}>×${k}</option>`).join('')}</select>` : ''),
         x.m, (+S.mods.n[x.i] || 6) - 1)).join('') : '')
     + (pas.length ? `<h3>Passives, marks and stacks</h3><p class="note" style="margin:0 0 6px">Set how many are active: 0 is off, 1 is on, higher is stacks.</p>` + pas.map(x => row(numSel(x.i, cnt(x), v => v), x.m)).join('') : '')
-    + (cls.length ? `<details style="margin-top:8px"><summary class="lbl">Class perks (T1, T2)</summary>` + cls.map(x => row(numSel(x.i, [0, 1], v => v ? 'Yes' : 'No'), x.m)).join('') + `</details>` : '')
     + flds(f('mods.enemies', 'Enemies (for per-enemy effects)')));
 }
 let fineOpen = false;
@@ -418,6 +448,7 @@ document.addEventListener('click', e => {
   if (t.dataset.boss) { snap(); const [, def, red, w] = KR.BOSSES.flatMap(b => b[2])[t.dataset.boss]; S.def.target = def; S.target.dmgRed = red; S.target.weakness = w || 0; save(); buildDamage(); render(); }
   if (t.dataset.kind) { S.galg.kind = t.dataset.kind; save(); drawGalg(); }
   if (t.dataset.hero && HD) { snap(); S.pick.hero = t.dataset.hero; newSkill(true); applyPick(); save(); buildDamage(); render(); toast(t.dataset.hero + ' picked'); }
+  if (t.dataset.perk) { snap(); const [g, v] = t.dataset.perk.split(/:(.*)/s); if (g === 't1' || g === 't2') { const L = S.mods[g] = S.mods[g] || []; const at = L.indexOf(v); at < 0 ? L.push(v) : L.splice(at, 1); } else { const cur = S.mods.g[g]; const curSide = cur === 'l' || cur === 'd' ? cur : (+cur && (HD.heroes.find(x => x.name === S.pick.hero).mods[+cur - 1] || {}).src || '').slice(-1); S.mods.g[g] = curSide === v ? '' : v; } save(); buildDamage(); render(); }
   if (t.dataset.tmmix) { snap(); const m = MIXES[t.dataset.tmmix][1]; ['skill', 'aa', 'dot', 'ign'].forEach((k, i) => S.tm[k] = m[i]); save(); buildTM(); render(); }
 });
 const rebuild = () => { buildDamage(); buildBuffs(); buildTM(); render(); save(); };

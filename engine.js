@@ -84,7 +84,7 @@
     galg: { wizSieg: 0, pieces25: 0, atkAura: 0, cdmgAura: 0, time: 210, kind: 'phys' },
     tm: { time: 180, enemies: 1, hp95: 1, mana: .3, skillStacks: 10, battles: 1, pieces: 4, hero: 1, team: 1, skill: 1, aa: 0, dot: 0, ign: 0 },
     pick: { hero: 'Laudia', slot: 3, op: 0, level: 100, stars: 5, book: 3, hits: 30 },
-    mods: { hero: '', n: {}, g: {}, k: {}, enemies: 1 }  // ticked hero modifiers, see modTotals
+    mods: { hero: '', n: {}, g: {}, k: {}, t1: [], t2: [], enemies: 1 }  // ticked hero modifiers, see modTotals
   });
 
   const penCurve = p => p <= 450 ? p / 1000 : p <= 1000 ? .45 + ((p - 450) / 100 * (67.5 - 45) / 550) : (900 - 900 * 1e6 / (2 * p * p + 1000 * p + 1e6)) / 1000;
@@ -169,11 +169,13 @@
     };
     // A part flagged off counts only once a ticked mod switches it on. If that part lives in another mod (a stack
     // buff), it counts there, times that mod's stacks; the switch's own copy ('gives') counts only when it doesn't.
-    const count = (m, i) => m.group ? (+(sel.g || {})[m.group] === i + 1 ? 1 : 0) : +(sel.n || {})[i] || 0;
+    const picked = (m, i) => { const g = (sel.g || {})[m.group]; return g === m.src.slice(-1) || +g === i + 1; };  // 'l'/'d', or the mod's number
+    const perk = (m) => { const nm = m.label.split(':')[0]; return ((sel[m.src] || [])).includes(nm) ? 1 : 0; };  // T1/T2: names picked on the board
+    const count = (m, i) => m.group ? (picked(m, i) ? 1 : 0) : /^t[12]$/.test(m.src) ? Math.max(perk(m), +(sel.n || {})[i] || 0) : +(sel.n || {})[i] || 0;
     const enabled = new Set(), inMods = new Set();
     h.mods.forEach((m, i) => m.fx.forEach(e => { inMods.add(e.at); if (e.k === 'on' && count(m, i)) enabled.add(e.skill + ':' + e.part); }));
     h.mods.forEach((m, i) => {
-      const n = m.group ? (+(sel.g || {})[m.group] === i + 1 ? 1 : 0) : +(sel.n || {})[i] || 0; if (!n) return;
+      const n = count(m, i); if (!n) return;
       const gear = m.src === 'uw' || /^ut\d/.test(m.src), star = gear ? n - 1 : null;
       const times = gear ? (m.max ? Math.min(+((sel.k || {})[i] ?? m.max), m.max) : 1) : n;  // stacking UT: its own stack count
       m.fx.forEach(e => { if (e.off && !enabled.has(e.at)) return; if (e.k === 'on' && inMods.has(e.skill + ':' + e.part)) return apply({ ...e, gives: null }, times, star); apply(e, times, star); });

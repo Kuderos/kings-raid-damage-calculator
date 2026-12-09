@@ -142,6 +142,33 @@ if A.text:
 STACK = re.compile(r'by (\d+(?:\.\d+)?)% (?:per|for) (?:every |each )?(?:stack|charge) of \[([^\]]+)\]', re.I)
 MAXST = re.compile(r'(?:stack(?:ed|s)?|charge[sd]?) up to (?:a )?max(?:imum)?(?: of)? (\d+)', re.I)
 
+ICON_NAME = {'Amplified Gunpower': 'Amplified Gunpowder'}  # faber's icon file names, where the game's spelling differs
+PERKINFO = {}  # T1/T2 perks are shared by class: text and icon once, heroes list names
+def hero_board(c, tf, cls):
+    """Every perk as the game's perk screen shows it (T1, T2, T3 per skill, T5): name/text and faber's icon path."""
+    loc = lambda s: TAGS.sub('', rb.localization.get(f'SKILL_DESC_{s}', ''))
+    perks, b = (tf.get('perks') or {}), {}
+    for k in (1, 2):
+        row = []
+        for s in c.get(f'TranscendSkill{k}') or []:
+            nm = rb.localization.get(f'SKILL_NAME_{s}', '') or f'T{k} perk'
+            PERKINFO.setdefault(nm, {'text': shared.get(nm) or loc(s),
+                                     'icon': f'perks/t1/{nm}.png' if k == 1 else f'perks/t2/{cls.lower()}/{ICON_NAME.get(nm, nm)}.png'})
+            row.append(nm)
+        if row: b[f't{k}'] = row
+    t3 = {}
+    for i, s in enumerate(c.get('TranscendSkill3') or []):
+        slot, side = i // 2 + 1, ('light', 'dark')[i % 2]
+        pk = ((perks.get('t3') or {}).get(str(slot)) or {}).get(side) or {}
+        t3.setdefault(str(slot), {})[side[0]] = {'text': pk.get('effect') or loc(s), 'icon': pk.get('thumbnail', '')}
+    if t3: b['t3'] = t3
+    t5 = {}
+    for i, s in enumerate(c.get('TranscendSkill5') or []):
+        side = ('light', 'dark')[i]; pk = (perks.get('t5') or {}).get(side) or {}
+        t5[side[0]] = {'text': pk.get('effect') or loc(s), 'icon': pk.get('thumbnail', '')}
+    if t5: b['t5'] = t5
+    return b
+
 def hero_mods(idx, c, tf, skills):
     """Every damage-relevant modifier of one hero, with what it does in engine terms (see hero_mods.py)."""
     fam = {}
@@ -248,13 +275,14 @@ for idx, c in sorted(rb.creatures_by_index.items()):
     if skills:
         cls = rb.get_hero_class_name(c.get('TagType', 0))
         heroes.append({'id': idx, 'name': name, 'class': cls, 'stars': stars, 'skills': skills,
-                       'mods': hero_mods(idx, c, text_files.get(name) or hj, skills)})
+                       'mods': hero_mods(idx, c, text_files.get(name) or hj, skills),
+                       'perks': hero_board(c, text_files.get(name) or hj, cls)})
 
 factors = {str(t): [0] + [r.get(f'Factor{t}', 0) for r in sorted(lvl, key=lambda r: r['Level'])] for t in sorted(used_types)}
 if A.scaling:  # that version's own level scaling (multipliers; ×1000 to match the table's permille)
     sc = json.load(open(A.scaling, encoding='utf-8'))['level_scaling']
     factors = {str(t): [0] + [round(sc[str(t)][str(L)] * 1000) for L in range(1, 201)] for t in sorted(used_types)}
 data = {'source': 'faberuser/kingsraid-table-data decoder' + (', SPRK tables (faberuser/sprk) and text (faberuser/kingsraid-data)' if A.text else ''),
-        'version': A.label, 'factors': factors, 'heroes': heroes}
+        'version': A.label, 'factors': factors, 'perkInfo': PERKINFO, 'heroes': heroes}
 OUT.write_text('window.KR_HEROES=' + json.dumps(data, separators=(',', ':'), ensure_ascii=True) + ';\n', encoding='utf-8')
 print(RECON); print(f'{len(heroes)} heroes, {sum(len(h["skills"]) for h in heroes)} damage skills, factor types {sorted(used_types)}, {OUT.stat().st_size} bytes')

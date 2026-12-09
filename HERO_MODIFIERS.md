@@ -12,6 +12,10 @@ Effects only count on the damage part they belong to. The card highlights effect
 
 **Don't also type these into the Team buffs "Damage dealer" column**, or they count twice. The TM lines tab counts them when "Hero's own buffs" is on.
 
+The perks are laid out like the game's perk screen: one row per tier (1, 2, 3, 5), with each perk's icon and point cost. Click a tile to pick it; Light and Dark of one skill replace each other. A red dot marks perks that change damage, and it turns gold when the perk changes the damage part you picked.
+
+Icons come from faber's [kingsraid-data](https://github.com/faberuser/kingsraid-data) assets, packed into one 64 px sheet per hero in `icons/`. To rebuild them: `python tools/get_icons.py <icon list> <download folder> <scratch folder>`, then `python tools/make_sheets.py <icon list> <download folder> icons`.
+
 ## Where the data comes from
 `tools/hero_mods.py`, run by `tools/extract_heroes.py`, reads the game tables:
 - `CreatureTable`: `TranscendSkill1/2` (T1/T2), `TranscendSkill3` (T3 light/dark per skill), `TranscendSkill5` (T5), `ExtraSkill` (passives).
