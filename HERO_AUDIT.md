@@ -394,3 +394,45 @@ effect kind, a cap; any other effect of the same passive counts once. Gear that 
 
 ### Open questions
 
+## Unique weapons, treasures and soul weapons (fixed 2026-12-09)
+
+Every UW and UT of every hero in the picker was checked against the game's operations, then every soul weapon.
+
+### Fixed
+- **Extra hits (new slot 7).** UW, UT, perk and passive procs ("deals additional P.DMG equal to 400% of ATK") are now parts of their own: 96 parts on 39 heroes. Each names its modifier row. A UW/UT hit takes the ratio of the star picked on that row (5★ while the gear is not owned, so the picker still shows a number). Race-only hits carry their race.
+- **Soul weapon damage (slot 6)** now lists every soul weapon hit. Before, it listed only the stat-based ones (Phillop, Sonia, Shakmeh, Neraxis): 54 heroes have one now.
+- **Soul weapon buffs: a new "Soul weapon" section.** It has one row for the cast and one for each advancement, from SoulWeaponSkillTable (128 rows on 66 heroes). An advancement counts only while the cast row is on. A value an advancement *sets* replaces the cast's value: Kasel's +30% ATK becomes +50%, not +80%. Effects of the skills that charge the SW are rows too (Cleo: +25 DEF Penetration per SW hit, up to 20 stacks).
+- **Race-only effects** now count only against that race: Yanne's SW is +20% DMG taken, or +60% vs Dragons and +40% vs Draconians. Before, all three were added together.
+- **Gear that changes a value another row holds** (ModSkill). It now adds to that effect where the effect counts, with its stacks: Yuria UT3 +25% on S3's M.DMG taken, Seria UT4, Artemia UT4 and T3 S4 light, Xerah UT1, Gremory UT3. It used to count on its own or not at all. Artemia's S4 has four forms with one stack between them, so the add-on is counted once.
+- **Yuria S3** (+30% M.DMG taken) was not a row. It is one now.
+- **Gear that changes only a part** gets a row to set its star:
+  - Cleo UW adds 3–7.5% ATK per Ember stack to S1–S3. The "Target stacks" input shows once the UW is owned.
+  - Chase UT2 sets S2's per-second hit to 40–100% ATK.
+  - Changing a modifier row now updates the picked part's ratio straight away.
+- **Erze UW** sets the cap of the S4 ATK stacks (80–200 by star). Without the UW the stacks count nothing.
+- **Bernheim UT4** raises the Breakdown cap from 50 to 70–100 by star.
+- **Mitra UT2** is now a row: its boss DMG goes on Mitra herself.
+- **Hit counts.** Identical parts in one skill block counted once per attack. Gau S1 and Lucias S3 were double.
+
+### Gear with no row, on purpose
+85 UW/UTs of heroes in the picker change nothing this calculator models: Mana, cooldown, CC, ATK Spd, heal rate, dispels, durations, target count. (Found by a one-off check of every hero's UW/UT text against the rows.) These are damage-related but not modelled:
+- Crit Resistance reduction (Miruru UT1, Rodina UT4, Nia UT1, Ripine UT2): crit is on or off here, there is no crit chance.
+- P.Block (Nyx UT1) and M.Dodge (Shamilla UT1) reduction.
+- Proc chances (Theo UT2/UT4, Zafir UT3, Kirze UT3, Hilda UT1).
+
+### Open questions
+- **Isolet UT4** raises the max stacks of [Explosive Reaction] by 5–10. Do those stacks change damage? The S4 ATK stack (up to 15) is a different count.
+- **Cain S2:** three identical ops are merged to 1 hit per attack. Is that right in game?
+- **Luna:** the distance hit shows its point-blank value.
+- **Variant parts added to existing skills:** Nia S1 6814/6815, Cecilia S1 7018 Crushing Kick, Cain S3 9836, Mitra S4 3546, Talisha S2 9924, Riheet S1 side parts.
+- **Extra-hit DoTs and state procs** are not included in slot 7.
+- **UW hits whose value is the same at every star** show that value; it is not checked against the item text.
+- **Not modelled:**
+  - Requina UT4 and UW ($ByOwnRequinaPoisonAmp)
+  - Ripine UT4 (Otherworldly Curse stacks)
+  - Maya UT2 (Seves' ATK)
+  - Naila UT4 (Guild War only)
+- **Xerah UT1's** second +50% applies only during the S4 state.
+- **Normal attacks.** Skill power aimed at normal attacks is not modelled, because the picker has no normal attacks. Viska S4 is counted under S1. Yanne S3's normal-attack change is not modelled.
+- **Soul weapon durations** are shown per effect. The aura debuffs (Yanne: 1.5 s, refreshed every second) are counted as always up while the SW row is on.
+- **Hidden heroes (not in the picker):** add-ons whose base effect is in no row: Taily 7630:6, May UW 9010:3, Juno T3 S1 light 9419:2.
