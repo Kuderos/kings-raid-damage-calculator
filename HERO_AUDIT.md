@@ -48,8 +48,17 @@ Bleed stack, ×3), Lilia T3 S3 dark (the extra water drop), Gladi UT2, Kirze S3'
 
 - **Dimael S2, two hits:** one on the target (407.4% + 927) and one on the ground area (339.5% + 773). The text gives one.
   If an enemy takes both, the default total is short by the second.
-- **Yanne vs Dragons:** S4 gives +100% DMG to Dragons, and her UT has a Dragon effect too. The calculator has no target
-  race, so it isn't counted; only Dragon raids would use it.
+- **Yanne vs Dragons (added 2026-12-09, Target race on the Damage tab):** her S4 +100% and UT4 +6-15% to Dragons,
+  Neraxis T3 S2 dark (+16%) and his hidden effect (+30%), and her Dragon-only hits (S2 part, T3 S1 dark, UW, S3) now
+  count when the target race is Dragon. Picking a Dragon Raid boss sets it. Open questions:
+  - **How the race bonus stacks.** The tables give "DMG dealt to Dragons" with no hint of where it sits. The
+    calculator adds the race bonuses together and applies them as one separate multiplier (S4 + UT4 = ×2.15), after
+    the boss and non-hero multipliers. If the game adds them into the boss DMG or the non-hero bucket instead, Yanne's
+    Dragon damage here is too high.
+  - **Dragon or Draconian.** Every Dragon op has a Draconian twin. The four Dragon Raid bosses are set to Dragon;
+    which race the game gives each of them isn't in the boss data. Draconian is in the menu in case.
+  - Parts marked "only vs non-Hero" (38 parts, e.g. Cleo S2, Nicky S3) were already counted against every boss and
+    still are.
 
 ## Correctly skipped
 

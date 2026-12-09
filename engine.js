@@ -53,7 +53,7 @@
     // Laudia S3 at Lv100 5★ from the game tables: 30 hits of 34.7% ATK + 12,645. Books give skill power. mod/base/books are the sheet's form, legacy only.
     skill: { name: 'Laudia S3 Dance of the Desert', ratio: 10.41, flat: 379350, mod: 10.41, base: 377408, books: 2.5 },
     hit: { type: 'skill', crit: true, ignoresDef: false, stacks: 1, skillPower: 0, bookPower: .5, skillPowerFlat: 0 },
-    target: { atkLv: 80, defLv: 80, defBuff: 0, pctPen: 0, weakness: 0, tough: 0, critTaken: 0, dmgRed: 0 },
+    target: { atkLv: 80, defLv: 80, defBuff: 0, pctPen: 0, weakness: 0, tough: 0, critTaken: 0, dmgRed: 0, race: '' },
     atk: { base: 24688, uw: 140520, sw: 190422, wRune: .75, a1Line: .32, a1Ench: .04, a1Rune: .11, a2Line: .32, a2Ench: .04, a2Rune: .11,
       ut1: .14, ut2: .14, ut3: .14, ut4: .14, accAtk: 46659, accLine: .32, accEnch: .08, orbLine: .32, orbEnch: .04 },
     crit: { base: .3, wRune: 0, a1Line: 0, a1Ench: .04, a1Rune: 0, a2Line: 0, a2Ench: .04, a2Rune: 0,
@@ -138,6 +138,7 @@
     if (p.dmgRed) { d = fl(d * (1 - p.dmgRed)); push('× (1 − target DMG reduction)', x(1 - p.dmgRed), d); }
     if (p.boss !== 1) { d = fl(d * p.boss); push('× boss DMG', x(p.boss), d); }
     if (p.nonHero !== 1) { d = fl(d * p.nonHero); push('× non-hero DMG', x(p.nonHero), d); }
+    if (p.race && p.race !== 1) { d = fl(d * p.race); push(`× DMG vs ${p.raceName}s`, x(p.race), d); }
     if (p.type === 'aa' && p.aa !== 1) { d = fl(d * p.aa); push('× normal attack DMG', x(p.aa), d); }
     if (p.dmg !== 1) { d = fl(d * p.dmg); push('× %DMG effects', x(p.dmg), d); }
     if (p.extra && p.extra !== 1) { d = fl(d * p.extra); push('× TM bonus', x(p.extra), d); }
@@ -147,6 +148,8 @@
   /* Hero picker: one damage part of a skill at a level and star grade, from the decoded game tables (heroes.js).
      Game: value + floor(floor(F × LevelFactor(type, level) / 1000) × StarFactor / 1000), ratio in permille. */
   /* Hits a part lands: its own count from the skill text (o.n), else the skill's. */
+  /* A part that only hits one race: o.race 'Dragon', or '!Hero' (any non-Hero, so every raid boss). Target race '' = other. */
+  const raceOK = (o, race) => !o || !o.race || (o.race[0] === '!' ? !o.race.slice(1).split('|').includes(race || 'Other') : o.race.split('|').includes(race || ''));
   const partHits = (s, i) => { const o = s.ops[Math.min(+i || 0, s.ops.length - 1)]; return (o && o.n) || s.hits; };
   const stackInfo = (s, o, p) => {
     const selfish = o.st === 'self' || /same (?:target|enemy)/i.test(s.desc || '');
@@ -198,7 +201,7 @@
     }, base);
   }
   function modTotals(D, pick, sel, ctx = {}) {
-    const T = { atk: 0, atkFlat: 0, cdmg: 0, pen: 0, amp: 0, boss: 0, nonHero: 0, weak: 0, shred: 0, flatShred: 0, sp: 0, ign: false, lines: [], partOn: false };
+    const T = { atk: 0, atkFlat: 0, cdmg: 0, pen: 0, amp: 0, boss: 0, nonHero: 0, race: 0, weak: 0, shred: 0, flatShred: 0, sp: 0, ign: false, lines: [], partOn: false };
     const h = D && D.heroes.find(x => x.name === pick.hero), s = h && h.skills.find(x => x.slot === +pick.slot);
     if (!h || !s || !sel || sel.hero !== h.name) return T;
     const part = s.ops[Math.min(+pick.op || 0, s.ops.length - 1)], magic = part.kind === 'magic', enemies = Math.max(1, +sel.enemies || 1);
@@ -217,6 +220,7 @@
         case 'atk': T.atk += v; break; case 'atkFlat': T.atkFlat += v; break; case 'cdmg': T.cdmg += v; break;
         case 'pen': T.pen += v * 1000; break; case 'amp': T.amp += v; break;
         case 'boss': T.boss += v; break; case 'nonHero': T.nonHero += v; break;
+        case 'race': if (e.race === ctx.race) T.race += v; break;  // DMG to one race (Yanne: Dragons), only vs that target
         case 'weak': T.weak += v; break; case 'pweak': if (!magic) T.weak += v; break; case 'mweak': if (magic) T.weak += v; break;
         case 'defDown': if (e.type === 'def' || (e.type === 'mdef') === magic) T.shred += v; break;
         case 'defFlat': if (e.type === 'def' || (e.type === 'mdef') === magic) T.flatShred += v; break;  // flat DEF off the target
@@ -262,7 +266,7 @@
   function compute(S, opt = {}) {
     const r = computeSheet(S, opt);
     if (opt.legacy) return r;
-    const M = opt.heroes && S.mods ? modTotals(opt.heroes, S.pick, S.mods, { atk: r.petAtk }) : null;  // ticked hero modifiers
+    const M = opt.heroes && S.mods ? modTotals(opt.heroes, S.pick, S.mods, { atk: r.petAtk, race: S.target.race || '' }) : null;  // ticked hero modifiers
     if (M) { r.atkBuffPct += M.atk; r.flatBuff += M.atkFlat; r.cdmg += M.cdmg; r.amp += M.amp; r.boss *= 1 + M.boss; r.nonHero *= 1 + M.nonHero; r.mods = M; }
     const T = S.team, H = S.hit, G = S.target, D = S.def;
     const base = {
@@ -270,7 +274,7 @@
       pen: D.pen + S.pet.pen + (M ? M.pen : 0), pctPen: G.pctPen, ignoresDef: H.ignoresDef || !!(M && M.ign), atkLv: G.atkLv, defLv: G.defLv,
       weakness: G.weakness + (M ? M.weak : 0), tough: G.tough, crit: H.crit, critTaken: G.critTaken, type: H.type,
       skillPower: H.skillPower, bookPower: H.bookPower + (M ? M.sp : 0), skillPowerFlat: H.skillPowerFlat, stacks: H.stacks,
-      ignoreDefPow: r.ignoreDef, dotPow: r.cont, amp: r.amp, dmgRed: G.dmgRed, boss: r.boss, nonHero: r.nonHero,
+      ignoreDefPow: r.ignoreDef, dotPow: r.cont, amp: r.amp, dmgRed: G.dmgRed, boss: r.boss, nonHero: r.nonHero, race: M ? 1 + M.race : 1, raceName: G.race,
       aa: S.aa.reduce((m, v) => m * (1 + (+v || 0)), 1) * prod(T.aa), dmg: T.dmg.reduce((m, v) => m * (1 + (+v || 0)), 1) };
     // Battle ATK: base × max(1 + Σ%, 0) + Σflat, with the < −50% softening
     const atkOf = (petAtk, pct, flat) => fl(petAtk * Math.max(1 + soften(pct), 0)) + flat;
@@ -526,6 +530,6 @@
     return sets.map(x => ({ ...x, gain: times.map(t => tmScore(S, r, x.counts, t) - 1) }));
   }
 
-  const api = { compute, defaults, sheetExample, stackInfo, scaleMod, hitDamage, heroSkill, partHits, modTotals, stackCap, defK, soften, FORMULA, TEAM_COLS, TEAM_ROWS, AA_BUFFS, LAVRIL_OPTS, GALG_TIMES, GALG_MIXES, BOSSES, QUIRKS, TM_LINES, tmScore, tmRank, tmSetup, tmCurve, penCurve, shredCurve, aspdCurve };
+  const api = { compute, defaults, sheetExample, stackInfo, scaleMod, hitDamage, heroSkill, partHits, raceOK, modTotals, stackCap, defK, soften, FORMULA, TEAM_COLS, TEAM_ROWS, AA_BUFFS, LAVRIL_OPTS, GALG_TIMES, GALG_MIXES, BOSSES, QUIRKS, TM_LINES, tmScore, tmRank, tmSetup, tmCurve, penCurve, shredCurve, aspdCurve };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.KR = api;
 })(this);
