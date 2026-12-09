@@ -62,7 +62,7 @@ class Mods:
         m = re.match(r'\$ByTargetMpOnTime\((-?\d+)\)', str(v))  # per point of Mana Recovery/Sec (Lilia S4: 1650 = 0.165%)
         if m: return ('perMana', int(m.group(1)) / 1000)
         # By how full the caster's mana bar is: Lilia T5 dark $ByTargetMpRatio2(900) = +90% ATK at full mana (text: +15% per
-        # orb), Hilda S4 $ByTargetMpRatio2(600) = +600 pen at full (text: +100 per orb). Read with 'Mana held, % of max'.
+        # orb), Hilda S4 $ByTargetMpRatio2(600) = +600 pen at full (text: +100 per orb). The bar holds 6 orbs, read as 'Mana orbs held'.
         m = re.match(r'\$ByTargetMpRatio2\((-?\d+)\)$', str(v))
         if m: return ('manaRatio', int(m.group(1)))
         # By HP lost: Chase S4 $ByHpRatioM(1000) = +1% Crit DMG per 1% HP lost. Read with 'HP lost, %'.

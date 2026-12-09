@@ -118,15 +118,12 @@ and `$ByMaxHp2(10)` is 0.1% of Max HP (Isaiah, Shakmeh), so that one is per ten 
 - **Hilda S4** (`$ByTargetMpRatio2(600)`): +600 DEF penetration at full mana, the same way.
 - **Chase S4** (`$ByHpRatioM(1000)`): +1% Crit DMG per 1% HP lost, up to +100%.
 
-The Hero modifiers card gets **Mana held, % of max** and **HP lost, %** fields for these heroes. Left at 0, the
-effects add nothing.
+The Hero modifiers card gets **Mana orbs held (0–6)** and **HP lost, %** fields for these heroes. Left at 0, the
+effects add nothing. The mana bar holds 6 orbs (seen in game, 2026-12-09), so the tables and the text agree: Lilia
++15% ATK per orb, Hilda +100 penetration per orb.
 
 ### Open questions
 
-- **Orbs:** Lilia's text says "+15% per 1 orb of mana", and Hilda's "+100 penetration per 1 orb". The tables give
-  +90% and +600 at full mana, which only matches the text if the bar holds 6 orbs. The calculator follows the tables
-  (a share of the full value). If the bar holds 5 orbs and the effect is per orb, full mana is +75% ATK and +500 pen.
-  Max mana isn't in the decoded tables.
 - **Hilda:** the S4 [Void Frenzy] row also lists the S4 penetration buff. Ticking both counts it twice. Void
   Frenzy fixes penetration at 1000, which isn't modelled.
 - Chase's ATK Spd per HP lost (`$ByHpRatioM(400)`) isn't counted, since the calculator works per hit.
