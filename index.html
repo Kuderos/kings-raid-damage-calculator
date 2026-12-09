@@ -93,6 +93,7 @@ svg text{font:12px Inter,sans-serif;fill:var(--mute);paint-order:stroke;stroke:v
 .step{display:flex;gap:12px;align-items:flex-start}.step h3{margin-top:2px}.step p{font-size:14px}
 .sn{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font:700 15px Cinzel,serif;background:color-mix(in srgb,var(--gold) 18%,transparent);color:var(--gold2)}
 table.xfer td,table.xfer th{white-space:normal;text-align:left;vertical-align:top}code{font:13px ui-monospace,Consolas,monospace;background:var(--field);padding:1px 5px;border-radius:5px}
+.credits{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px 24px}.credits h3{margin-top:4px;font-size:14px;text-transform:none;letter-spacing:0;color:var(--gold2)}
 .flags { margin: 8px 0 0; padding-left: 18px; } .flags li { margin: 2px 0; }
 .pickhead{display:grid;grid-template-columns:150px minmax(0,1fr);gap:14px;align-items:start}
 .pfull{width:100%;max-height:260px;object-fit:contain;filter:drop-shadow(0 6px 10px rgba(0,0,0,.35))}
@@ -127,7 +128,7 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
 <body>
 <header class="top">
   <div class="row">
-    <div><h1>King's Raid Damage Calculator</h1><p>Built on Dunavin's v1.3 sheet, with the game's damage formula from faber's research.</p></div>
+    <div><h1>King's Raid Damage Calculator</h1><p>Built on Rezin's v1.3 sheet, with the game's damage formula from faber's research.</p></div>
     <div class="acts">
       <select id="build" aria-label="Saved builds" style="min-width:170px"></select>
       <button id="saveB">Save build</button><button id="undo" disabled>Undo</button><button id="reset">Reset</button><button id="io">Import / export</button><button id="theme" title="Switch light / dark" aria-label="Switch light or dark theme">◐</button>
@@ -269,17 +270,18 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
     </ul>
   </div>
 
-  <details class="card"><summary><h2>About this calculator</h2></summary>
-    <p>Built on Dunavin's v1.3 sheet. The sheet's hidden "Formula Module" was ported first and checked against the sheet's own results (114 values, all equal); the maths then follows the game client as above.</p>
-    <h3>Game formula changes from the sheet</h3><ul class="q" id="formula"></ul>
-    <h3>Fixed sheet bugs</h3><ul class="q" id="quirks"></ul>
-    <h3>Left out</h3><ul class="q"><li>The hidden WB1 artifact comparison: its damage figures were typed in by hand for one Laudia build, so they can't follow your inputs.</li><li>The unused "%DMG on World Boss" box, which no formula read.</li></ul>
-    <h3>World boss reference</h3><div id="bossRef"></div>
-    <h3>Original changelog</h3>
-    <ul class="q"><li>1.0: full revamp</li><li>1.0.1–1.0.8: Lewisia stacks, Mediana and May ATK buffs, TM and artifact graphs, penetration and DEF calculators, Kasel AA values</li><li>1.1–1.2: sheet reset script, new layout, ATK⇄CDMG comparison</li><li>1.3: 4-man comparison, knights in the skill script</li></ul>
+  <div class="card">
+    <h2>Credits</h2>
+    <div class="credits">
+      <div><h3>faber</h3>
+        <p>Reverse-engineered how King's Raid really calculates damage, straight from the game client: the formula this calculator follows, the DEF and pen curves, and how effects stack. Also decoded the game's tables, skill text, level scaling and art that the hero, boss, perk and icon data here are built from.</p>
+        <p class="note"><a href="https://github.com/faberuser/sprk/blob/main/docs/damage-formula.md">Damage formula</a> · <a href="https://github.com/faberuser/sprk">sprk</a> · <a href="https://github.com/faberuser/kingsraid-data">kingsraid-data</a> · <a href="https://github.com/faberuser/kingsraid-table-data">kingsraid-table-data</a></p></div>
+      <div><h3>Rezin (Dunavin)</h3>
+        <p>Made the King's Raid Damage Calculator v1.3 sheet this calculator grew from: its layout, the support buff calculators (Priscilla, Veronica, Annette, Lavril, Mediana, May), the Galgoria TM and ATK-or-CDMG comparisons, and the example build you see on first load.</p></div>
+    </div>
     <p class="note" id="dataVer"></p>
-    <p class="note">Portraits and icons come from faber's <a href="https://github.com/faberuser/kingsraid-data">kingsraid-data</a>. King's Raid art belongs to Vespa Inc.; this is an unofficial fan tool.</p>
-  </details>
+    <p class="note">King's Raid and its art belong to Vespa Inc. This is an unofficial fan tool.</p>
+  </div>
   </div>
 </section>
 </main>
@@ -562,9 +564,6 @@ $('#ioLoad').onclick = () => { try { const v = JSON.parse($('#ioTxt').value); sn
 const xfer = () => { const d = Math.max(0, +($('#xIn') || {}).value || 0), f = v => full(Math.floor(v));
   $('#xOut').innerHTML = outs([['Velkazar gets (24%)', f(d * .7 * .24), 1], ['Velkazar gets (36%)', f(d * .7 * .36)], ['Casket keeps', f(d * .3)], ['Xanadus gets, before its DEF', f(d * .9 * .03), 1], ['Stone keeps', f(d * .1)]]); };
 document.addEventListener('input', e => { if (e.target.id === 'xIn') xfer(); }); xfer();
-$('#quirks').innerHTML = KR.QUIRKS.map(q => `<li>${esc(q)}</li>`).join('');
-$('#formula').innerHTML = KR.FORMULA.map(q => `<li>${esc(q)}</li>`).join('');
-$('#bossRef').innerHTML = KR.BOSSES.map(b => `<p style="margin:0 0 8px"><b>${esc(b[0])}</b><br><span class="lbl">${esc(b[1])}</span></p>`).join('');
 
 const BD = window.KR_BOSSES;
 const pm = (p, m) => p === m ? (p ? pc(p, 1) : '—') : `P ${pc(p, 1)} / M ${pc(m, 1)}`;
