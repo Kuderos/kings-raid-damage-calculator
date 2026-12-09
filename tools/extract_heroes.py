@@ -8,7 +8,7 @@ Damage value in game (OperationData.GetOperationValue + GetOperationLevelValue):
   value[i] + floor(floor(F * LevelFactor(type, skillLevel) / 1000) * StarFactor(hero, star, transcend) / 1000)
 where ValueFactor = [type0, F0, type1, F1, ...] per value index.
 """
-import sys, json, re
+import sys, json, re, os
 from pathlib import Path
 
 import argparse
@@ -94,6 +94,8 @@ def dot_ops(skill):
         if twin: twin.setdefault('same', []).append(d['op'])  # an identical copy (e.g. one for bosses): perks aimed at it count too
         else: res.append(d)
     return res
+
+BOOK_AUDIT = [] if os.environ.get('KR_BOOK_AUDIT') else None
 
 def books(tiers, skill):
     out = []
@@ -307,6 +309,22 @@ for idx, c in sorted(rb.creatures_by_index.items()):
         late = [o for o in dmg if o.pop('_late', None)]
         dmg = [o for o in dmg if o not in late] + dots + late  # after the direct parts, so saved part indices keep pointing at the same parts
         bk = books(c.get(f'SkillExtend{slot}'), si)
+        # Books per part: each book entry is [skill, part, permille]; part 0 = every part of that skill. A part gets the
+        # largest matching entry in each tier (copies of one effect), and the cumulative total like the skill's list.
+        tiers = [[(int(num(sv(op['Value'][0])) or 0), int(num(sv(op['Value'][1])) or 0), num(sv(op['Value'][2])) or 0)
+                  for op in ops(b) if op['Type'] == BOOK_OP and op.get('Value') and len(op['Value']) > 2]
+                 for b in c.get(f'SkillExtend{slot}') or []]
+        for o in dmg:
+            mine = lambda sk, part: sk == o['skill'] and (part == 0 or part == o['op'] or part in (o.get('same') or []))
+            per = [max([v for sk, part, v in t if mine(sk, part)] or [0]) / 1000 for t in tiers]
+            o['bk'] = [round(sum(per[:i + 1]), 4) for i in range(len(per))]
+        if BOOK_AUDIT is not None:
+            tiers = []
+            for b in c.get(f'SkillExtend{slot}') or []:
+                tiers.append([(int(num(sv(op['Value'][0])) or 0), int(num(sv(op['Value'][1])) or 0), num(sv(op['Value'][2])) or 0)
+                              for op in ops(b) if op['Type'] == BOOK_OP and op.get('Value') and len(op['Value']) > 2])
+            BOOK_AUDIT.append({'hero': name, 'slot': slot, 'si': si, 'family': list(dict.fromkeys(family)), 'tiers': tiers,
+                               'parts': [[o['skill'], o['op'], o['kind'], o.get('dot', 0)] for o in dmg]})
         skills.append({'slot': slot, 'name': sk.get('name', f'S{slot}'), 'hits': hits or 1, **({'hitsUnknown': 1} if not hits and 'times' in desc else {}),
                        'books': [round(sum(bk[:i + 1]), 4) for i in range(len(bk))], 'ops': dmg, 'desc': desc[:600]})
     if skills:
@@ -322,4 +340,6 @@ if A.scaling:  # that version's own level scaling (multipliers; ×1000 to match 
 data = {'source': 'faberuser/kingsraid-table-data decoder' + (', SPRK tables (faberuser/sprk) and text (faberuser/kingsraid-data)' if A.text else ''),
         'version': A.label, 'factors': factors, 'perkInfo': PERKINFO, 'heroes': heroes}
 OUT.write_text('window.KR_HEROES=' + json.dumps(data, separators=(',', ':'), ensure_ascii=True) + ';\n', encoding='utf-8')
-print(RECON); print(f'{len(heroes)} heroes, {sum(len(h["skills"]) for h in heroes)} damage skills, factor types {sorted(used_types)}, {OUT.stat().st_size} bytes')
+print(RECON)
+if BOOK_AUDIT is not None: json.dump(BOOK_AUDIT, open(os.environ['KR_BOOK_AUDIT'], 'w'))
+print(end=''); print(f'{len(heroes)} heroes, {sum(len(h["skills"]) for h in heroes)} damage skills, factor types {sorted(used_types)}, {OUT.stat().st_size} bytes')
