@@ -250,9 +250,15 @@ effect kind, a cap; any other effect of the same passive counts once. Gear that 
   Both come from SetSkill and ChangeStateValue ops 9100184x and 9100484x in the client tables. They count at the
   UT4's star now (`vsFrom` in `STACKS`).
 
+- **Phillop S4 (fixed):**
+  - The row listed as his S4 (skill 645, ATK +0.8%) was his UW's Dragon Rage. The UW row already counts it, so the
+    copy is dropped. The UW now grows by star (0.8–2% a stack, 100 stacks).
+  - His real S4 (skill 640) lowers the target's P.DEF by a flat 15 + level scaling (3,559 at level 100), up to 5
+    stacks. It counts as a new modifier kind, flat DEF off the target, in the "Flat DEF shred" step.
+  - No other hero has a flat enemy DEF reduction in the tables.
+
 ### Open questions
 
-- Phillop S4's table value (ATK 0.8%) doesn't match its text (P.DEF down): left on/off.
 - Rehartna S4 Crit DMG +12% for allies (op 4840:3): switched off in the tables, and nothing found turns it on. Her UT4
   raises its MaxStack to 6 in the client, so it may stack once something enables it.
 
