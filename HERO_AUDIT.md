@@ -13,6 +13,44 @@ but are low priority.
 Fixed in this round, before the audit: flat ATK that grows with level (68 effects, such as Lilia's S4 +41,559),
 and Lilia's S4 +0.165% ATK per point of Mana Recovery/Sec.
 
+## DPS re-audit (70 heroes, 2026-12-09)
+
+Re-ran the dropped-operation recorder and the text check on the 70 shown heroes. Sections A, B and E below are from the
+first audit; the items they list were resolved in later rounds (see "Stat-based ATK", "Who a buff reaches").
+
+**Dropped operations.** 117 damage-related ops for these heroes aren't turned into effects. Nearly all are correct skips:
+
+- Enemy ATK-down debuffs (Artemia, Chrisha, Estelle, Isolet, Kibera, Lorraine, Maria, Talisha, Viska) and an enemy
+  penetration-down (Rebel Clause).
+- "vs Hero" race bonuses: PvP only (Cecilia, Gladi, Kasel, Laudia, Riheet, Seria, Xerah, Artemia, Estelle, Hanus).
+- Stat overrides for attack speed, mana regen and block chance.
+- Ops with no value that only place a **marker state** other skills check for (Arch's Judgement, Kara's KaraTarget,
+  Kasel's KaselKyle, Reina, Talisha, Laudia, Seria, Esker, Kirze, Lilia, Crow, Erze, Cecilia UW, Zafir, Tanya, Veronica).
+  Their texts give no DMG bonus for the mark itself.
+- Gear and perk value-writes on a skill's other forms (Aisha UT2, Rodina UT3 and T3 S1, Veronica UT1/UT3 and T3,
+  Yanne T3 S1): the same row already counts that skill's DMG increase.
+
+**Fixed:**
+
+- **Nia UT2:** the Hunt Marks' P.DMG taken +8-20% by star was lost (the marks sit on S2's passive row, out of reach of
+  the gear's star pass). The UT2 row now carries it.
+- **Maya UW:** "Enemies inflicted with Bleed take 10-25% increased DMG" (`ModDamageByState`, unmapped) was missing. The UW
+  row now carries it, by star.
+- **Viska S1:** S4's Soul-loss hit (52.7% + 85) was listed once per S1 form and summed three times into the whole-skill
+  total. It is now conditional (one fires, and only on a target holding a Soul): tick it to count it.
+- **Dimael S2:** the second hit on the ground area is now left out of the default total (see open questions).
+
+**Text vs table, reviewed:** the 12 parts the page flags ("the SPRK skill text gives ...") are perk or gear hits the base
+text doesn't describe, and they match the perk texts: Maya T3 S3 light (+40% as a 190% hit), Maya T3 S4 light (+20% per
+Bleed stack, ×3), Lilia T3 S3 dark (the extra water drop), Gladi UT2, Kirze S3's Crystal explosion, Viska S1 (S4's hit).
+
+### Open questions
+
+- **Dimael S2, two hits:** one on the target (407.4% + 927) and one on the ground area (339.5% + 773). The text gives one.
+  If an enemy takes both, the default total is short by the second.
+- **Yanne vs Dragons:** S4 gives +100% DMG to Dragons, and her UT has a Dragon effect too. The calculator has no target
+  race, so it isn't counted; only Dragon raids would use it.
+
 ## Correctly skipped
 
 - **Enemy debuffs (34 effects, 21 heroes).** A negative ATK on the target, for example Clause S1's −20% ATK on

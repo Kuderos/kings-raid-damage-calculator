@@ -56,7 +56,11 @@ STAT_DMG = {'MaxHp': 'hp', 'PhysicalDefense': 'pdef', 'MagicalDefense': 'mdef', 
 def stat_term(v):
     m = re.fullmatch(r'\$By(MaxHp|PhysicalDefense|MagicalDefense|Defense)\((\d+)\)', str(v or ''))
     return (STAT_DMG[m.group(1)], int(m.group(2)) / (1 if m.group(1) == 'Defense' else 1000)) if m else None
-STAT_HITS = {('Jane', 2546): 5}  # Jane S4 coffin: 5% of Max HP every sec for 5 sec
+STAT_HITS = {('Jane', 2546): 5}
+# Parts left out of the default whole-skill total (conditional): Viska's S4 Soul-loss hit, listed once per S1 form
+# (4314-4316) though one fires and only on a target with a Soul; Dimael S2's second hit on the ground area (1720:3),
+# which the text doesn't describe (open question).
+COND_PARTS = {('Viska', 4314, 4), ('Viska', 4315, 4), ('Viska', 4316, 4), ('Dimael', 1720, 3)}  # Jane S4 coffin: 5% of Max HP every sec for 5 sec
 FIXED_DMG = {8: 'phys', 9: 'magic'}  # Get*Damage: one fixed amount, here only when it's a stat share
 def damage_ops(skill):
     res = []
@@ -397,6 +401,11 @@ GEAR = {
     'Artemia': {6440: {'stk': {'atkFlat': 10, 'nonHero': 10}, 'label': 'S4 Blessings of Light stacks (normal attacks, S1-S3)'},
                 6444: {'drop': 1}, 6445: {'drop': 1}, 6446: {'drop': 1}},
     'Priscilla': {'t3s2d': {'fx': [{'k': 'weak', 'v': .3, 'dur': 10, 'at': '4400:4'}]}},
+    # Nia UT2: the Hunt Marks' P.DMG taken +8-20% (ModSkillValue on 6820:4 and 6829:4), which the star pass misses because
+    # the marks sit on S2's passive row. Its own effect, so it only counts with the UT2 owned.
+    'Nia': {'ut2': {'addfx': [{'k': 'pweak', 'v': .2, 'vs': [.08, .1, .12, .14, .17, .2], 'dur': 12, 'cond': 'while a state is on', 'at': '91006825:4'}]}},
+    # Maya UW: enemies with Bleed take 10-25% more DMG (ModDamageByState, which hero_mods doesn't map).
+    'Maya': {'uw': {'addfx': [{'k': 'weak', 'v': .25, 'vs': [.1, .12, .14, .17, .21, .25], 'dur': 10, 'cond': 'while a state is on', 'at': '90000145:2'}]}},
 }
 for _h, _r in GEAR.items():
     _t = STACKS.setdefault(_h, {})
@@ -444,6 +453,7 @@ def apply_stacks(name, mods, tf, idx=None):
             if rule.get('_drop_at'):
                 m['fx'] = [e for e in m['fx'] if not any(e['at'].startswith(x) or (e['k'] == 'on' and f"{e.get('skill')}:".startswith(x)) for x in rule['_drop_at'])]
             if rule.get('fx'): m['fx'] = [dict(e) for e in rule['fx']]  # the effects, written out by hand
+            if rule.get('addfx'): m['fx'] = m['fx'] + [dict(e) for e in rule['addfx']]  # effects the tables carry in a form hero_mods skips
             if rule.get('norm'):  # one effect per target part: the plain effect if listed, else what the switch gives
                 tm = {}
                 for e in m['fx']:
@@ -740,6 +750,7 @@ for idx, c in sorted(rb.creatures_by_index.items()):
                     if any(OPN.get(x['Type']) == 'ModSkillEnabled' and [num(sv(v)) for v in (x.get('Value') or [])[:2]] == [o['skill'], o['op']] for x in ops(pid)):
                         o['perk'] = f'T3 S{slot} {side}'; o['cond'] = 1
             if o.get('stat') and (name, o['skill']) in STAT_HITS: o['n'] = STAT_HITS[(name, o['skill'])]
+            if (name, o['skill'], o['op']) in COND_PARTS: o['cond'] = 1
         late = [o for o in dmg if o.pop('_late', None)]
         dmg = [o for o in dmg if o not in late] + dots + late  # after the direct parts, so saved part indices keep pointing at the same parts
         bk = books(c.get(f'SkillExtend{slot}'), si)
