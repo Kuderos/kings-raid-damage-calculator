@@ -145,13 +145,13 @@ Arena (PvP).
 
 ### Open questions
 
-- **Stacking gear multiplies effects that don't stack.** A UW or UT with a stack count but no per-effect caps
-  multiplies every effect by the stack count, and the count defaults to the max. At 5★ and max stacks, for example:
-  Kibera UT1 +5000% skill power, Mitra UT4 +1250% skill power, Rebel Clause UW +2500 penetration, Jane UT3 and
-  Gladi UT4 +500% skill power, Naila UW +500% DMG taken. About 33 rows; each needs its stacking part read from the text.
-- **Values set by perks and gear (SetSkill) are only partly used.** 155 places set a new value for a skill part that
-  another row counts at its base value. Many are covered by star values, but some are not: for example Cain T3 S4
-  light sets boss DMG 50% → 100% and the calculator counts 50%. Needs a pass of its own.
+- **Gear values set on active skill parts:** most now take their star values from the per-star ops. 272 gear effects
+  still have one value at every star; most are fixed in the text too (for example "+50% DMG"), but not all were checked.
+- **Kibera's UW** offers three swords and you pick one. The row counts Night Sky and Veil together, and there's no
+  way yet to pick only one.
+- **Ten effects still marked "skill level"** (Priscilla, Crow, Shamilla, Seria, Lilia, Kara, Glenwys S4) are gated on
+  something other than a gear star; they count as always on.
+- **Erze "[Soaking Blood] per stack":** +25% DMG dealt ×6, which the S4 text doesn't describe.
 - **Nyx's Blade stack cap:** the text doesn't give one, and the state table's MaxStack (1) clearly isn't the count.
   The field accepts any number.
 
@@ -276,6 +276,21 @@ effect kind, a cap; any other effect of the same passive counts once. Gear that 
   - UW: its 12-stack count multiplied the Crit DMG too (+600% at 5★); now Crit DMG counts once and only the missile's
     boss DMG stacks, 1–2.5% by star (30% at 5★ ×12). The missile's duplicate S4 row is dropped.
   - UT2: both of its value ops counted (5.6% a stack, 280% at 50); now 1.6–4% by star, 80–200% at 50.
+- **Whole-roster sweep (2026-12-09):**
+  - **Stacking gear:** 33 UW/UT rows with a stack count multiplied every effect, flat ones too, and the count defaults
+    to the max: Kibera UT1 +5000% skill power, Mitra UT4 +1250%, Rebel Clause UW +2500 penetration, Jane UT3 and
+    Gladi UT4 +500%, Naila UW +500% DMG taken. Each row now says from its text which effect stacks, its cap and its
+    star values (`GEAR` in `tools/extract_heroes.py`).
+  - **Star values from the game data:** a UW/UT has one op per star; 95 gear effects now read their six values from
+    them (Gau UT2 Crit DMG 20–50%, was 50% at any star).
+  - **Effects gated on a gear star:** some passives list six ops, one per UW/UT star, all counted at once and without
+    the gear (Kasel S4 non-hero DMG 30% ×6 = 180%, Frey 200% Crit DMG, Riheet 1800 penetration). Each set is now one
+    effect on the gear row, valued by star.
+  - **One row per effect:** a skill linking another copied its effects, and gear-only passives had rows of their own,
+    so ticking every row counted some buffs two to four times (Theo Crit DMG 820% → 220%, Kara 640% → 220%). Each
+    effect now sits on one row; passives that only a UW/UT turns on stay on that gear row.
+  - **Shared counters:** Artemia's four Blessings of Light rows are one state, capped at 10 (was up to 40). Debuffs
+    switched on per skill or form count once (Priscilla T3 S2 dark 30%, was 120%; Hilda T3 S4 light 2% per Void stack).
 - **Skills switching other skills off (fixed, all heroes):** `EnablePassiveSkill …, False` is now read as "turns off that
   skill's row" instead of "also counts that skill". This removed wrong copies for Kara (−20% ATK on S1–S3) and Chase
   (S2 skill power on four rows). A `SetSkill` to 0 cancels the part it sets.
