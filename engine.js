@@ -237,7 +237,8 @@
       // m.stk: only these effect kinds stack, each up to its cap (gear can raise it); the mod's other effects count once
       const cap = m.stk ? stackCap(h, m, sel) : m.max;
       const times = gear ? (cap ? Math.min(+((sel.k || {})[i] ?? cap), cap) : 1) : (m.stk ? Math.min(n, cap) : n);  // stacking UT: its own stack count
-      const each = e => !m.stk ? times : e.k in m.stk ? Math.min(times, stackCap(h, m, sel, e.k)) : Math.min(times, 1);
+      const each = e => { if (!m.stk) return times; if (!(e.k in m.stk)) return Math.min(times, 1);
+        const c = stackCap(h, m, sel, e.k), t = Math.min(times, c); return m.dblAtMax && t >= c ? t * 2 : t; };  // Glenwys UW: doubled at max
       m.fx.forEach(e => { if (e.off && !enabled.has(e.at)) return; if (e.k === 'on' && inMods.has(e.skill + ':' + e.part)) return apply({ ...e, gives: null }, each(e), star); apply(e, each(e), star); });
       T.lines.push(m.label.split(':')[0] + (gear ? ` ${n - 1}★` : '') + (times > 1 ? ` ×${times}` : ''));
     });

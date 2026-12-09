@@ -234,15 +234,21 @@ STACKS = {
     'Shakmeh': {8024: {'stk': {'pweak': 5}, 'by': [{'src': 'ut2', 'set': [6, 7, 8, 9, 10, 12]}]}},
     'Gremory': {8634: {'stk': {'mweak': 10}}},
     'Lewisia': {3240: {'stk': {'atk': 0}, 'by': [{'src': 'ut4', 'set': [10, 12, 14, 17, 20, 25]}]}},
-    'Jane': {2524: {'stk': {'atk': 8, 'cdmg': 8}}, 'ut2': {'stk': {'atk': 8, 'cdmg': 8}}},
-    'Nyx': {'ut2': {'stk': {'cdmg': 5}}},
-    'Gladi': {'uw': {'stk': {'cdmg': 10}}},
-    'Baudouin': {'uw': {'stk': {'atk': 7}}},
-    'Glenwys': {'uw': {'stk': {'atk': 4, 'cdmg': 4}}},
+    'Jane': {2524: {'stk': {'atk': 8, 'cdmg': 8}}, 'ut2': {'stk': {'atk': 8, 'cdmg': 8}, 'vs': {'cdmg': [.1, .12, .14, .17, .21, .25]}}},
+    'Nyx': {'ut2': {'stk': {'cdmg': 5}, 'vs': {'cdmg': [.1, .12, .14, .17, .21, .25]}}},
+    'Gladi': {'uw': {'stk': {'cdmg': 10}, 'vs': {'cdmg': [.2, .24, .29, .35, .42, .5]}}},
+    'Baudouin': {'uw': {'stk': {'atk': 7}, 'vs': {'atk': _V}}},
     'Kara': {'uw': {'stk': {'atk': 40}, 'by': [{'src': 'uw', 'set': [15, 20, 25, 30, 35, 40]}]},
              'ut3': {'stk': {'defDown': 50}, 'by': [{'src': 'ut3', 'set': [20, 24, 29, 35, 42, 50]}]}},
+    'Zafir': {4610: {'stk': {'cdmg': 18}}},
+    'Naila': {2124: {'stk': {'cdmg': 10}}},
+    'Glenwys': {'uw': {'stk': {'atk': 4, 'cdmg': 4}, 'dbl': 1, 'vs': {'atk': [.01, .012, .014, .017, .02, .025], 'cdmg': [.02, .024, .028, .034, .042, .05]}}, 8710: {'stk': {'pweak': 7}}},
     'Rehartna': {4840: {'stk': {'boss': 3}, 'by': [{'src': 'ut4', 'set': 6}]}},
 }
+
+# Active-skill ops that stack a buff or mark, not listed with the passives: skill id -> op numbers (None = all).
+# Zafir S1 Crit DMG per use; Naila S2 [Wind Reading] Crit DMG on dodge (passive 2124); Glenwys S1 P.DMG taken.
+SKILL_BUFFS = {4610: [3], 2124: None, 8710: [2]}
 
 def apply_stacks(name, mods, tf):
     # gear that only raises a cap has no damage effect of its own, so it isn't listed yet: add it, to set its star
@@ -264,6 +270,7 @@ def apply_stacks(name, mods, tf):
                 m['fx'] = [e for i, e in enumerate(m['fx']) if e['k'] != k or i == first]
             m['stk'] = dict(rule['stk'])
             if rule.get('by'): m['capBy'] = rule['by']
+            if rule.get('dbl'): m['dblAtMax'] = 1  # 'all effects are doubled at max stack'
             caps = [*m['stk'].values()] + [b['add'] + max(m['stk'].values()) for b in rule.get('by', []) if 'add' in b] \
                 + [max(b['set']) if isinstance(b['set'], list) else b['set'] for b in rule.get('by', []) if 'set' in b]
             m['max'] = max(caps)
@@ -346,6 +353,11 @@ def hero_mods(idx, c, tf, skills):
             if mx: mod['max'] = int(mx.group(1))
         mod['label'] = (f'[{stack}] per stack' if stack else f'S{slot} passive effect' if slot else 'Hidden effect') + f' (skill {s})'
         out.append(mod)
+    # stacking buffs and marks that an active skill applies itself, found in the client tables (see STACKS)
+    for s, wanted in SKILL_BUFFS.items():
+        if not slot_of(s) or any(m['label'].endswith(f'(skill {s})') for m in out): continue
+        fx = [e for e in MODS.effects(s, slot_of) if keep(e) and e['k'] != 'extraHit' and (wanted is None or int(e['at'].split(':')[1]) in wanted)]
+        if fx: out.append({'src': 'passive', 'fx': fx, 'label': f'S{slot_of(s)} skill effect (skill {s})'})
     return out
 
 heroes = []
