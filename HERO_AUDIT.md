@@ -86,10 +86,36 @@ part its own books. 364 of 560 part and book combinations changed, for example:
 2026-12-06 tables have +25% on the hit for both, which matches the in-game text. Rebuilding from the client tables
 fixes this; that rebuild also changes Aisha S3 (2 parts), Theo S3 (3 parts) and Lucikiel S2 (2 hits).
 
+## Stat-based ATK (fixed 2026-12-09)
+
+Buffs worth a share of the caster's own stat now count as flat ATK. The scale was checked against the skill text:
+`$ByPhysicalAttack(50)` is 5% of ATK (Frey's T5 dark), `$ByMagicalDefense(500)` is 50% of M.DEF (Ricardo's T5 dark),
+and `$ByMaxHp2(10)` is 0.1% of Max HP (Isaiah, Shakmeh), so that one is per ten thousand.
+
+- **ATK share** (Frey T5 dark 5%, Priscilla S2 15% and T5 dark 3%, Annette S4 5% and 10%, May S1 0.5% and 1%,
+  Hanus S4): worked out from the hero's stat ATK (gear and pet, before battle buffs).
+- **P.DEF, M.DEF and Max HP share** (the class T2 perk **Offensive Guard**, ATK +50% of P.DEF, on 17 heroes; Glenwys
+  T5 dark 8% of P.DEF and M.DEF; Ricardo T5 dark 50% of M.DEF): fields for P.DEF, M.DEF and Max HP appear on the
+  Hero modifiers card for heroes that have one. Left at 0, they add nothing.
+- **Buffs for one other ally** (Fallen Frey T3 S4 dark, "excluding self"; Shakmeh T5 dark; Isaiah S2 [Touch of
+  Embrace]) are shown but not counted for that hero. The tables can't tell these from team buffs, so they are listed
+  from the skill text in `tools/hero_mods.py` (`OTHER_ALLY`).
+
+### Open questions
+
+- **Which ATK the game uses** for `$ByPhysicalAttack`: the stat-page ATK (what the calculator uses) or the battle
+  ATK with buffs. If it's battle ATK, these buffs are a little bigger than shown.
+- **Hanus S4:** the tables have two 5% ATK-share buffs that are always on. The text says "+1% ATK per Ammo, up to 300",
+  which doesn't match. Ticking the passive counts +10% of ATK.
+- **Shakmeh T5 dark:** three buffs of 0.05%, 0.05% and 0.1% under an unnamed condition (20). The text says 0.1%.
+  It's moot for her own damage, since it goes to another ally.
+- **Annette:** her S4 passive rows also list the T5 dark 5% buff, which the S4 skill triggers. Ticking both counts it twice.
+- The ATK or CDMG card doesn't grow these buffs as ATK rises, so for these heroes "more ATK" is a little understated.
+
 ## Suggested order
 
-1. **A, self-buffs only:** treat `$ByPhysicalAttack(n)` on the hero itself as +n/10 % ATK, and add the Lilia
-   Mana-ratio ATK and the Chase missing-HP Crit DMG, each with an input like Mana Recovery/Sec.
+1. **A:** the stat-share buffs are done (see above). Lilia's Mana-ratio ATK, Chase's missing-HP Crit DMG and the
+   hero-specific formulas (Erze, Nyx, Viska, Taily) are still to do.
 2. **B:** check each skill text in the game, then let the confirmed ones count as the hero's own or as team buffs.
 3. **E and G:** list them on the hero's card as "not counted", so nobody is surprised.
 4. Re-run against the SPRK client's newer tables (2026-12-06) and diff.
