@@ -156,14 +156,27 @@
     return { ps: o.ps / 1000, source: o.st, start: Math.max(0, +p.stacks || 0), grow: p.grow == null || p.grow === '' ? selfish : !!+p.grow, growDefault: selfish };
   };
   // stats: the hero's P.DEF, M.DEF and Max HP (the modifier card's fields), for parts worth a share of one (Clause S2)
+  /* A part as the hero's gear changes it. sel = the hero modifier picks (sel.n[i] = star + 1 of row i, 0 = not owned).
+     rs: an extra hit's ratio by the star on its row (xh); 5★ while not owned, so the picker still shows a number.
+     gs: a ratio a gear sets by star, only while that gear is owned (Chase UT2 on S2's per-second hit).
+   psG: a per-stack ratio a gear adds (Cleo UW: +3-7.5% ATK per Ember stack), only while that gear is owned. */
+  function gearPart(h, o, sel = {}) {
+    const n = i => +((sel.n || {})[i]) || 0;
+    let r = o;
+    if (o.rs && o.xh != null) { const k = n(o.xh); r = { ...r, r: o.rs[k ? Math.min(k - 1, 5) : 5] }; }
+    if (o.gs) { const k = n(o.gs.xh); if (k) r = { ...r, r: o.gs.vs[Math.min(k - 1, 5)], rf: null }; }  // a part a gear sets by star (Chase UT2)
+    if (o.psG && h) { const i = h.mods.findIndex(m => m.src === o.psG.src), k = i < 0 ? 0 : n(i);
+      if (k) r = { ...r, ps: o.psG.vs[Math.min(k - 1, 5)], st: o.psG.st }; }
+    return r;
+  }
   function heroSkill(D, p, stats = {}) {
     const h = D.heroes.find(x => x.name === p.hero), s = h && h.skills.find(x => x.slot === +p.slot);
     if (!s) return null;
-    const o = s.ops[Math.min(+p.op || 0, s.ops.length - 1)], L = Math.max(1, Math.min(200, +p.level || 1)), sf = h.stars[Math.max(1, Math.min(5, +p.stars || 5)) - 1];
+    const o = gearPart(h, s.ops[Math.min(+p.op || 0, s.ops.length - 1)], stats), L = Math.max(1, Math.min(200, +p.level || 1)), sf = h.stars[Math.max(1, Math.min(5, +p.stars || 5)) - 1];
     const sc = (v, fac) => !fac ? v : v + fl(fl(fac[1] * (fac[0] === 9999 ? L * 1000 : (D.factors[fac[0]] || [])[L] || 0) / 1000) * sf / 1000);
     // Books are per part in the game tables (part 0 = the whole skill); older data has only the skill's list.
     const hits = Math.max(1, +p.hits || 1), bl = o.bk || s.books, books = +p.book > 0 ? (bl[+p.book - 1] || 0) : 0;
-    const ratio = sc(o.r, o.rf) / 1000, flat = sc(o.f, o.ff) + (o.stat ? fl((o.sr || 0) * (o.stat === 'adef' ? ((+stats.pdef || 0) + (+stats.mdef || 0)) / 2 : +stats[o.stat] || 0)) : 0);
+    const ratio = (o.rs ? o.r : sc(o.r, o.rf)) / 1000, flat = sc(o.f, o.ff) + (o.stat ? fl((o.sr || 0) * (o.stat === 'adef' ? ((+stats.pdef || 0) + (+stats.mdef || 0)) / 2 : +stats[o.stat] || 0)) : 0);
     // Stacking parts: each hit deals (ratio + perStack × stacks on the target). stacks = the count at the first hit;
     // grow = each hit of this part adds one before the next (Laudia's blades). Default grow: the part's own stacks, or
     // skill text about hitting "the same target/enemy".
@@ -214,8 +227,9 @@
     const stk = e => Math.max(0, Math.min(e.cap || 99, +((sel.stk || {})[e.stack]) || 0));  // a hero's own counter (Soul, Blade...)
     const val = (e, star) => e.perStack != null ? e.perStack * stk(e) : e.byStat ? fl(e.r * stat(e.byStat)) : e.manaRatio != null ? e.manaRatio * orbs : e.hpLost != null ? e.hpLost * pct('hpLost') : e.perEnemy != null ? e.perEnemy * enemies : e.perMana != null ? e.perMana * mana : e.vs && star != null ? (e.vs[star] ?? e.v) : scaled(e.v, e.vf);
     const apply = (e, n, star, why) => {
-      if (e.who === 'other') return;  // goes to another ally (see OTHER_ALLY in tools/hero_mods.py)
-      const v = val(e, star) * n;
+      if (e.who === 'other' || e.base) return;  // another ally's (OTHER_ALLY in tools/hero_mods.py); an add-on (counted with its base)
+      if (e.race && e.k !== 'race' && !raceOK(e, ctx.race)) return;  // only against one race (Yanne SW: +60% vs Dragons; 'Hero' = PvP)
+      const v = (val(e, star) + (addAt.get(e.at + '|' + e.k) || 0)) * n * boost(e);
       switch (e.k) {
         case 'atk': T.atk += v; break; case 'atkFlat': T.atkFlat += v; break; case 'cdmg': T.cdmg += v; break;
         case 'pen': T.pen += v * 1000; break; case 'amp': T.amp += v; break;
@@ -234,16 +248,34 @@
     // buff), it counts there, times that mod's stacks; the switch's own copy ('gives') counts only when it doesn't.
     const picked = (m, i) => { const g = (sel.g || {})[m.group]; return g === m.src.slice(-1) || +g === i + 1; };  // 'l'/'d', or the mod's number
     const perk = (m) => { const nm = m.label.split(':')[0]; return ((sel[m.src] || [])).includes(nm) ? 1 : 0; };  // T1/T2: names picked on the board
-    const count = (m, i) => m.group ? (picked(m, i) ? 1 : 0) : /^t[12]$/.test(m.src) ? Math.max(perk(m), +(sel.n || {})[i] || 0) : +(sel.n || {})[i] || 0;
+    const count0 = (m, i) => m.group ? (picked(m, i) ? 1 : 0) : /^t[12]$/.test(m.src) ? Math.max(perk(m), +(sel.n || {})[i] || 0) : +(sel.n || {})[i] || 0;
+    // soul weapon advancements (sw1, sw2) change the cast: they count only while the cast row (sw) is on
+    const swOn = h.mods.some((m, i) => m.src === 'sw' && count0(m, i));
+    const count = (m, i) => /^sw\d$/.test(m.src) && !swOn ? 0 : count0(m, i);
     const enabled = new Set(), inMods = new Set();
     // A ticked mod can also switch another skill off (Hilda [Void Frenzy] turns off her mana penetration), or set a
     // part to 0 (Hilda T3 S4 dark: "the DEF Penetration Boost no longer applies"): those parts then count nowhere.
     // A gear that switches a part on and also sets its value by star (Gau UT2: Crit DMG 20-50%) counts the set value only.
-    const disabled = new Set(), zeroed = new Set(), setAt = new Set();
+    const disabled = new Set(), zeroed = new Set(), setAt = new Set(), setV = new Map();
     h.mods.forEach((m, i) => m.fx.forEach(e => { inMods.add(e.at); if (!count(m, i)) return;
-      if (e.k === 'on') { enabled.add(e.skill + ':' + e.part); if (e.set && e.gives && e.gives.every(g => !g.v)) e.gives.forEach(g => zeroed.add(g.at)); if (e.set) (e.gives || []).forEach(g => setAt.add(g.at + '|' + g.k)); }
+      if (e.k === 'on') { enabled.add(e.skill + ':' + e.part); if (e.set && e.gives && e.gives.every(g => !g.v)) e.gives.forEach(g => zeroed.add(g.at)); if (e.set) (e.gives || []).forEach(g => { setAt.add(g.at + '|' + g.k); setV.set(g.at + '|' + g.k, { g, star: (m.src === 'uw' || /^ut\d/.test(m.src)) ? count(m, i) - 1 : null }); }); }
       if (e.k === 'disable') disabled.add(String(e.skill)); }));
     const gone = e => e.at && (zeroed.has(e.at) || disabled.has(e.at.split(':')[0]));
+    // Skill power aimed at a buff's own operation scales that buff, as the game scales the operation's value:
+    // Epis UT4 "ATK boost +50%" makes her S4 ATK buff ×1.5. (Aimed at a damage part, it is skill power: case 'sp'.)
+    const spAt = new Map();
+    h.mods.forEach((m, i) => { const n = count(m, i); if (!n) return; const gear = m.src === 'uw' || /^ut\d/.test(m.src);
+      const walk = fx => fx.forEach(e => { if (e.k === 'on') { if (enabled.has(e.skill + ':' + e.part) || !e.off) walk(e.gives || []); return; }
+        if (e.k !== 'sp' || e.off || e.v == null) return; const k = e.skill + ':' + e.part;
+        spAt.set(k, (spAt.get(k) || 0) + (e.vs && gear ? (e.vs[n - 1] ?? e.v) : e.v)); });
+      walk(m.fx); });
+    const boost = e => e.at && e.k !== 'sp' && e.k !== 'on' && spAt.has(e.at) ? 1 + spAt.get(e.at) : 1;
+    // A gear that adds to another effect's value (ModSkill: Viska UT2 −20% more M.DEF, Seria UT4 +1.5% per stack) has
+    // base = that effect. The amount joins the base effect wherever it counts: only while it is on, times its stacks.
+    const addAt = new Map();
+    h.mods.forEach((m, i) => { const n = count(m, i); if (!n) return; const gear = m.src === 'uw' || /^ut\d/.test(m.src);
+      m.fx.forEach(e => { if (!e.base || e.v == null) return; const k = e.base + '|' + e.k;
+        addAt.set(k, (addAt.get(k) || 0) + (e.vs && gear ? (e.vs[n - 1] ?? e.v) : e.v)); }); });
     h.mods.forEach((m, i) => {
       const n = count(m, i); if (!n) return;
       const gear = m.src === 'uw' || /^ut\d/.test(m.src), star = gear ? n - 1 : null;
@@ -257,7 +289,10 @@
       // a row offering a choice (Kibera's UW: one of three swords) counts only the chosen option's effects
       const pick = m.choices ? m.choices[+((sel.c || {})[i] ?? m.choice ?? 0)] || m.choices[0] : null;
       const chosen = e => !pick || !m.choices.some(c => c.skills.includes(+e.at.split(':')[0])) || pick.skills.includes(+e.at.split(':')[0]);
-      m.fx.forEach(e => { if ((e.off && !enabled.has(e.at)) || gone(e) || !chosen(e)) return; if (e.k === 'on' && inMods.has(e.skill + ':' + e.part)) return apply({ ...e, gives: null }, each(e), starOf(e)); apply(e, each(e), starOf(e)); });
+      // a value another ticked mod sets (SetSkill: Kasel SW Advancement 1 makes the cast's ATK +30% into +50%) counts at the
+      // set value, where the effect lives (so with its stacks); the setter's own copy then counts nothing
+      m.fx.forEach(e0 => { const sx = e0.k !== 'on' && setV.get(e0.at + '|' + e0.k), e = sx ? { ...e0, v: val(sx.g, sx.star), vs: null, vf: null } : e0;
+        if ((e.off && !enabled.has(e.at)) || gone(e) || !chosen(e)) return; if (e.k === 'on' && inMods.has(e.skill + ':' + e.part)) return apply({ ...e, gives: null }, each(e), starOf(e)); apply(e, each(e), starOf(e)); });
       T.lines.push(m.label.split(':')[0] + (gear ? ` ${n - 1}★` : '') + (pick ? ` (${pick.name.split(':')[0]})` : '') + (times > 1 && (!pick || m.fx.some(e => m.stk && e.k in m.stk && chosen(e))) ? ` ×${times}` : ''));
     });
     return T;
@@ -530,6 +565,6 @@
     return sets.map(x => ({ ...x, gain: times.map(t => tmScore(S, r, x.counts, t) - 1) }));
   }
 
-  const api = { compute, defaults, sheetExample, stackInfo, scaleMod, hitDamage, heroSkill, partHits, raceOK, modTotals, stackCap, defK, soften, FORMULA, TEAM_COLS, TEAM_ROWS, AA_BUFFS, LAVRIL_OPTS, GALG_TIMES, GALG_MIXES, BOSSES, QUIRKS, TM_LINES, tmScore, tmRank, tmSetup, tmCurve, penCurve, shredCurve, aspdCurve };
+  const api = { compute, defaults, sheetExample, stackInfo, scaleMod, hitDamage, heroSkill, gearPart, partHits, raceOK, modTotals, stackCap, defK, soften, FORMULA, TEAM_COLS, TEAM_ROWS, AA_BUFFS, LAVRIL_OPTS, GALG_TIMES, GALG_MIXES, BOSSES, QUIRKS, TM_LINES, tmScore, tmRank, tmSetup, tmCurve, penCurve, shredCurve, aspdCurve };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.KR = api;
 })(this);
