@@ -324,11 +324,11 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
 <div class="toast" id="toast" role="status"></div>
 
 <!-- ?v= makes browsers fetch new scripts after an update (GitHub Pages caches them 10 min): change it whenever a .js file changes -->
-<script src="heroes.js?v=2026-12-09x"></script>
-<script src="icons/index.js?v=2026-12-09x"></script>
-<script src="bosses.js?v=2026-12-09x"></script>
-<script src="engine.js?v=2026-12-09x"></script>
-<script src="ocr/read.js?v=2026-12-09x"></script>
+<script src="heroes.js?v=2026-12-09y"></script>
+<script src="icons/index.js?v=2026-12-09y"></script>
+<script src="bosses.js?v=2026-12-09y"></script>
+<script src="engine.js?v=2026-12-09y"></script>
+<script src="ocr/read.js?v=2026-12-09y"></script>
 <script>
 {
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -338,7 +338,7 @@ const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } cat
 const merge = (d, s) => { if (s == null || (typeof d !== typeof s && !(typeof d === 'boolean' && typeof s === 'number'))) return d; if (Array.isArray(d)) return d.map((v, i) => merge(v, s[i])); if (typeof d === 'object') { for (const k in d) d[k] = merge(d[k], s[k]); return d; } return s; };
 // Saves from before books had their own field kept books inside Skill power.
 function load(v) { const s = merge(KR.defaults(), v); if (v && v.hit && !('bookPower' in v.hit)) s.hit.bookPower = 0; s.tm.pieces = Math.max(1, Math.min(4, Math.round(+s.tm.pieces || 4)));
-  if (v && v.mods) { s.mods.n = { ...(v.mods.n || {}) }; s.mods.g = { ...(v.mods.g || {}) }; s.mods.k = { ...(v.mods.k || {}) }; s.mods.t1 = [...(v.mods.t1 || [])]; s.mods.t2 = [...(v.mods.t2 || [])]; s.mods.stk = { ...(v.mods.stk || {}) }; } return s; }
+  if (v && v.mods) { s.mods.n = { ...(v.mods.n || {}) }; s.mods.g = { ...(v.mods.g || {}) }; s.mods.k = { ...(v.mods.k || {}) }; s.mods.c = { ...(v.mods.c || {}) }; s.mods.t1 = [...(v.mods.t1 || [])]; s.mods.t2 = [...(v.mods.t2 || [])]; s.mods.stk = { ...(v.mods.stk || {}) }; } return s; }
 let S = load(window.claude?.hot?.data?.S || store.get(KEY)), R, hist = [];
 window.claude?.hot?.snapshot?.(() => ({ S }));
 
@@ -439,7 +439,7 @@ function modsCard() {
   const stacksUsed = [...new Map(h.mods.flatMap(m => m.fx).filter(e => e.perStack != null).map(e => [e.stack, e.cap])).entries()];
   if (!S.mods.stk) S.mods.stk = {};
   const statsUsed = ['pdef', 'mdef', 'hp'].filter(k => h.mods.some(m => JSON.stringify(m.fx).includes(`"byStat":"${k}"`) && !JSON.stringify(m.fx).includes('"who":"other"')));
-  S.mods.k = S.mods.k || {}; S.mods.t1 = S.mods.t1 || []; S.mods.t2 = S.mods.t2 || [];
+  S.mods.k = S.mods.k || {}; S.mods.c = S.mods.c || {}; S.mods.t1 = S.mods.t1 || []; S.mods.t2 = S.mods.t2 || [];
   const s = h.skills.find(x => x.slot === +S.pick.slot), part = s && s.ops[Math.min(+S.pick.op || 0, s.ops.length - 1)];
   const hits = e => part && ['sp', 'ign', 'on'].includes(e.k) && e.skill === part.skill && e.part === part.op;
   const other = e => ['sp', 'ign'].includes(e.k) || (e.k === 'on' && !e.gives);
@@ -481,6 +481,7 @@ function modsCard() {
     + `<div class="out" id="modOut"></div>`
     + `<h3>Perks <span class="note" style="font-weight:400">· ${used} points</span></h3>` + board + pickedList
     + (gear.length ? `<h3>Unique weapon and treasures</h3>` + gear.map(x => row(gearIcon(x.m.src) + numSel(x.i, [0, 1, 2, 3, 4, 5, 6], starOpt)
+        + (x.m.choices ? `<select data-p="mods.c.${x.i}" data-k="sel" title="Which one is equipped">${x.m.choices.map((c, k) => `<option value="${k}" ${+(S.mods.c[x.i] ?? x.m.choice ?? 0) === k ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>` : '')
         + (capOf(x) ? `<select data-p="mods.k.${x.i}" data-k="sel" title="Stacks">${Array.from({ length: capOf(x) + 1 }, (_, k) => `<option value="${k}" ${Math.min(+(S.mods.k[x.i] ?? capOf(x)), capOf(x)) === k ? 'selected' : ''}>×${k}</option>`).join('')}</select>` : ''),
         x.m, (+S.mods.n[x.i] || 6) - 1)).join('') : '')
     + (pas.length ? `<h3>Passives, marks and stacks</h3><p class="note" style="margin:0 0 6px">Set how many are active: 0 is off, 1 is on, higher is stacks.</p>` + pas.map(x => row(numSel(x.i, cnt(x), v => v), x.m)).join('') : '')

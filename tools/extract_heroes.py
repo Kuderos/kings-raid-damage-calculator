@@ -314,7 +314,11 @@ GEAR = {
                   'uw': {'norm': 1, 'stk': {'atk': 20, 'sp': 20}}},
     # Kibera UW: Night Sky (normal attacks +20-50%, once) or Veil (ATK and Crit DMG +10-25%, x3); the six per-star rows,
     # the base rows and copies in other rows are dropped. UT1: DMG +50% once, Crit DMG 1-2.5% a hit, x100.
-    'Kibera': {'uw': {'norm': 1, 'stk': {'atk': 3, 'cdmg': 3}, 'vs': {'sp': _P(.2, .24, .29, .35, .42, .5), 'atk': _P(.1, .12, .14, .17, .21, .25), 'cdmg': _P(.1, .12, .14, .17, .21, .25)}},
+    'Kibera': {'uw': {'norm': 1, 'stk': {'atk': 3, 'cdmg': 3},
+                      # you equip one of three swords: Night Sky (skill 7451), Dark Shadow (mana only), Veil (7453)
+                      'choices': [{'name': 'Night Sky: normal attacks +20-50% DMG (not counted: no normal attacks here)', 'skills': [7451]},
+                                  {'name': 'Dark Shadow: Mana recovery (no DMG)', 'skills': []},
+                                  {'name': 'Veil: ATK and Crit DMG +10-25%, x3', 'skills': [7453]}], 'choice': 2, 'vs': {'sp': _P(.2, .24, .29, .35, .42, .5), 'atk': _P(.1, .12, .14, .17, .21, .25), 'cdmg': _P(.1, .12, .14, .17, .21, .25)}},
                **{k: {'drop': 1} for k in (7458, 7459, 7460, 7461, 7462, 7463, 7415)},
                '_stripAt': ['7451', '7453'],
                'ut1': {'norm': 1, 'stk': {'cdmg': 100}, 'vs': {'cdmg': _P(.01, .012, .014, .017, .021, .025)}}},
@@ -386,6 +390,7 @@ def apply_stacks(name, mods, tf):
                     for g in (e.get('gives') or []) if e['k'] == 'on' else []: tm.setdefault(g['at'], dict(g))
                 m['fx'] = [{k: v for k, v in e.items() if k != 'off'} for e in tm.values()]
             if rule.get('nomax'): m.pop('max', None); m.pop('stack', None)
+            if rule.get('choices'): m['choices'] = rule['choices']; m['choice'] = rule.get('choice', 0)  # pick one
         if rule.get('drop'):
             mods[:] = [m for m in mods if m not in hit]; continue
         for m in hit:

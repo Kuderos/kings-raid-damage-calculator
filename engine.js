@@ -86,7 +86,7 @@
     galg: { set: 0, wizSieg: 0, pieces25: 0, atkAura: 0, cdmgAura: 0, time: 210, kind: 'phys' },
     tm: { time: 180, enemies: 1, hp95: 1, mana: .3, skillStacks: 10, battles: 1, pieces: 4, hero: 1, team: 1, skill: 1, aa: 0, dot: 0, ign: 0 },
     pick: { hero: 'Laudia', slot: 3, op: 0, level: 100, stars: 5, book: 3, hits: 30, stacks: 0, grow: '', parts: {} },
-    mods: { hero: '', n: {}, g: {}, k: {}, t1: [], t2: [], enemies: 1, mana: 120, pdef: 0, mdef: 0, hp: 0, manaOrbs: 0, hpLost: 0, stk: {} }  // ticked hero modifiers, see modTotals
+    mods: { hero: '', n: {}, g: {}, k: {}, c: {}, t1: [], t2: [], enemies: 1, mana: 120, pdef: 0, mdef: 0, hp: 0, manaOrbs: 0, hpLost: 0, stk: {} }  // ticked hero modifiers, see modTotals
   });
 
   // A blank sheet for people to fill in: every stat, buff and support value is 0 (×1 for the multiplying rows).
@@ -248,8 +248,11 @@
         const c = stackCap(h, m, sel, e.k), t = Math.min(times, c); return m.dblAtMax && t >= c ? t * 2 : t; };  // Glenwys UW: doubled at max
       // vsFrom: a passive's value picked by another item's star (Reina S4 Crit DMG by her UT4)
       const starOf = e => { if (!e.vsFrom) return star; const gi = h.mods.findIndex(x => x.src === e.vsFrom), g = gi < 0 ? 0 : count(h.mods[gi], gi); return g ? g - 1 : star; };
-      m.fx.forEach(e => { if ((e.off && !enabled.has(e.at)) || gone(e)) return; if (e.k === 'on' && inMods.has(e.skill + ':' + e.part)) return apply({ ...e, gives: null }, each(e), starOf(e)); apply(e, each(e), starOf(e)); });
-      T.lines.push(m.label.split(':')[0] + (gear ? ` ${n - 1}★` : '') + (times > 1 ? ` ×${times}` : ''));
+      // a row offering a choice (Kibera's UW: one of three swords) counts only the chosen option's effects
+      const pick = m.choices ? m.choices[+((sel.c || {})[i] ?? m.choice ?? 0)] || m.choices[0] : null;
+      const chosen = e => !pick || !m.choices.some(c => c.skills.includes(+e.at.split(':')[0])) || pick.skills.includes(+e.at.split(':')[0]);
+      m.fx.forEach(e => { if ((e.off && !enabled.has(e.at)) || gone(e) || !chosen(e)) return; if (e.k === 'on' && inMods.has(e.skill + ':' + e.part)) return apply({ ...e, gives: null }, each(e), starOf(e)); apply(e, each(e), starOf(e)); });
+      T.lines.push(m.label.split(':')[0] + (gear ? ` ${n - 1}★` : '') + (pick ? ` (${pick.name.split(':')[0]})` : '') + (times > 1 && (!pick || m.fx.some(e => m.stk && e.k in m.stk && chosen(e))) ? ` ×${times}` : ''));
     });
     return T;
   }

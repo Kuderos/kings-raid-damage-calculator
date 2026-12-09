@@ -147,8 +147,6 @@ Arena (PvP).
 
 - **Gear values set on active skill parts:** most now take their star values from the per-star ops. 272 gear effects
   still have one value at every star; most are fixed in the text too (for example "+50% DMG"), but not all were checked.
-- **Kibera's UW** offers three swords and you pick one. The row counts Night Sky and Veil together, and there's no
-  way yet to pick only one.
 - **Ten effects still marked "skill level"** (Priscilla, Crow, Shamilla, Seria, Lilia, Kara, Glenwys S4) are gated on
   something other than a gear star; they count as always on.
 - **Erze "[Soaking Blood] per stack":** +25% DMG dealt ×6, which the S4 text doesn't describe.
@@ -289,6 +287,8 @@ effect kind, a cap; any other effect of the same passive counts once. Gear that 
   - **One row per effect:** a skill linking another copied its effects, and gear-only passives had rows of their own,
     so ticking every row counted some buffs two to four times (Theo Crit DMG 820% → 220%, Kara 640% → 220%). Each
     effect now sits on one row; passives that only a UW/UT turns on stay on that gear row.
+  - **Kibera's UW:** you equip one of three swords. The row has a sword picker (default Veil); Night Sky and Veil were
+    counted together before.
   - **Shared counters:** Artemia's four Blessings of Light rows are one state, capped at 10 (was up to 40). Debuffs
     switched on per skill or form count once (Priscilla T3 S2 dark 30%, was 120%; Hilda T3 S4 light 2% per Void stack).
 - **Skills switching other skills off (fixed, all heroes):** `EnablePassiveSkill …, False` is now read as "turns off that
