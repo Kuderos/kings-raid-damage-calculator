@@ -244,6 +244,9 @@ STACKS = {
     'Zafir': {4610: {'stk': {'cdmg': 18}}},
     'Naila': {2124: {'stk': {'cdmg': 10}}},
     'Glenwys': {'uw': {'stk': {'atk': 4, 'cdmg': 4}, 'dbl': 1, 'vs': {'atk': [.01, .012, .014, .017, .02, .025], 'cdmg': [.02, .024, .028, .034, .042, .05]}}, 8710: {'stk': {'pweak': 7}}},
+    # Phillop: S4 lowers P.DEF by a flat amount, 5 stacks. Skill 645 is his UW's Dragon Rage (ATK +0.8-2% by star, 100
+    # stacks), already on the UW row: the copy listed as an S4 passive is dropped so it can't count twice.
+    'Phillop': {640: {'stk': {'defFlat': 5}}, 645: {'drop': 1}, 'uw': {'stk': {'atk': 100}, 'vs': {'atk': [.008, .01, .012, .014, .017, .02]}}},
     'Rehartna': {4840: {'stk': {'boss': 3}, 'by': [{'src': 'ut4', 'set': 6}], 'vs': {'boss': [.03, .036, .043, .052, .062, .075]}, 'vsFrom': 'ut4'}},
 }
 
@@ -262,6 +265,8 @@ def apply_stacks(name, mods, tf):
     for key, rule in (STACKS.get(name) or {}).items():
         hit = [m for m in mods if (m['src'] == key if isinstance(key, str) else m['src'] == 'passive' and m['label'].endswith(f'(skill {key})'))]
         assert hit, (name, key)
+        if rule.get('drop'):
+            mods[:] = [m for m in mods if m not in hit]; continue
         for m in hit:
             for k, vs in (rule.get('vs') or {}).items():
                 for e in m['fx']:

@@ -324,11 +324,11 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
 <div class="toast" id="toast" role="status"></div>
 
 <!-- ?v= makes browsers fetch new scripts after an update (GitHub Pages caches them 10 min): change it whenever a .js file changes -->
-<script src="heroes.js?v=2026-12-09u"></script>
-<script src="icons/index.js?v=2026-12-09u"></script>
-<script src="bosses.js?v=2026-12-09u"></script>
-<script src="engine.js?v=2026-12-09u"></script>
-<script src="ocr/read.js?v=2026-12-09u"></script>
+<script src="heroes.js?v=2026-12-09v"></script>
+<script src="icons/index.js?v=2026-12-09v"></script>
+<script src="bosses.js?v=2026-12-09v"></script>
+<script src="engine.js?v=2026-12-09v"></script>
+<script src="ocr/read.js?v=2026-12-09v"></script>
 <script>
 {
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -416,6 +416,7 @@ const fxText = (e, star) => {
     amp: () => `${p(v)} DMG dealt`, boss: () => `${p(v)} DMG to bosses`, nonHero: () => `${p(v)} DMG to non-hero enemies`,
     weak: () => `target takes ${p(v)} DMG`, pweak: () => `target takes ${p(v)} P.DMG`, mweak: () => `target takes ${p(v)} M.DMG`,
     defDown: () => `target ${({ def: 'DEF', pdef: 'P.DEF', mdef: 'M.DEF' })[e.type]} −${+(v * 100).toFixed(1)}%`,
+    defFlat: () => `target ${({ def: 'DEF', pdef: 'P.DEF', mdef: 'M.DEF' })[e.type]} −${full(v)}`,
     sp: () => `${p(v)} skill power on ${where(e)}`,
     ign: () => `${where(e)} ignores DEF`,
     on: () => e.gives ? e.gives.map(g => fxText(g, star)).join(', ') : `switches on ${where(e)}`,
@@ -575,7 +576,7 @@ function render() {
   R = KR.compute(S, { heroes: HD }); const b = R.buffs; teamExtras();
   const q = HD && KR.heroSkill(HD, S.pick), po = $('#pickOut'), mo = $('#modOut'), HM = R.mods;
   if (mo) mo.innerHTML = HM && HM.lines.length ? `<p class="note" style="grid-column:1/-1;margin:0">Counted: ${esc(HM.lines.map(l => l.replace(/ \(skill \d+\)/, '')).join(', '))}</p>` + outs([['ATK', '+' + pc(HM.atk, 1)], ...(HM.atkFlat ? [['Flat ATK', '+' + full(HM.atkFlat)]] : []), ['Crit DMG', '+' + pc(HM.cdmg, 1)], ['Skill power, this part', '+' + pc(HM.sp, 1)],
-    ['DMG dealt', '+' + pc(HM.amp, 1)], ['Target DEF', '−' + pc(HM.shred, 1)], ['Target takes', '+' + pc(HM.weak, 1)], ['Pen', '+' + Math.round(HM.pen)], ['Ignores DEF', HM.ign ? 'Yes' : 'No']]) : 'Nothing ticked yet.';
+    ['DMG dealt', '+' + pc(HM.amp, 1)], ['Target DEF', '−' + pc(HM.shred, 1)], ...(HM.flatShred ? [['Target DEF, flat', '−' + full(HM.flatShred)]] : []), ['Target takes', '+' + pc(HM.weak, 1)], ['Pen', '+' + Math.round(HM.pen)], ['Ignores DEF', HM.ign ? 'Yes' : 'No']]) : 'Nothing ticked yet.';
   if (po && q) po.innerHTML = outs([[q.byHit ? 'First hit' : 'Per hit', `${+(q.perHit.ratio * 100).toFixed(1)}% + ${full(q.perHit.flat)}`], ['× ' + q.hits + (q.hits > 1 ? ' hits' : ' hit'), `${+(q.ratio * 100).toFixed(1)}% + ${full(q.flat)}`, 1], ['Book skill power', '+' + pc(q.books, 0)]])
     + (q.byHit ? stackTable(q) : '');
   const ws = q && HD ? wholeSkill(q) : null;

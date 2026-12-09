@@ -197,7 +197,7 @@
     }, base);
   }
   function modTotals(D, pick, sel, ctx = {}) {
-    const T = { atk: 0, atkFlat: 0, cdmg: 0, pen: 0, amp: 0, boss: 0, nonHero: 0, weak: 0, shred: 0, sp: 0, ign: false, lines: [], partOn: false };
+    const T = { atk: 0, atkFlat: 0, cdmg: 0, pen: 0, amp: 0, boss: 0, nonHero: 0, weak: 0, shred: 0, flatShred: 0, sp: 0, ign: false, lines: [], partOn: false };
     const h = D && D.heroes.find(x => x.name === pick.hero), s = h && h.skills.find(x => x.slot === +pick.slot);
     if (!h || !s || !sel || sel.hero !== h.name) return T;
     const part = s.ops[Math.min(+pick.op || 0, s.ops.length - 1)], magic = part.kind === 'magic', enemies = Math.max(1, +sel.enemies || 1);
@@ -218,6 +218,7 @@
         case 'boss': T.boss += v; break; case 'nonHero': T.nonHero += v; break;
         case 'weak': T.weak += v; break; case 'pweak': if (!magic) T.weak += v; break; case 'mweak': if (magic) T.weak += v; break;
         case 'defDown': if (e.type === 'def' || (e.type === 'mdef') === magic) T.shred += v; break;
+        case 'defFlat': if (e.type === 'def' || (e.type === 'mdef') === magic) T.flatShred += v; break;  // flat DEF off the target
         case 'sp': if (e.skill === part.skill && isPart(e)) T.sp += v; break;
         case 'ign': if (e.skill === part.skill && isPart(e)) T.ign = true; break;
         case 'on': if (e.skill === part.skill && isPart(e)) T.partOn = true;
@@ -254,7 +255,7 @@
     if (M) { r.atkBuffPct += M.atk; r.flatBuff += M.atkFlat; r.cdmg += M.cdmg; r.amp += M.amp; r.boss *= 1 + M.boss; r.nonHero *= 1 + M.nonHero; r.mods = M; }
     const T = S.team, H = S.hit, G = S.target, D = S.def;
     const base = {
-      ratio: S.skill.ratio, flat: S.skill.flat, targetDef: D.target, defBuff: G.defBuff, shred: r.shredSum + (M ? M.shred : 0), flatShred: D.flat,
+      ratio: S.skill.ratio, flat: S.skill.flat, targetDef: D.target, defBuff: G.defBuff, shred: r.shredSum + (M ? M.shred : 0), flatShred: D.flat + (M ? M.flatShred : 0),
       pen: D.pen + S.pet.pen + (M ? M.pen : 0), pctPen: G.pctPen, ignoresDef: H.ignoresDef || !!(M && M.ign), atkLv: G.atkLv, defLv: G.defLv,
       weakness: G.weakness + (M ? M.weak : 0), tough: G.tough, crit: H.crit, critTaken: G.critTaken, type: H.type,
       skillPower: H.skillPower, bookPower: H.bookPower + (M ? M.sp : 0), skillPowerFlat: H.skillPowerFlat, stacks: H.stacks,

@@ -28,6 +28,7 @@ PERM = 999999
 BUFF = {'ModPowerR': 'atk', 'ModPower': 'atkFlat', 'ModCriticalPower': 'cdmg', 'ModPiercePower': 'pen', 'ModAttackPower': 'amp'}
 WEAK = {'ModWeakness': 'weak', 'ModPhysicalWeakness': 'pweak', 'ModMagicalWeakness': 'mweak'}
 DEFR = {'ModDefenceR': 'def', 'ModPhysicalDefenceR': 'pdef', 'ModMagicalDefenceR': 'mdef'}
+DEFF = {'ModDefence': 'def', 'ModPhysicalDefence': 'pdef', 'ModMagicalDefence': 'mdef'}  # flat DEF, not %
 # Buffs the skill text gives to one OTHER ally, so they never raise this hero's own damage. The target type can't tell
 # these apart from team buffs, so they are listed from the text:
 #   60008541 Fallen Frey T3 S4 dark: "1 ally with the highest ATK excluding self ... 7% of Fallen Frey's ATK"
@@ -150,6 +151,10 @@ class Mods:
                 e = {'k': 'boss', 'who': who, 'v': num(sv[1]) / 1000}
             elif t in WEAK and vals and who == 'enemy' and num(sv[0]):
                 e = {'k': WEAK[t], 'v': num(sv[0]) / 1000}
+            elif t in DEFF and vals and who == 'enemy' and (num(sv[0]) or 0) < 0:
+                # a flat DEF reduction on the target (Phillop S4: P.DEF -15 + level scaling a stack); grows with skill level
+                vf = o.get('ValueFactor') or []
+                e = {'k': 'defFlat', 'type': DEFF[t], 'v': -num(sv[0]), **({'vf': [vf[0], -vf[1]]} if len(vf) > 1 and vf[1] else {})}
             elif t in DEFR and vals and who == 'enemy' and (num(sv[0]) or 0) < 0:
                 e = {'k': 'defDown', 'type': DEFR[t], 'v': -num(sv[0]) / 1000}
             elif t in ('EnablePassiveSkill', 'UseSkill') and sv and only is None:
