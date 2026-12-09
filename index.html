@@ -64,6 +64,7 @@ table{border-collapse:collapse;width:100%;font-size:14px}
 th,td{padding:5px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
 th:first-child,td:first-child{text-align:left}
 th{font-size:12px;color:var(--mute);font-weight:600}
+.team td.ttot{font-weight:600;color:var(--ink);white-space:nowrap;padding-left:10px}
 .team input{min-width:84px;min-height:34px;font-size:14px;padding:4px 6px;text-align:right}
 td.num{font-variant-numeric:tabular-nums}
 .out{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px 12px;margin-top:12px;padding-top:12px;border-top:1px dashed var(--line)}
@@ -287,7 +288,7 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
         <p>Reverse-engineered how King's Raid really calculates damage, straight from the game client: the formula this calculator follows, the DEF and pen curves, and how effects stack. Also decoded the game's tables, skill text, level scaling and art that the hero, boss, perk and icon data here are built from.</p>
         <p class="note"><a href="https://github.com/faberuser/sprk/blob/main/docs/damage-formula.md">Damage formula</a> · <a href="https://github.com/faberuser/sprk">sprk</a> · <a href="https://github.com/faberuser/kingsraid-data">kingsraid-data</a> · <a href="https://github.com/faberuser/kingsraid-table-data">kingsraid-table-data</a></p></div>
       <div><h3>Rezin (Dunavin)</h3>
-        <p>Made the King's Raid Damage Calculator v1.3 sheet this calculator grew from: its layout, the support buff calculators (Priscilla, Veronica, Annette, Lavril, Mediana, May), the Galgoria TM and ATK-or-CDMG comparisons, and the example build you see on first load.</p></div>
+        <p>Made the King's Raid Damage Calculator v1.3 sheet this calculator grew from: its layout, the support buff calculators (Priscilla, Veronica, Annette, Lavril, Mediana, May), the Galgoria TM and ATK-or-CDMG comparisons, and the example build behind “Load Rezin’s sheet example”.</p></div>
     </div>
     <p class="note" id="dataVer"></p>
     <p class="note">King's Raid and its art belong to Vespa Inc. This is an unofficial fan tool.</p>
@@ -305,10 +306,10 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
 <div class="toast" id="toast" role="status"></div>
 
 <!-- ?v= makes browsers fetch new scripts after an update (GitHub Pages caches them 10 min): change it whenever a .js file changes -->
-<script src="heroes.js?v=2026-12-09c"></script>
-<script src="icons/index.js?v=2026-12-09c"></script>
-<script src="bosses.js?v=2026-12-09c"></script>
-<script src="engine.js?v=2026-12-09c"></script>
+<script src="heroes.js?v=2026-12-09d"></script>
+<script src="icons/index.js?v=2026-12-09d"></script>
+<script src="bosses.js?v=2026-12-09d"></script>
+<script src="engine.js?v=2026-12-09d"></script>
 <script>
 {
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -428,7 +429,7 @@ function modsCard() {
   const starOpt = v => v ? (v - 1) + '★' : 'Not owned';
   const cnt = x => { const mx = x.m.max || (x.m.stack ? 10 : 1); return Array.from({ length: mx + 1 }, (_, k) => k); };
   const gearIcon = src => iconImg(`heroes/${h.name}/${src === 'uw' ? 'uw' : 'ut/' + src.slice(2)}.png`, 'picon');
-  return card('Hero modifiers', `<p class="note" style="margin:0 0 8px">Read from the game's tables for ${esc(h.name)}. Highlighted effects change the damage part you picked; greyed ones change other parts. Don't also type these into the Team buffs "Damage dealer" column, or they count twice.</p>`
+  return card('Hero modifiers', `<p class="note" style="margin:0 0 8px">Read from the game's tables for ${esc(h.name)}. Highlighted effects change the damage part you picked; greyed ones change other parts. Don't also type these into the Team buffs "This hero (extra)" column, or they count twice.</p>`
     + `<div class="out" id="modOut"></div>`
     + `<h3>Perks <span class="note" style="font-weight:400">· ${used} points</span></h3>` + board + pickedList
     + (gear.length ? `<h3>Unique weapon and treasures</h3>` + gear.map(x => row(gearIcon(x.m.src) + numSel(x.i, [0, 1, 2, 3, 4, 5, 6], starOpt)
@@ -446,9 +447,27 @@ function applyPick() {
   if (q.dot) { S.hit.type = 'dot'; S.hit.crit = 0; } else if (S.hit.type === 'dot') { S.hit.type = 'skill'; S.hit.crit = 1; }
   for (const [id, v] of [['i-skill-name', S.skill.name], ['i-skill-ratio', +(q.ratio * 100).toFixed(4)], ['i-skill-flat', q.flat], ['i-hit-bookPower', +(q.books * 100).toFixed(4)]]) { const el = document.getElementById(id); if (el && el !== document.activeElement) el.value = v; }
 }
+/* Team buffs table: allies 4-7 (an 8-hero World Boss team) show when asked for or when they hold a value. */
+let showAllAllies = false;
+const teamHas = i => KR.TEAM_ROWS.some(([k, , kind]) => +S.team[k][i] !== (kind === 'mult' ? 1 : 0));
+const teamCols = () => showAllAllies || [4, 5, 6, 7].some(teamHas) ? [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] : [0, 1, 2, 3, 8, 9];
+function teamExtras() {
+  const W = [];
+  KR.TEAM_ROWS.forEach(([k, l, kind]) => {
+    const v = S.team[k].map(x => +x || 0), el = document.getElementById('tt-' + k);
+    if (el) el.textContent = kind === 'mult' ? '×' + +v.reduce((a, b) => a * b, 1).toFixed(3) : kind === 'pct' ? '+' + pc(v.reduce((a, b) => a + b, 0), 0) : full(v.reduce((a, b) => a + b, 0));
+    v.forEach((x, i) => { const who = `${l.replace(' ×', '')} (${KR.TEAM_COLS[i]})`;
+      if (kind === 'mult' && x <= 0) W.push(`${who} is ×${x}: that makes every hit 0. Use 1 for no effect.`);
+      else if (kind === 'mult' && x >= 4) W.push(`${who} is ×${x}. For +${x}%, type ×${+(1 + x / 100).toFixed(4)}.`);
+      else if (kind === 'pct' && Math.abs(x) >= 10) W.push(`${who} is ${pc(x, 0)}. Is that right? (Type 50 for +50%.)`); });
+  });
+  if (R.mods && S.team.atk[0] && R.mods.atk) W.push(`"This hero (extra)" has +${pc(S.team.atk[0], 0)} ATK and Hero modifiers counts +${pc(R.mods.atk, 0)}: make sure they aren’t the same buffs, or they count twice.`);
+  const w = $('#teamWarn'); if (w) w.innerHTML = W.map(x => `<li>${esc(x)}</li>`).join('');
+}
 function buildDamage() {
   const g = (pfx, rows) => rows.map(([k, l, kind]) => f(pfx + '.' + k, l, kind));
-  const T = KR.TEAM_COLS, team = `<div class="scroll"><table class="team"><thead><tr><th></th>${T.map(c => `<th>${c}</th>`).join('')}</tr></thead><tbody>${KR.TEAM_ROWS.map(([k, l, kind]) => `<tr><td>${l}</td>${T.map((_, i) => `<td>${f(`team.${k}.${i}`, '', kind).replace(/<label class="fld">|<\/label>/g, '')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  const T = KR.TEAM_COLS, cols = teamCols(), team = `<div class="scroll"><table class="team"><thead><tr><th></th>${cols.map(i => `<th>${T[i]}</th>`).join('')}<th>Total</th></tr></thead><tbody>${KR.TEAM_ROWS.map(([k, l, kind]) => `<tr><td>${l}</td>${cols.map(i => `<td>${f(`team.${k}.${i}`, '', kind).replace(/<label class="fld">|<\/label>/g, '')}</td>`).join('')}<td class="num ttot" id="tt-${k}"></td></tr>`).join('')}</tbody></table></div>`
+    + `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px"><button data-allies>${cols.includes(4) ? 'Hide allies 4–7' : 'Show allies 4–7 (8-hero World Boss team)'}</button><button data-example>Load Rezin’s sheet example</button></div><ul class="note flags" id="teamWarn"></ul>`;
   $('#dmgIn').innerHTML =
     card('Skill', pickCard() + `<h3>This hit</h3>` + flds(opt('hit.type', 'Hit type', [['skill', 'Skill'], ['aa', 'Normal attack'], ['dot', 'DoT tick']]), yn('hit.crit', 'Crits'), yn('hit.ignoresDef', 'Ignores DEF'), f('hit.stacks', 'Stacks'))
       + (S.hit.type !== 'aa' && S.aa.some(v => +v) ? `<p class="note">${S.aa.filter(v => +v).length} normal attack buff(s) set. They count on normal attacks here and in the TM tab; set Hit type to Normal attack to change them.</p>` : '')
@@ -462,7 +481,7 @@ function buildDamage() {
       + `<h3>Unique treasures, accessory, orb</h3>` + flds(...g('atk', [['ut1', 'UT 1', 'pct'], ['ut2', 'UT 2', 'pct'], ['ut3', 'UT 3', 'pct'], ['ut4', 'UT 4', 'pct'], ['accAtk', 'Accessory ATK'], ['accLine', 'Accessory line', 'pct'], ['accEnch', 'Accessory enchant', 'pct'], ['orbLine', 'Orb line', 'pct'], ['orbEnch', 'Orb enchant', 'pct']])), `<div class="out" id="oAtk"></div>`)
   + card('Hero CDMG', flds(...g('crit', [['base', 'Base CDMG', 'pct'], ['wRune', 'Weapon rune', 'pct'], ['a1Line', 'Primary line', 'pct'], ['a1Ench', 'Primary enchant', 'pct'], ['a1Rune', 'Primary rune', 'pct'], ['a2Line', 'Secondary line', 'pct'], ['a2Ench', 'Secondary enchant', 'pct'], ['a2Rune', 'Secondary rune', 'pct'], ['ut1', 'UT 1', 'pct'], ['ut2', 'UT 2', 'pct'], ['ut3', 'UT 3', 'pct'], ['ut4', 'UT 4', 'pct'], ['accLine', 'Accessory line', 'pct'], ['accEnch', 'Accessory enchant', 'pct'], ['orbLine', 'Orb line', 'pct'], ['orbEnch', 'Orb enchant', 'pct']])))
   + card('Pet, class and guild', flds(f('pet.atk', 'Pet %ATK', 'pct'), f('pet.flat', 'Pet flat ATK'), f('pet.pen', 'Pet penetration'), f('pet.aspd', 'Pet ATK speed'), f('classAtk', 'Class buff %ATK', 'pct'), f('guildAtk', 'Guild buff %ATK', 'pct')))
-  + card('Team buffs', team + `<h3>Artifacts for the 4-man comparison</h3>` + flds(f('art4.atk', 'Artifact %ATK', 'pct'), f('art4.cdmg', 'Artifact %CDMG', 'pct')), flds(f('bossAmp', 'Other AMP', 'pct')) + `<p class="note">Flat ATK, %ATK, %CDMG and AMP add up. Boss and non-hero (×) multiply. %DMG multiplies across heroes and adds within one cell. Ignore DEF counts only on hits that ignore DEF, Continuous DMG only on DoT ticks, Normal AA only on normal attacks.</p>`)
+  + card('Team buffs', team + `<h3>Artifacts for the 4-man comparison</h3>` + flds(f('art4.atk', 'Artifact %ATK', 'pct'), f('art4.cdmg', 'Artifact %CDMG', 'pct')), flds(f('bossAmp', 'Other AMP', 'pct')) + `<p class="note">Each column is one hero’s buffs on this hero; leave a cell at 0 (×1 for × rows) if it gives none. Flat ATK, %ATK, %CDMG and AMP add up. Boss and non-hero (×) multiply. %DMG multiplies across heroes and adds within one cell. Ignore DEF counts only on hits that ignore DEF, Continuous DMG only on DoT ticks, Normal AA only on normal attacks.</p>`)
   + card('Target', flds(f('target.atkLv', 'Your level'), f('target.defLv', 'Target level'), f('def.target', 'Target DEF'), f('target.defBuff', 'Target DEF buffs', 'pct'),
       ...S.def.shred.map((_, i) => f('def.shred.' + i, '%DEF shred ' + (i + 1), 'pct')), f('def.flat', 'Flat DEF shred'), f('def.pen', 'Penetration on sheet'), f('target.pctPen', '%Pen (share of target DEF)', 'pct'),
       f('target.weakness', 'Target weakness', 'pct'), f('target.tough', 'Target tough', 'pct'), f('target.critTaken', 'Target CDMG taken', 'pct'), f('target.dmgRed', 'Target DMG reduction (Def Power)', 'pct')),
@@ -490,7 +509,7 @@ const outs = (rows) => rows.map(([l, v, hi]) => `<div class="${hi ? 'hi' : ''}">
 const COLORS = ['#a3122a', '#e3a012', '#2b6cb0', '#7a5c99', '#2f855a'];
 
 function render() {
-  R = KR.compute(S, { heroes: HD }); const b = R.buffs;
+  R = KR.compute(S, { heroes: HD }); const b = R.buffs; teamExtras();
   const q = HD && KR.heroSkill(HD, S.pick), po = $('#pickOut'), mo = $('#modOut'), HM = R.mods;
   if (mo) mo.innerHTML = HM && HM.lines.length ? `<p class="note" style="grid-column:1/-1;margin:0">Counted: ${esc(HM.lines.map(l => l.replace(/ \(skill \d+\)/, '')).join(', '))}</p>` + outs([['ATK', '+' + pc(HM.atk, 1)], ['Crit DMG', '+' + pc(HM.cdmg, 1)], ['Skill power, this part', '+' + pc(HM.sp, 1)],
     ['DMG dealt', '+' + pc(HM.amp, 1)], ['Target DEF', '−' + pc(HM.shred, 1)], ['Target takes', '+' + pc(HM.weak, 1)], ['Pen', '+' + Math.round(HM.pen)], ['Ignores DEF', HM.ign ? 'Yes' : 'No']]) : 'Nothing ticked yet.';
@@ -537,13 +556,15 @@ document.addEventListener('click', e => {
   if (t.dataset.boss) { snap(); const [, def, red, w] = KR.BOSSES.flatMap(b => b[2])[t.dataset.boss]; S.def.target = def; S.target.dmgRed = red; S.target.weakness = w || 0; save(); buildDamage(); render(); }
   if (t.dataset.hero && HD) { snap(); S.pick.hero = t.dataset.hero; newSkill(true); applyPick(); save(); buildDamage(); render(); toast(t.dataset.hero + ' picked'); }
   if (t.dataset.perk) { snap(); const [g, v] = t.dataset.perk.split(/:(.*)/s); if (g === 't1' || g === 't2') { const L = S.mods[g] = S.mods[g] || []; const at = L.indexOf(v); at < 0 ? L.push(v) : L.splice(at, 1); } else { const cur = S.mods.g[g]; const curSide = cur === 'l' || cur === 'd' ? cur : (+cur && (HD.heroes.find(x => x.name === S.pick.hero).mods[+cur - 1] || {}).src || '').slice(-1); S.mods.g[g] = curSide === v ? '' : v; } save(); buildDamage(); render(); }
+  if ('allies' in t.dataset) { showAllAllies = !teamCols().includes(4); if (!showAllAllies && [4, 5, 6, 7].some(teamHas)) toast('Allies 4–7 have values, so they stay shown.'); buildDamage(); render(); }
+  if ('example' in t.dataset) { snap(); S = KR.sheetExample(); rebuild(); toast('Loaded Rezin’s sheet example. Undo brings yours back.'); }
   if (t.dataset.tmmix) { snap(); const m = MIXES[t.dataset.tmmix][1]; ['skill', 'aa', 'dot', 'ign'].forEach((k, i) => S.tm[k] = m[i]); save(); buildTM(); render(); }
 });
 const rebuild = () => { buildDamage(); buildBuffs(); buildTM(); render(); save(); };
 const THEME_KEY = 'kr-calc-theme', setTheme = t => { if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; };
 setTheme(store.get(THEME_KEY));
 $('#theme').onclick = () => { const dark = document.documentElement.dataset.theme ? document.documentElement.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; const t = dark ? 'light' : 'dark'; setTheme(t); store.set(THEME_KEY, t); };
-$('#reset').onclick = () => { snap(); S = KR.defaults(); rebuild(); toast('Reset to the sheet example. Undo brings yours back.'); };
+$('#reset').onclick = () => { snap(); S = KR.defaults(); rebuild(); toast('Reset to a clean start. Undo brings yours back.'); };
 $('#undo').onclick = () => { if (!hist.length) return; S = load(JSON.parse(hist.pop())); rebuild(); };
 $('#more').onclick = () => { const o = $('#res').classList.toggle('open'); $('#more').setAttribute('aria-expanded', o); };
 
@@ -582,7 +603,7 @@ const MIXES = [['Skill DPS', [1, 0, 0, 0]], ['Normal attacks', [0, 1, 0, 0]], ['
 function buildTM() {
   $('#tmIn').innerHTML = card('The fight', flds(f('tm.time', 'Fight length (sec)'), f('tm.enemies', 'Enemies on the field'), f('tm.battles', 'Battles (waves)'), yn('tm.hp95', 'Hero stays above 95% HP'), f('tm.mana', 'Mana-line uptime', 'pct'), f('tm.skillStacks', 'Skill-use stacks'), sel('tm.pieces', 'TM pieces on this hero', [1, 2, 3, 4], v => String(v)))
       + '<p class="note">Boss DEF, DMG reduction and weakness come from the Damage tab target: pick a boss on the Bosses tab and it carries over.</p>')
-    + card('Buffs to count', flds(yn('tm.hero', 'Hero’s own buffs (Damage dealer column + Hero modifiers card)'), yn('tm.team', 'Supports, artifacts and normal-attack buffs'))
+    + card('Buffs to count', flds(yn('tm.hero', 'Hero’s own buffs (This hero column + Hero modifiers card)'), yn('tm.team', 'Supports, artifacts and normal-attack buffs'))
       + '<p class="note">The more %ATK, %CDMG or AMP the hero already has, the less a TM line of that kind adds. Leave both on to rank for your real team; turn them off to compare lines on gear alone. The Damage tab’s TM column is never counted here: those are the lines being ranked.</p>')
     + card('Rest of the team', flds(opt('galg.set', 'Galgoria set bonus', [['0', 'Off'], ['phys', 'Physical: ATK + DMG, 12.25% → 25%'], ['magic', 'Magic: Crit DMG, 24.5% → 50%']]),
         yn('galg.wizSieg', 'A wizard wears the Siegfried set'), f('galg.pieces25', 'Allies’ 2.5%/200 s pieces'), f('galg.atkAura', 'Allies’ ATK aura pieces (5% each)'), f('galg.cdmgAura', 'Allies’ Crit DMG aura pieces (10% each)'))

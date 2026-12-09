@@ -7,7 +7,8 @@
   const sum = a => Math.round(a.reduce((s, v) => s + (+v || 0), 0) * 1e10) / 1e10; // sheets round sums to 15 digits
   const prod = a => a.reduce((s, v) => s * (v === '' || v == null ? 1 : +v), 1);
 
-  const TEAM_COLS = ['Damage dealer', 'Support 1', 'Support 2', 'Support 3', 'Support 4', 'Support 5', 'Support 6', 'Support 7', 'Artifacts', 'TM'];
+  // Columns 1-3 are a 4-hero party's allies; 4-7 the rest of an 8-hero World Boss team. Indexes stay as in the sheet.
+  const TEAM_COLS = ['This hero (extra)', 'Ally 1', 'Ally 2', 'Ally 3', 'Ally 4', 'Ally 5', 'Ally 6', 'Ally 7', 'Artifacts', 'TM gear'];
   const TEAM_ROWS = [
     ['flat', 'Flat ATK', 'num'], ['atk', '%ATK', 'pct'], ['cdmg', '%CDMG', 'pct'], ['amp', 'AMP', 'pct'],
     ['dmg', '%DMG', 'pct'], ['nonHero', 'Non-hero ×', 'mult'], ['boss', 'Boss DMG ×', 'mult'],
@@ -47,7 +48,8 @@
     ['WB3 Xanadus', 'DEF fixed at 300,000 P / 280,000 M (Resistance of Ancient Species) · Crit Resistance 300 · Crystal MDEF 270,000 / PDEF 298,845 (sheet) · Def Power −6,400 / −8,500 (sheet) → ×7.4 / ×9.5 · Crystal DMG transfer 3%',
       [['WB3 magic', 280000, -6.4, 0], ['WB3 physical', 300000, -8.5, 0]]]];
 
-  const defaults = () => ({
+  // Rezin's v1.3 sheet example: a full World Boss team. The tests check the sheet port against it; "Load sheet example" loads it.
+  const sheetExample = () => ({
     // Laudia S3 at Lv100 5★ from the game tables: 30 hits of 34.7% ATK + 12,645. Books give skill power. mod/base/books are the sheet's form, legacy only.
     skill: { name: 'Laudia S3 Dance of the Desert', ratio: 10.41, flat: 379350, mod: 10.41, base: 377408, books: 2.5 },
     hit: { type: 'skill', crit: true, ignoresDef: false, stacks: 1, skillPower: 0, bookPower: .5, skillPowerFlat: 0 },
@@ -86,6 +88,14 @@
     pick: { hero: 'Laudia', slot: 3, op: 0, level: 100, stars: 5, book: 3, hits: 30 },
     mods: { hero: '', n: {}, g: {}, k: {}, t1: [], t2: [], enemies: 1 }  // ticked hero modifiers, see modTotals
   });
+
+  // A clean start: no team buffs (×1 for the multiplying rows) and no DEF shred, so the result is the hero alone.
+  const defaults = () => {
+    const S = sheetExample();
+    TEAM_ROWS.forEach(([k, , kind]) => { S.team[k] = S.team[k].map(() => kind === 'mult' ? 1 : 0); });
+    S.def.shred = S.def.shred.map(() => 0); S.art4 = { atk: 0, cdmg: 0 };
+    return S;
+  };
 
   const penCurve = p => p <= 450 ? p / 1000 : p <= 1000 ? .45 + ((p - 450) / 100 * (67.5 - 45) / 550) : (900 - 900 * 1e6 / (2 * p * p + 1000 * p + 1e6)) / 1000;
   const shredCurve = s => s <= .5 ? s : -(-1000 + 1e9 / (2 * s * s * 1e6 + 1e6 * s + 1e6)) / 1000;
@@ -448,6 +458,6 @@
     return sets.map(x => ({ ...x, gain: times.map(t => tmScore(S, r, x.counts, t) - 1) }));
   }
 
-  const api = { compute, defaults, hitDamage, heroSkill, partHits, modTotals, defK, soften, FORMULA, TEAM_COLS, TEAM_ROWS, AA_BUFFS, LAVRIL_OPTS, GALG_TIMES, GALG_MIXES, BOSSES, QUIRKS, TM_LINES, tmScore, tmRank, tmSetup, tmCurve, penCurve, shredCurve, aspdCurve };
+  const api = { compute, defaults, sheetExample, hitDamage, heroSkill, partHits, modTotals, defK, soften, FORMULA, TEAM_COLS, TEAM_ROWS, AA_BUFFS, LAVRIL_OPTS, GALG_TIMES, GALG_MIXES, BOSSES, QUIRKS, TM_LINES, tmScore, tmRank, tmSetup, tmCurve, penCurve, shredCurve, aspdCurve };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.KR = api;
 })(this);

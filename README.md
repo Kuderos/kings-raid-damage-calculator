@@ -16,6 +16,15 @@ updated to use the game's damage formula from
 Or download the files and open `index.html` in a browser. Nothing needs to be
 installed. Your settings are saved in your browser.
 
+## Team buffs
+
+The calculator starts clean: no team buffs, no DEF shred, so the number is the hero
+alone. Each column of the **Team buffs** table is one hero's buffs on yours ("This
+hero (extra)" is for your own buffs not already in Hero modifiers). Allies 4–7 for an
+8-hero World Boss team are behind a button. A **Total** column sums each row, and odd
+values (a × of 0 or 20, a % in the thousands) get a warning. **Load Rezin's sheet
+example** fills in the full World Boss team from the original sheet.
+
 ## Bosses tab
 
 The **Bosses** tab lists 46 bosses and 178 stages: World Bosses, Galgoria, Siegfried,
@@ -52,7 +61,7 @@ Ranks every damage-related Technomagic (TM) gear line for your fight and hero, u
 
 - Set the fight: length, enemy count, waves, whether the hero stays above 95% HP, and how many TM pieces the hero wears (up to 4).
 - Set where the hero's damage comes from: skills, normal attacks, continuous damage (DoT), skills that ignore DEF, or a mix.
-- Choose which buffs to count: the hero's own (Damage dealer column and Hero modifiers card) and the supports, artifacts and normal-attack buffs. The more %ATK, %CDMG or AMP is already there, the less a line of that kind adds. The Damage tab's TM column is never counted, since those are the lines being ranked.
+- Choose which buffs to count: the hero's own (This hero column and Hero modifiers card) and the supports, artifacts and normal-attack buffs. The more %ATK, %CDMG or AMP is already there, the less a line of that kind adds. The Damage tab's TM column is never counted, since those are the lines being ranked.
 - Each line shows its average damage gain over the whole fight for 1 piece and for all pieces, plus a suggested best mix.
 - A **Gain over the fight** chart shows the best mix and the top lines at each moment, so you can see where a ramping line (3% every 15 s) passes a flat one. It replaces the old Galgoria TM tab.
 - **Rest of the team** takes what other heroes' TM gear gives this hero (aura pieces, 2.5%/200 s pieces, the Siegfried set and the Galgoria set ramp from the v1.3 sheet).
