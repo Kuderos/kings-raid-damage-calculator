@@ -9,9 +9,11 @@ Rebuild with:
 
 ## What's new in the data
 - **Hit counts** come from the skill text ("over 10 times", "3 * (...)", "(...) * 30"), and per damage part where the text gives one. Gremory S3: 10 hits (was 20).
-- **Ignore-DEF** parts are marked, and picking one switches "Ignores DEF" on (40 parts).
+- **Ignore-DEF** parts are marked, and picking one switches "Ignores DEF" on (42 parts; the flag is read from the combined `A|B|C` flag string, which added Yuria S1's two parts).
 - **Conditional** parts (marks, HP, enemy count…) are marked (119 parts).
 - **Level scaling** (type 5) is SPRK's curve: 29.561 at level 100 (was 29.7), and 98.031 at level 200 (was 59.7).
+- **Damage over time** parts (28, on 21 heroes) come from the Get*DotR operations: ratio per tick, ticks = duration ÷ tick time. Lorraine's S4 Poison: 70% of ATK a tick × 20 ticks. Identical copies of one DoT are merged, keeping the copy's number so perks aimed at it still count. DoTs based on max HP or target HP are left out.
+- **Skill books** no longer count twice: a book has one entry per damage effect it boosts, and those used to be summed. About 90 skills had book II/III/IV at 2× or 3× the book text (Lorraine S4 showed +20/50/100% instead of +10/25/50%); now the largest entry is used.
 - New heroes: Luna and Rodina.
 
 ## Table vs text: how the differences were handled

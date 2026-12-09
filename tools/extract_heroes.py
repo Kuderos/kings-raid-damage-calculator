@@ -26,6 +26,7 @@ sv = rb._resolve_string_pool_value
 hero_name = lambda i: rb.localization.get(f'CREATURE_NAME_{i}', '')
 
 DMG = {10: 'any', 12: 'phys', 14: 'magic', 16: 'state', 17: 'crit'}
+DOT = {21: 'any', 22: 'phys', 23: 'magic'}  # Get*DotR: ratio per tick (permille of ATK); ByMaxHp/ByTargetHp DoTs are not ATK-based, skipped
 BOOK_OP = 194  # ModSkillPowerR: [skillIndex, ?, permille]
 
 star = {}
@@ -45,6 +46,8 @@ def ops(skill):
     return out
 
 used_types = set()
+# Damage flags sit in Value[2] as one 'A|B|C' string; the tables spell it both IgnoreDefence and IgnoreDefense.
+ignores_def = lambda vals: any(f in ('IgnoreDefence', 'IgnoreDefense') for v in vals[2:3] if isinstance(v, str) for f in v.split('|'))
 def damage_ops(skill):
     res = []
     for op in ops(skill):
@@ -58,17 +61,38 @@ def damage_ops(skill):
         for f in (rf, ff):
             if f and f[0] != 9999: used_types.add(f[0])
         d = {'skill': skill, 'op': op['OperationNo'], 'kind': DMG[op['Type']], 'r': ratio, 'rf': rf, 'f': flat or 0, 'ff': ff}
-        if 'IgnoreDefence' in vals[2:]: d['ign'] = 1   # the hit skips DEF (damage flag in the operation's values)
+        if ignores_def(vals): d['ign'] = 1   # the hit skips DEF (damage flag in the operation's values)
         if op.get('ConditionType'): d['cond'] = 1      # only fires while a condition holds (marks, HP, enemy count...)
         if 7 in (op.get('Flags') or []): d['off'] = 1   # OperationFlag.Disabled: off until a perk/UT switches it on
         res.append(d)
     return res
 
+def dot_ops(skill):
+    """Damage over time: ratio per tick, ticks = duration / tick time (permanent auras: ticks unknown, 'perm')."""
+    res = []
+    for op in ops(skill):
+        if op['Type'] not in DOT: continue
+        vals = [sv(v) for v in (op.get('Value') or [])]
+        ratio, flat = num(vals[0] if vals else None), num(vals[1] if len(vals) > 1 else None)
+        if not ratio: continue
+        dur, tick = op.get('DurationMs') or 0, op.get('TickTimeMs') or 0
+        d = {'skill': skill, 'op': op['OperationNo'], 'kind': DOT[op['Type']], 'r': ratio, 'rf': None, 'f': flat or 0, 'ff': None, 'dot': 1, 'tickMs': tick}
+        if tick and 0 < dur < 999999: d['n'] = d['ticks'] = dur // tick
+        else: d['perm'] = 1; d['n'] = 1
+        if ignores_def(vals): d['ign'] = 1
+        if op.get('ConditionType'): d['cond'] = 1
+        if 7 in (op.get('Flags') or []): d['off'] = 1
+        twin = next((x for x in res if (x['r'], x['f'], x.get('n'), x['kind'], x.get('ign')) == (d['r'], d['f'], d.get('n'), d['kind'], d.get('ign'))), None)
+        if twin: twin.setdefault('same', []).append(d['op'])  # an identical copy (e.g. one for bosses): perks aimed at it count too
+        else: res.append(d)
+    return res
+
 def books(tiers, skill):
     out = []
     for b in tiers or []:
-        v = sum(num(sv(op['Value'][2])) or 0 for op in ops(b)
-                if op['Type'] == BOOK_OP and op.get('Value') and len(op['Value']) > 2 and num(sv(op['Value'][0])) == skill)
+        # one entry per operation it boosts ([skill, op, permille]); copies of the same effect each get one, so take the largest, not the sum
+        v = max([num(sv(op['Value'][2])) or 0 for op in ops(b)
+                 if op['Type'] == BOOK_OP and op.get('Value') and len(op['Value']) > 2 and num(sv(op['Value'][0])) == skill] or [0])
         out.append(v / 1000)
     return out
 
@@ -263,11 +287,13 @@ for idx, c in sorted(rb.creatures_by_index.items()):
         family = [si] + [x for x in (c.get('ExtraSkill') or []) + sum([c.get(f'LinkedSkillIndex{k}') or [] for k in range(1, 6)], [])
                          if x // 10 == si // 10 and x != si]
         dmg = [d for s in dict.fromkeys(family) for d in damage_ops(s)]
-        if not dmg: continue
+        dots = [d for s in dict.fromkeys(family) for d in dot_ops(s)]
+        if not dmg and not dots: continue
         sk = (text_files.get(name) or {}).get('skills', {}).get(str(slot)) or hj.get('skills', {}).get(str(slot), {})
         desc = TAGS.sub('', sk.get('description', ''))
         hits = hit_count(desc)
         if text_files: reconcile(dmg, desc)
+        dmg += dots  # after the direct parts, so saved part indices keep pointing at the same parts
         bk = books(c.get(f'SkillExtend{slot}'), si)
         skills.append({'slot': slot, 'name': sk.get('name', f'S{slot}'), 'hits': hits or 1, **({'hitsUnknown': 1} if not hits and 'times' in desc else {}),
                        'books': [round(sum(bk[:i + 1]), 4) for i in range(len(bk))], 'ops': dmg, 'desc': desc[:600]})
