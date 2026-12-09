@@ -205,14 +205,13 @@ def hero_mods(idx, c, tf, skills):
     for k in (1, 2):
         for s in c.get(f'TranscendSkill{k}') or []:
             nm = rb.localization.get(f'SKILL_NAME_{s}', '') or f'T{k} perk'
-            add(f't{k}', f'{nm}: {shared.get(nm) or loc(s)}', [s])
+            add(f't{k}', nm, [s])  # the perk board (hero_board) carries the text
     for i, s in enumerate(c.get('TranscendSkill3') or []):
         slot, side = i // 2 + 1, ('light', 'dark')[i % 2]
-        txt = (((perks.get('t3') or {}).get(str(slot)) or {}).get(side) or {}).get('effect') or loc(s)
-        add(f't3s{slot}{side[0]}', f'T3 S{slot} {side}: {txt}', [s], group=f't3s{slot}')
+        add(f't3s{slot}{side[0]}', f'T3 S{slot} {side}', [s], group=f't3s{slot}')
     for i, s in enumerate(c.get('TranscendSkill5') or []):
         side = ('light', 'dark')[i]
-        add(f't5{side[0]}', f'T5 {side}: {((perks.get("t5") or {}).get(side) or {}).get("effect") or loc(s)}', [s], group='t5')
+        add(f't5{side[0]}', f'T5 {side}', [s], group='t5')
     for e in rb.equips_by_hero.get(idx, []):
         st = e.get('SubType')
         tag = 'uw' if st == 0 and e.get('IsOpenSoulWeapon') else (f'ut{st - 14}' if 15 <= st <= 18 else None)
