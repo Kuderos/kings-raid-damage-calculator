@@ -288,7 +288,7 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
         </ul>
         So the sheet's +640% / +850% have no source in the client: they may be measured in game or set by the server.</li>
       <li><b>Xanadus: when is the 15-second link applied?</b> The tables give the duration but not the trigger.</li>
-      <li><b>Is the Galgoria set ramp right? Mostly.</b> The TM tab's "Galgoria set bonus" (physical ATK + DMG 12.25% → 25%, magic Crit DMG 24.5% → 50%, rising every 5 s) comes from Rezin’s sheet. The game tables have the raid TM 4-piece sets: ATK and DMG +10%, or DMG +10% and Crit DMG +20%, rising +0.3% (Crit DMG +0.6%) a tick. With a tick every 2 s, that is exactly the sheet's 12.25% / 24.5% at 15 s and +0.75% / +1.5% per 5 s. Still open: the tick interval and the caps (blank text parameters in the decoded tables), which raid each set is from, and whether the magic set's DMG +10% → 25% is missing from the sheet's "Magic: Crit DMG" option.</li>
+      <li><b>Galgoria set ramp: answered.</b> The in-game set text: "Increases DMG dealt to enemies by 10% and Crit DMG by 20%. This effect increases DMG dealt to enemies up to max 25%, and Crit DMG up to max 50% over 100 sec." With the set skills' +0.3% / +0.6% a tick, that is a tick every 2 s. The TM tab now follows it, and the magic option counts the DMG part too. The physical set's cap (25%) is assumed the same.</li>
       <li><b>Do "DMG ×3" perks add or multiply?</b> Lorraine’s T3 S4 dark ("Poison DMG ×3 against bosses") is a +200% skill power effect in the tables, so here it adds with her skill books (×3.5 with book IV, not ×4.5).</li>
       <li><b>Laudia S3: does the first blade count 0 stacks or 1?</b> The table deals the damage, then adds the stack, so the first blade gets 0 (23.1%) and the 30th gets 29 (246.4%), 4,042.5% ATK in all on one target. If the game counts the new stack first, every blade gets 7.7% more (4,273.5% in all): set “Target stacks at the first hit” to 1. The stacks last 5 s; whether a long cast lets them drop isn’t in the tables.</li>
       <li><b>Max stacks for stacking parts.</b> The tables give the damage per stack but not every cap (Frost, Blood Curse, Death Mark…). The calculator uses the count you type.</li>
@@ -331,11 +331,11 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
 <div class="toast" id="toast" role="status"></div>
 
 <!-- ?v= makes browsers fetch new scripts after an update (GitHub Pages caches them 10 min): change it whenever a .js file changes -->
-<script src="heroes.js?v=2026-12-10o"></script>
-<script src="icons/index.js?v=2026-12-10o"></script>
-<script src="bosses.js?v=2026-12-10o"></script>
-<script src="engine.js?v=2026-12-10o"></script>
-<script src="ocr/read.js?v=2026-12-10o"></script>
+<script src="heroes.js?v=2026-12-10p"></script>
+<script src="icons/index.js?v=2026-12-10p"></script>
+<script src="bosses.js?v=2026-12-10p"></script>
+<script src="engine.js?v=2026-12-10p"></script>
+<script src="ocr/read.js?v=2026-12-10p"></script>
 <script>
 {
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -797,7 +797,7 @@ function buildTM() {
       + '<p class="note">Boss DEF, DMG reduction and weakness come from the Damage tab target: pick a boss on the Bosses tab and it carries over.</p>')
     + card('Buffs to count', flds(yn('tm.hero', 'Hero’s own buffs (This hero column + Hero modifiers card)'), yn('tm.team', 'Supports, artifacts and normal-attack buffs'))
       + '<p class="note">The more %ATK, %CDMG or AMP the hero already has, the less a TM line of that kind adds. Leave both on to rank for your real team; turn them off to compare lines on gear alone. The Damage tab’s TM column is never counted here: those are the lines being ranked.</p>')
-    + card('Rest of the team', flds(opt('galg.set', 'Galgoria set bonus', [['0', 'Off'], ['phys', 'Physical: ATK + DMG, 12.25% → 25%'], ['magic', 'Magic: Crit DMG, 24.5% → 50%']]),
+    + card('Rest of the team', flds(opt('galg.set', 'Galgoria set bonus', [['0', 'Off'], ['phys', 'Physical: ATK + DMG, 10% → 25% over 100 s'], ['magic', 'Magic: DMG 10% → 25% + Crit DMG 20% → 50% over 100 s']]),
         yn('galg.wizSieg', 'A wizard wears the Siegfried set'), f('galg.pieces25', 'Allies’ 2.5%/200 s pieces'), f('galg.atkAura', 'Allies’ ATK aura pieces (5% each)'), f('galg.cdmgAura', 'Allies’ Crit DMG aura pieces (10% each)'))
       + '<p class="note">Buffs other heroes’ TM gear gives this hero. They change how much each line adds; they are never ranked. The set ramps (+0.75% or +1.5% every 5 s from 15 s) come from Rezin’s v1.3 sheet and aren’t confirmed in the game files.</p>')
     + card('Where this hero’s damage comes from', '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">' + MIXES.map(([n], i) => `<button data-tmmix="${i}">${n}</button>`).join('') + '</div>'

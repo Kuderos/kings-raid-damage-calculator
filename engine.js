@@ -341,13 +341,13 @@
     const Gl = S.galg, cdNoTM = r.gearCdmg + sum(T.cdmg.slice(0, 9)) + r.buffs.lavril.s2;
     r.galg = { phys: [], magic: [] };
     GALG_TIMES.forEach((t, i) => {
-      const g = Math.min(.1225 + .0075 * (t - 15) / 5, .25), wz = Math.min(.245 + .015 * (t - 15) / 5, .5);
+      const { g, wz } = galgRamp(t);
       const sieg = t <= 25 ? .02 : .04, pieces = t <= 200 ? Gl.pieces25 * .025 : 0;
       const f = (atkAdd, cdAdd, mix, dmgAdd) => hitDamage({ ...base,
         atk: atkOf(r.petAtk, r.atkBuffPct + atkAdd + Gl.atkAura * .05, r.flatBuff), cdmg: cdNoTM + cdAdd + Gl.cdmgAura * .1,
         extra: 1 + GALG_TABLE[mix][i] + dmgAdd + Gl.wizSieg * sieg + pieces }).total;
       r.galg.phys.push(GALG_TABLE.map((_, m) => f(g, 0, m, g)));
-      r.galg.magic.push(GALG_TABLE.map((_, m) => f(0, wz, m, 0)));
+      r.galg.magic.push(GALG_TABLE.map((_, m) => f(0, wz, m, g)));  // the magic set: Crit DMG and DMG dealt (in-game text)
     });
     return r;
   }
@@ -450,13 +450,13 @@
       : r.gearCdmg + sum(T.cdmg.slice(0, 9)) + r.buffs.lavril.s2;
     const out = { phys: [], magic: [] };
     GALG_TIMES.forEach((t, i) => {
-      const g = Math.min(.1225 + .0075 * (t - 15) / 5, .25), wz = Math.min(.245 + .015 * (t - 15) / 5, .5);
+      const { g, wz } = legacy ? { g: Math.min(.1225 + .0075 * (t - 15) / 5, .25), wz: Math.min(.245 + .015 * (t - 15) / 5, .5) } : galgRamp(t);
       const sieg = t <= 25 ? .02 : .04, pieces = t <= 200 ? G.pieces25 * .025 : 0;
       const f = (atkAdd, cdAdd, mix, dmgAdd) => fl(((r.petAtk * (1 + r.atkBuffPct + atkAdd + G.atkAura * .05) + r.flatBuff) * sk.mod + sk.base) * sk.books
         * (2 + cdNoTM + cdAdd + G.cdmgAura * .1) * (1 + r.amp) * r.boss * r.nonHero
         * (r.dmg + GALG_TABLE[mix][i] + dmgAdd + G.wizSieg * sieg + pieces) * r.ignoreDef * r.cont * r.aa);
       out.phys.push(GALG_TABLE.map((_, m) => f(g, 0, m, g)));
-      out.magic.push(GALG_TABLE.map((_, m) => f(0, wz, m, legacy ? g : 0)));
+      out.magic.push(GALG_TABLE.map((_, m) => f(0, wz, m, g)));
     });
     return out;
   }
@@ -465,7 +465,7 @@
     'Normal AA: the sheet multiplied only the TM column of the “Normal AA” row; every column now counts.',
     'Galgoria comparison: the sheet left your gear CDMG and Support 7 out of the CDMG total and added Lavril’s S2 buff on top; it now uses the main calculator’s CDMG plus Lavril’s S2 buff from the Support buffs tab.',
     'ATK ⇄ CDMG comparison: the three rows all used your current numbers, so they never differed; each scenario now has its own %ATK and %CDMG change.',
-    'Wizard / Mechanic Galgoria: the sheet also gave magic classes the physical 4-set %DMG bonus; they now get only the CDMG bonus.'];
+    'Galgoria set ramp: the sheet held the 4-set bonus at its 15 s value before 15 s and rose in 5 s steps; it now follows the game: from +10% (Crit DMG +20%) at the start, +0.3% (+0.6%) every 2 s, max 25% (50%) at 100 s.'];
 
   // How the game formula (faber's sprk research) differs from the sheet's
   const FORMULA = [
@@ -507,14 +507,19 @@
     { id: 27, name: 'Crit DMG of all allies +10% (aura)', stat: 'cdmg', v: .1, team: 1, note: 'Shown for this hero; every ally gets it.' }];
   const TM_TYPES = [['skill', 'skill', false], ['aa', 'aa', false], ['dot', 'dot', false], ['ign', 'skill', true]];
 
+  // The raid TM 4-piece set at time t (sec), from the in-game text ("Increases DMG dealt to enemies by 10% and Crit DMG by 20%.
+  // This effect increases DMG dealt to enemies up to max 25%, and Crit DMG up to max 50% over 100 sec") and the set skills
+  // (8100510/8100610: +0.3% DMG and +0.6% Crit DMG a tick, so a tick every 2 s). The physical set (8100310/8100410) gives
+  // ATK and DMG +10%, +0.3% a tick: its max (25%) is assumed the same, as in the v1.3 sheet.
+  function galgRamp(t) { const k = Math.floor(Math.max(0, t) / 2); return { g: Math.min(.1 + .003 * k, .25), wz: Math.min(.2 + .006 * k, .5) }; }
   // Bonuses from the rest of the team and the raid set, at time t (sec). From the v1.3 sheet's Galgoria tab. The ramping set
   // bonus matches the raid TM 4-piece sets in the client tables (skills 8100310/8100410: ATK and DMG +10%, +0.3% a tick;
   // 8100510/8100610: DMG +10% and Crit DMG +20%, +0.3%/+0.6% a tick) if a tick comes every 2 s: 10% + 7.5 x 0.3% = 12.25%
   // at 15 s. The tick interval and the caps are text parameters the decoded tables leave blank (see Open questions).
   function tmTeamAt(S, t) {
-    const G = S.galg || {}, a = { atk: .05 * (+G.atkAura || 0), cdmg: .1 * (+G.cdmgAura || 0), amp: 0 };
-    if (G.set === 'phys') { const g = Math.min(.1225 + .0075 * Math.floor((t - 15) / 5), .25); a.atk += Math.max(g, .1225); a.amp += Math.max(g, .1225); }
-    if (G.set === 'magic') a.cdmg += Math.max(Math.min(.245 + .015 * Math.floor((t - 15) / 5), .5), .245);
+    const G = S.galg || {}, a = { atk: .05 * (+G.atkAura || 0), cdmg: .1 * (+G.cdmgAura || 0), amp: 0 }, { g, wz } = galgRamp(t);
+    if (G.set === 'phys') { a.atk += g; a.amp += g; }
+    if (G.set === 'magic') { a.cdmg += wz; a.amp += g; }
     if (+G.wizSieg) a.amp += t <= 25 ? .02 : .04;
     if (t <= 200) a.amp += .025 * (+G.pieces25 || 0);
     return a;
