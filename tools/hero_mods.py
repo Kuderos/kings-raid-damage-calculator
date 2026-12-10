@@ -25,7 +25,9 @@ COND = {4: 'HP ratio', 5: 'HP above', 6: 'HP at or above', 7: 'HP below', 8: 'HP
 ALLY = {5, 7, 8, 10, 11, 13, 14, 16, 17, 19, 20, 22, 23, 25, 26, 28, 29, 31, 32, 34, 39, 40, 42, 43, 45, 48, 49}
 ENEMY = {6, 9, 12, 15, 18, 21, 24, 27, 30, 33, 41, 44, 46, 47}
 PERM = 999999
-BUFF = {'ModPowerR': 'atk', 'ModPower': 'atkFlat', 'ModCriticalPower': 'cdmg', 'ModPiercePower': 'pen', 'ModAttackPower': 'amp'}
+BUFF = {'ModPowerR': 'atk', 'ModPower': 'atkFlat', 'ModCriticalPower': 'cdmg', 'ModPiercePower': 'pen', 'ModAttackPower': 'amp',
+        # P./M. DEF penetration (Epis S3 M.Pen 300, T3 S3 dark 500): counted as penetration; the hero deals that type
+        'ModPhysicalPiercePower': 'pen', 'ModMagicalPiercePower': 'pen'}
 WEAK = {'ModWeakness': 'weak', 'ModPhysicalWeakness': 'pweak', 'ModMagicalWeakness': 'mweak'}
 DEFR = {'ModDefenceR': 'def', 'ModPhysicalDefenceR': 'pdef', 'ModMagicalDefenceR': 'mdef'}
 DEFF = {'ModDefence': 'def', 'ModPhysicalDefence': 'pdef', 'ModMagicalDefence': 'mdef'}  # flat DEF, not %
@@ -53,6 +55,16 @@ WHO_FROM_TEXT = {
     (6829, 4): 'enemy',    # Nia S2 [Enhanced Hunt Mark]: enemies "take 40% increased P.DMG"
     (8046, 1): 'enemy',    # Shakmeh S3: "increase P.DMG the targets take by 20%"
     (6637, 1): 'enemy',    # Shea T3 S3 dark: "All enemies take 15% more DMG"
+    # 2026-12-10, buffs under a parent op (Target/Parent of a self skill), checked against the text:
+    (3520, 5): 'self',     # Mitra T3 S2 dark: "Increases Crit DMG by 50% for the duration of Skill"
+    (7020, 5): 'self',     # Cecilia T3 S2 light: "Increases DMG to Non-Hero enemies by 20% for the duration of Skill"
+    (93004600, 3): 'self', # Zafir SW Advancement 1: "Increases DEF Penetration of self by 500"
+    (93008111, 2): 'enemy',  # Hilda SW Advancement 1: "reduces DEF of all enemies by 30%"
+    (10134, 1): 'team',    # Estelle T3 S3 light: "melee Heroes' DMG dealt to Non-Hero enemies by 15%"
+    (10135, 1): 'team',    # Estelle T3 S3 dark: "ranged Heroes' DMG dealt to Non-Hero enemies by 15%"
+    (7744, 4): 'self',     # Xerah [Darkness Awakened]: DMG to Non-Hero enemies +50% (T3 S4 light: 100%)
+    (7520, 3): 'self',     # Dakaris S2: "increasing ATK by 387 + ..." (his own heal-over-time target is himself)
+    (1820, 1): 'self',     # Reina S2: "increases ATK by 171 + ... for 20 sec"
 }
 DMG_OPS = {'GetPhysicalDamageR', 'GetMagicalDamageR', 'GetDamageR', 'GetStateDamageR', 'GetPhysicalDotR', 'GetMagicalDotR'}
 
@@ -185,9 +197,12 @@ class Mods:
                 # switches another passive OFF (Hilda [Void Frenzy] turns off her mana-based penetration): never read its effects in
                 linked = int(num(sv[0]) or 0)
                 if linked: e = {'k': 'disable', 'skill': linked}
-            elif t in ('EnablePassiveSkill', 'UseSkill', 'UsePassiveSkill') and sv and only is None:
+            elif t in ('EnablePassiveSkill', 'UseSkill', 'UsePassiveSkill') and sv:
+                # also when a switch turns this part on (Lorraine SW Advancement 2: the part fires 93001312, M.DEF -25%)
                 # the effect lives in another skill (many UTs and perks work this way): read that skill too
                 linked = int(num(sv[0]) or 0)
+                # a hero skill that fires a perk or gear skill (Annette S4 -> T5 dark 60003451): that perk's row counts it
+                if linked >= 60000000 > skill: continue
                 if linked and linked not in seen and len(seen) < 8:
                     for g in self.effects(linked, slot_of, seen=seen):
                         if o['ConditionType'] and 'cond' not in g: g['cond'] = COND.get(o['ConditionType'], f'condition {o["ConditionType"]}')

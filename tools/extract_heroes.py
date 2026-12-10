@@ -292,12 +292,20 @@ def hero_board(c, tf, cls):
 # by = gear that changes the cap: set = the new cap (a list = by the gear's star, 0★..5★), add = extra stacks.
 # vs = star values the tables lack (from the item's text); vsFrom = the gear whose star picks them (Reina, Rehartna UT4:
 # SetSkill on the S4 part in the client tables). The Lilia UT3 cap of 30 is from the user (not in the text).
+# Effects the parser can't read from an op's form, written out from the text and the op (checked 2026-12-10):
+#   Veronica T3 S3 dark 60009231: SetSkill 9230:3 'Type' ModWeakness, "Target takes increased M.DMG and P.DMG": her S3
+#   debuff (M.DMG taken +30%, 10 s, on the S3 skill row) becomes all DMG taken; the P.DMG half is added here.
+HAND_FX = {('Veronica', 't3s3d'): [{'k': 'pweak', 'v': 0.3, 'dur': 10, 'at': '60009231:1'}]}
+# Skill rows (a skill's own buffs) that stack, from the skill text: Talisha S3 "ATK by 5% ... stacked up to max 10 times"
+SKILL_STK = {('Talisha', 3): {'atk': 10}}
 _V = [0.02, 0.024, 0.029, 0.035, 0.042, 0.05]
 STACKS = {
     'Laudia': {5840: {'stk': {'pen': 10}, 'by': [{'src': 'uw', 'set': [14, 15, 16, 17, 18, 20]}]}},
     'Lilia': {'ut3': {'stk': {'cdmg': 30}, 'vs': {'cdmg': _V}, 'one': ['cdmg']}},
     'Gau': {540: {'stk': {'atkFlat': 20, 'nonHero': 20}, 'by': [{'src': 'ut4', 'set': 30}]}},
-    'Selene': {1020: {'stk': {'atkFlat': 3}}},
+    'Selene': {1020: {'stk': {'atkFlat': 3}, 'by': [{'src': 't3s4l', 'set': 5}]}},  # T3 S4 light: max 5
+    'Roi': {'t3s1d': {'strip': ['pweak']}},
+    'Xerah': {7744: {'label': '[Darkness Awakened] state', 'nomax': 1}},  # on for 10 s after 4 [Darkness]; not per stack  # T3 S1 dark only adds hits: its P.DMG taken is S1's own, on S1's skill row
     'Reina': {1840: {'stk': {'atkFlat': 8, 'cdmg': 8}, 'by': [{'src': 'ut4', 'add': 2}], 'vs': {'cdmg': _V}, 'vsFrom': 'ut4'}, 'uw': {'stk': {'cdmg': 5}}},
     'Aisha': {2634: {'stk': {'defDown': 10}}, 2648: {'stk': {'cdmg': 10}}},
     'Theo': {4014: {'stk': {'cdmg': 30}}},
@@ -306,8 +314,8 @@ STACKS = {
     'Erze': {5640: {'stk': {'atkFlat': 25, 'nonHero': 25}},
              # UW: each Skill hit +0.5% ATK for 30 sec (skill 5649, switched on by the UW), up to {0} stacks: 80..200 by star
              5649: {'stk': {'atk': 0}, 'by': [{'src': 'uw', 'set': [80, 90, 110, 130, 160, 200]}]}},
-    'Isolet': {8225: {'stk': {'atk': 15}}},
-    'Talisha': {9940: {'stk': {'atkFlat': 60, 'nonHero': 60}}},
+    'Isolet': {8225: {'stk': {'atk': 15}, 'by': [{'src': 'ut4', 'set': [20, 21, 22, 23, 24, 25]}]}},  # UT4: max +5-10
+    'Talisha': {9940: {'stk': {'atkFlat': 60, 'nonHero': 60}, 'by': [{'src': 'ut4', 'set': [72, 74, 77, 81, 85, 90]}]}},  # UT4: max 72-90
     # Hanus: S1/S3 use (9751), S2 use with UT2 (9752) and T3 S4 dark (every 10 s) all add to ONE counter
     # (states Hanus_AttackPower / Hanus_PiercePower), capped at 15: one row, the other sources only fill it faster
     'Hanus': {9751: {'stk': {'atk': 15, 'pen': 15}, 'label': 'S4 Ammo stacks (from S1/S3, S2 with UT2, T3 S4 dark)'},
@@ -317,15 +325,19 @@ STACKS = {
               9746: {'drop': 1}, 'uw': {'stk': {'boss': 12}, 'vs': {'boss': [.01, .012, .014, .017, .021, .025]}},
               'ut2': {'stk': {'atk': 50}, 'fx': [{'k': 'atk', 'who': 'self', 'v': .04, 'at': '9720:7', 'vs': [.016, .02, .024, .028, .034, .04]}]}},
     'May': {9014: {'stk': {'atkFlat': 8, 'pen': 8, 'nonHero': 10}}, 9015: {'stk': {'atkFlat': 8}}},
-    'Valance': {k: {'stk': {'weak': 7}} for k in [*range(11134, 11140), *range(11155, 11159)]},
-    'Esker': {6940: {'stk': {'atkFlat': 13, 'nonHero': 13}}, 6939: {'stk': {'sp': 10}}},
-    'Bernheim': {7840: {'stk': {'atkFlat': 50}, 'by': [{'src': 'ut4', 'set': [70, 74, 79, 85, 92, 100]}]}},  # UT4: max +20-50
+    'Valance': {k: {'stk': {'weak': 7}, 'by': [{'src': 'ut3', 'set': 10}]} for k in [*range(11134, 11140), *range(11155, 11159)]},
+    'Esker': {6940: {'stk': {'atkFlat': 13, 'nonHero': 13}}, 6939: {'stk': {'sp': 10}, 'by': [{'src': 't3s3d', 'set': 4}]}},  # T3 S3 dark: max 4
+    'Bernheim': {7840: {'stk': {'atkFlat': 50}, 'by': [{'src': 'ut4', 'set': [70, 74, 79, 85, 92, 100]}]},  # UT4: max +20-50
+                 93007812: {'stk': {'amp': 15}, 'by': [{'src': 'sw2', 'set': 30}]}},  # soul weapon DMG +2%: SW Advancement 2 max 30
     'Yuria': {4744: {'stk': {'mweak': 15}, 'by': [{'src': 'ut4', 'add': 10}]}},
     'Epis': {920: {'stk': {'atkFlat': 100}}, 'uw': {'stk': {'atk': 5}}},
     'Nia': {k: {'stk': {'atkFlat': 5}} for k in (6819, 6829, 6839, 6840, 6845)},
     'Scarlet': {6245: {'stk': {'pweak': 10}}},
     'Shakmeh': {8024: {'stk': {'pweak': 5}, 'by': [{'src': 'ut2', 'set': [6, 7, 8, 9, 10, 12]}]}},
-    'Gremory': {8634: {'stk': {'mweak': 10}}},
+    'Gremory': {8634: {'stk': {'mweak': 10}},
+                # [Mana Charge]: max 5, SW Advancement 2 +2 (8649: the same stacks' skill power on S1 and the soul weapon)
+                8645: {'stk': {'amp': 5, 'atk': 5, 'cdmg': 5}, 'by': [{'src': 'sw2', 'add': 2}]},
+                8649: {'stk': {'sp': 5}, 'by': [{'src': 'sw2', 'add': 2}]}},
     'Lewisia': {3240: {'stk': {'atk': 0}, 'by': [{'src': 'ut4', 'set': [10, 12, 14, 17, 20, 25]}]}},
     'Jane': {2524: {'drop': 1}, 'ut2': {'stk': {'atk': 8, 'cdmg': 8}, 'vs': {'cdmg': [.1, .12, .14, .17, .21, .25]}}},
     'Nyx': {'ut2': {'stk': {'cdmg': 5}, 'vs': {'cdmg': [.1, .12, .14, .17, .21, .25]}}},
@@ -334,7 +346,7 @@ STACKS = {
     'Kara': {'uw': {'stk': {'atk': 40}, 'by': [{'src': 'uw', 'set': [15, 20, 25, 30, 35, 40]}]},
              'ut3': {'stk': {'defDown': 50}, 'by': [{'src': 'ut3', 'set': [20, 24, 29, 35, 42, 50]}]}},
     'Zafir': {4610: {'stk': {'cdmg': 18}}},
-    'Naila': {2124: {'stk': {'cdmg': 10}}},
+    'Naila': {2124: {'stk': {'cdmg': 10}, 'by': [{'src': 't3s2d', 'set': 20}]}},  # T3 S2 dark: max 20
     'Glenwys': {'uw': {'stk': {'atk': 4, 'cdmg': 4}, 'dbl': 1, 'vs': {'atk': [.01, .012, .014, .017, .02, .025], 'cdmg': [.02, .024, .028, .034, .042, .05]}}, 8710: {'stk': {'pweak': 7}},
                 # UT4 casts 8747 (self) and 8748 (the ally with the highest ATK); nothing else does. Count it on the UT4
                 # row, for Glenwys herself (the S4 rows counted 60% Crit DMG without the UT4).
@@ -637,6 +649,12 @@ def apply_stacks(name, mods, tf, idx=None):
         plain = {(e['at'], e['k']) for e in m['fx'] if e['k'] not in ('on', 'disable') and not e.get('off')}
         m['fx'] = [e for e in m['fx'] if not (e['k'] == 'on' and e.get('gives') and all(g.get('v') for g in e['gives'])
                                                and all((g.get('at'), g['k']) in plain for g in e['gives']))]
+    # ... and across rows: a switch (not a value-setter) whose effects another row counts as plain effects counts nothing
+    # (Erze UW switches on four parts that each fire [5649] +0.5% ATK, the stack row its UW cap belongs to)
+    for m in mods:
+        others = {(e['at'], e['k']) for o in mods if o is not m for e in o['fx'] if e['k'] not in ('on', 'disable') and not e.get('off')}
+        m['fx'] = [e for e in m['fx'] if not (e['k'] == 'on' and not e.get('set') and e.get('gives')
+                                               and all((g.get('at'), g['k']) in others for g in e['gives']))]
     # A part the gear switches on is often counted on the skill's own passive row (it stacks there), which kept the
     # skill's base value (Isolet S3: P.DMG taken 10% at any UT3 star). That copy follows the gear's star now.
     gv = {}
@@ -675,7 +693,7 @@ def hero_mods(idx, c, tf, skills):
 
     def add(src, label, ids, group=None):
         per = [[e for e in MODS.effects(s, slot_of) if keep(e)] if s else [] for s in ids]
-        base = per[-1]
+        base = per[-1] or [dict(e) for e in HAND_FX.get((name, src), [])]
         if not base: return
         if len(per) > 1 and len(per[0]) == len(base):  # UT/UW: keep each star's value
             for i, e in enumerate(base):
@@ -746,16 +764,38 @@ def hero_mods(idx, c, tf, skills):
     tnames = {int(k): v.get('name', '') for k, v in (tf.get('skills') or {}).items() if str(k).isdigit()}
     for x in skills: tnames[x['slot']] = tnames.get(x['slot']) or x.get('name', '')
     for k in range(1, 5): tnames[k] = tnames.get(k) or TAGS.sub('', rb.localization.get(f"SKILL_NAME_{c.get(f'SkillIndex{k}')}", ''))
+    # Not counted here: skill books (SkillExtend: Isolet S4 book IV Crit DMG +25%), and skills that only a perk, gear or
+    # soul weapon fires (Miruru 1245 is T3 S4 light's ATK stack). A skill the hero's own skills or books name stays.
+    books = {b for k in range(1, 5) for b in c.get(f'SkillExtend{k}') or []}
+    fams = {c.get(f'SkillIndex{k}') // 10 for k in range(1, 5) if c.get(f'SkillIndex{k}')}
+    def refs(roots):
+        found = set()
+        for sk in roots:
+            for n in range(1, 60):
+                op = rb.operation_data.get(f'{sk}_{n}')
+                if not op: continue
+                for v in op.get('Value') or []:
+                    x = num(rb._resolve_string_pool_value(v))
+                    if x and x == int(x) and int(x) // 10 in fams: found.add(int(x))
+        return found
+    own_ref = refs([f * 10 + k for f in fams for k in range(10)])
+    other_ref = refs({int(e['at'].split(':')[0]) for m in out for e in m['fx']} - {f * 10 + k for f in fams for k in range(10)})
+    not_own = books | (other_ref - own_ref)
+    # the same effect (kind, value, duration) a perk or gear row already counts (Miruru 1245 = T3 S4 light, by another op)
+    perk_kvd = {(g['k'], g.get('v'), g.get('dur')) for m in out if re.match(r'(t\d|uw|ut\d|sw)', m['src'])
+                for e in m['fx'] for g in [e] + list(e.get('gives') or []) if g['k'] not in ('on', 'sp', 'extraHit', 'disable')}
     for slot in range(1, 5):
         si = c.get(f'SkillIndex{slot}')
         if not si: continue
         best = {}
         for sk in range(si // 10 * 10, si // 10 * 10 + 10):
-            if not rb.operation_data.get(f'{sk}_1'): continue
+            if not rb.operation_data.get(f'{sk}_1') or sk in not_own: continue
             for e in MODS.effects(sk, slot_of):
                 if e['k'] in ('sp', 'disable', 'extraHit') or e['at'] in held: continue
                 if e['k'] == 'on' and not any(g['k'] not in ('extraHit', 'disable', 'sp') for g in e.get('gives') or []): continue
                 if slot == 4 and e['k'] != 'on' and (e['k'], e.get('v'), e.get('who')) in held_kv: continue
+                if e['k'] != 'on' and (e['k'], e.get('v'), e.get('dur')) in perk_kvd \
+                        and f"{e['v'] * 100:g}%" not in (texts.get(slot) or ''): continue  # not in the skill's own text
                 key = (e['k'], e.get('who'), e.get('race'), e.get('byStat'),
                        tuple((g['k'], g.get('who')) for g in e.get('gives') or []))
                 old = best.get(key)
@@ -771,7 +811,11 @@ def hero_mods(idx, c, tf, skills):
             fx = [{k: v for k, v in e.items() if k != 'off'} if e['at'] in inner else e for e in fx]
         # still off: something else switches it on (a UW, UT, perk or the soul weapon), and that row counts it
         fx = [e for e in fx if not e.get('off')]
-        if fx: out.append({'src': 'skill', 'fx': fx, 'label': f"S{slot} {tnames.get(slot, '')}: skill effects"})
+        if fx:
+            row = {'src': 'skill', 'fx': fx, 'label': f"S{slot} {tnames.get(slot, '')}: skill effects"}
+            st = SKILL_STK.get((name, slot))
+            if st: row['stk'] = dict(st); row['max'] = max(st.values()); row['stack'] = 1
+            out.append(row)
     # Soul weapon: the cast (its buffs and debuffs for its duration) and the two advancements, one row each (sw, sw1,
     # sw2). Skills an 'Ssw passive' row already lists are left out, so nothing counts twice.
     swr = SW_TABLE.get(sw) if sw else None
