@@ -421,12 +421,12 @@ Every UW and UT of every hero in the picker was checked against the game's opera
 - Proc chances (Theo UT2/UT4, Zafir UT3, Kirze UT3, Hilda UT1).
 
 ### Open questions
-- **Isolet UT4** raises the max stacks of [Explosive Reaction] by 5–10. Do those stacks change damage? The S4 ATK stack (up to 15) is a different count.
+- ~~**Isolet UT4** raises the max stacks of [Explosive Reaction] by 5–10. Do those stacks change damage?~~ Answered 2026-12-10: the tables raise the max of `Isolet_AttackUp`, the S4 ATK +4% stack, to 20–25. Now counted.
 - **Cain S2:** three identical ops are merged to 1 hit per attack. Is that right in game?
 - **Luna:** the distance hit shows its point-blank value.
 - **Variant parts added to existing skills:** Nia S1 6814/6815, Cecilia S1 7018 Crushing Kick, Cain S3 9836, Mitra S4 3546, Talisha S2 9924, Riheet S1 side parts.
 - **Extra-hit DoTs and state procs** are not included in slot 7.
-- **UW hits whose value is the same at every star** show that value; it is not checked against the item text.
+- ~~**UW hits whose value is the same at every star** show that value; it is not checked against the item text.~~ Answered 2026-12-10: 11 of them were the 0★ value at every star (see the hero-by-hero audit).
 - **Not modelled:**
   - Requina UT4 and UW ($ByOwnRequinaPoisonAmp)
   - Ripine UT4 (Otherworldly Curse stacks)
@@ -436,3 +436,76 @@ Every UW and UT of every hero in the picker was checked against the game's opera
 - **Normal attacks.** Skill power aimed at normal attacks is not modelled, because the picker has no normal attacks. Viska S4 is counted under S1. Yanne S3's normal-attack change is not modelled.
 - **Soul weapon durations** are shown per effect. The aura debuffs (Yanne: 1.5 s, refreshed every second) are counted as always up while the SW row is on.
 - **Hidden heroes (not in the picker):** add-ons whose base effect is in no row: Taily 7630:6, May UW 9010:3, Juno T3 S1 light 9419:2.
+
+## Hero-by-hero audit (2026-12-10)
+
+Every hero in the picker was checked against the client tables (SPRK client of 2026-12-06) and faber's skill text. For each skill, book, T3/T5 perk, UW, UT and soul weapon, the text sits next to what the card models. 223 lines mention damage with nothing modelled. About 170 of those only affect defense, Mana, cooldown, ATK Spd, crit chance, targeting or PvP, which this calculator leaves out.
+
+### Fixed
+- **Skill buffs and debuffs** are now a card section: 38 rows on 32 heroes, one on/off row per skill. Examples: Kasel S2 P.DMG taken +25%, Roi S2 team ATK and DMG +20%, Theo S2 M.DMG taken +50%. Until now these went into Team buffs by hand. Left out:
+  - skill books (see the open questions)
+  - skills that only a perk, gear or soul weapon fires
+  - effects another row already counts
+  - effects that something else switches on
+- **UW/UT extra hits by star.** 11 heroes' UW or UT hits used the 0★ ratio at every star. They now follow the star, and each value matches the item text:
+  - Gau, Arch, Crow, Seria, Lilia, Kirze, Chase, Dark Lord Kasel, Hanus and Lucikiel UW
+  - Theo UT3
+  - For example, Chase 30% → 75% and Kirze 500% → 1250%.
+- **Kasel SW Advancement 2** sets the soul weapon's per-second hit from 150% to 300% ATK while that row is on. It is the only advancement that sets a hit's ratio.
+- **Parser:**
+  - **Switched-on parts that fire another skill are followed:**
+    - Lorraine SW Advancement 2: M.DEF −25%
+    - Mirianne SW Advancement 2: ignores DEF, +30% on S3
+    - Estelle T3 S3 light/dark: non-hero DMG +15% for allies
+  - **P./M. DEF penetration** now counts as penetration: Epis S3 and T3 S3 dark, Zafir SW Advancement 1, Theo S4.
+  - **Buffs the parser placed on the wrong side** are now read from the text:
+    - Mitra T3 S2 dark: Crit DMG +50%
+    - Cecilia T3 S2 light: non-hero +20%
+    - Hilda SW Advancement 1: DEF −30%
+    - Xerah [Darkness Awakened]: non-hero +50%, and 100% with T3 S4 light
+    - Dakaris S2: ATK
+    - Reina S2: ATK
+  - **A hero skill no longer counts a perk's effect it fires.** Annette S4 would have counted T5 dark without the perk.
+- **Stack caps that a perk, advancement or treasure changes.** A T3 perk can now raise a cap.
+  - Selene S4: 3 → 5 with T3 S4 light
+  - Gremory Mana Charge: +2 with SW Advancement 2
+  - Bernheim soul weapon DMG: 15 → 30 with SW Advancement 2
+  - Talisha S4: 60 → 72–90 with UT4
+  - Isolet ATK stack: 15 → 20–25 with UT4
+  - Esker S3: 10 → 4 with T3 S3 dark
+  - Valance [Manipulated]: 7 → 10 with UT3
+  - Naila Crit DMG: 10 → 20 with T3 S2 dark
+  - Talisha S3: ATK +5% per use, up to 10
+- **Double counts removed:**
+  - Roi T3 S1 dark repeated S1's P.DMG taken.
+  - Erze's UW repeated her S4 ATK stack.
+- **Veronica T3 S3 dark** makes her S3 debuff all DMG taken. The P.DMG half is now added.
+- **Xerah skill 7744** is the [Darkness Awakened] state (on/off), not a stack.
+
+### Where the text and the tables disagree (flagged, tables kept)
+- **Esker T3 S4 light.** Text: "Increases the ATK boost by 40%." Tables: only sets S4's max stacks to 13, which is unchanged. Nothing added.
+- **Esker T3 S3 light.** Text: "Increases DMG by 40%." Tables: switches S3 to its stacking form, with no DMG op. Nothing added.
+- **Esker SW Advancement 2.** Text: Crit DMG +10% per stack. Tables: switch on 5% DEF penetration (op 3 of the cast). The tables' value is used.
+- **Reina T3 S1 light.** Text: 150% ATK additional DMG at 10 Wound stacks. Tables: max Wound 10 and a Mana cost change, with no damage op. Nothing added.
+
+### Open questions
+- **Skill books other than "DMG +x%"** are not counted: 74 books on about 25 heroes. Examples:
+  - Isolet S4: Crit DMG +10/15/25%
+  - Riheet and Ripine S4: DMG +5% each
+  - Valance S4: ATK +5% each
+  - Gremory S4: Mana Charge +1% each
+  - Selene S4 book IV: Crit DMG
+  - Rodina S2 book IV: Crit DMG +50%
+  - Maya S3: Seves ATK
+  - Book IV switches on Dimael S2's debuff and Reina and Priscilla S4's Crit DMG.
+- **Annette T3 S1 light, Annette T3 S3 dark and Lewisia T3 S1 dark** each add "+25% M.DMG taken", the same as the skill's own debuff. Both count now. Does it stack in game?
+- **Cain S3:** the +632 ATK goes to the ally it is cast on (at 10 DEF stacks). Turn it on only for that ally.
+- **Not modelled:**
+  - Priscilla T3 S1 dark: Crit DMG +150% on S1 only
+  - Viska SW Advancement 1: +5% DMG per Soul
+  - Rebel Clause SW Advancement 2: DMG that ignores DEF +30%
+  - Riheet SW [Black Moon Force]: DMG +5% per stack, max 3, +2 with Advancement 2
+  - Esker SW ATK +12%: stacks to 5, or 7 with Advancement 1; the SW row is on/off
+  - Annette S2 in [Overcharge]: allies' non-hero DMG +10%
+- **PvP only, not modelled:** DMG to heroes from Cecilia T3 S4 dark, Gladi T3 S2 dark and Theo T3 S2 light.
+- **P. and M. DEF penetration** both count as penetration for any hit. Only the hero's own damage type matters in practice.
