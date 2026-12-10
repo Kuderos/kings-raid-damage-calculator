@@ -316,7 +316,9 @@
     if (opt.legacy) return r;
     const Ra = S.raider || {}, raAmp = RAIDER_DMG[Ra.content] || 0;
     r.raider = { atk: +Ra.atk || 0, flat: +Ra.flat || 0, pen: +Ra.pen || 0, aspd: +Ra.aspd || 0, amp: raAmp };
-    r.aspdTotal = S.aspd.sheet * (1 + (S.pet.aspd + r.raider.aspd) / 1000) * (1 + r.aspdBuffs); r.aspd = aspdCurve(r.aspdTotal);  // ModAttackSpeed: pet's pool
+    // ATK speed (StatController, faber's decode): pet and Raider Growth are ModAttackSpeed, a flat add to the stat before battle;
+    // skill buffs are ModAttackSpeedR, a % of that: (sheet + pet + raider) x (1 + buffs). The legacy sheet multiplied the pet in.
+    r.aspdTotal = (S.aspd.sheet + S.pet.aspd + r.raider.aspd) * (1 + r.aspdBuffs); r.aspd = aspdCurve(r.aspdTotal);
     r.petAtk = r.sheetAtk * (1 + S.pet.atk + r.raider.atk) + S.pet.flat + r.raider.flat;  // pet and Raider Growth: one pool of extra stats
     r.buffedAtk = fl(r.petAtk * (1 + r.atkBuffPct));
     r.amp += raAmp;
