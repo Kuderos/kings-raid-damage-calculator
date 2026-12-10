@@ -95,7 +95,7 @@ svg text{font:12px Inter,sans-serif;fill:var(--mute);paint-order:stroke;stroke:v
 .steps{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px;margin-bottom:14px}.steps .card{margin:0}
 .step{display:flex;gap:12px;align-items:flex-start}.step h3{margin-top:2px}.step p{font-size:14px}
 .sn{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font:700 15px Cinzel,serif;background:color-mix(in srgb,var(--gold) 18%,transparent);color:var(--gold2)}
-table.xfer td,table.xfer th{white-space:normal;text-align:left;vertical-align:top}code{font:13px ui-monospace,Consolas,monospace;background:var(--field);padding:1px 5px;border-radius:5px}
+table.xfer td,table.xfer th{white-space:normal;text-align:left;vertical-align:top}table.xsteps{margin:6px 0 10px;font-size:13px}table.xsteps td{padding:2px 10px 2px 0}table.xsteps td:last-child{text-align:right;font-variant-numeric:tabular-nums}#xOut details summary{cursor:pointer;margin-top:6px}code{font:13px ui-monospace,Consolas,monospace;background:var(--field);padding:1px 5px;border-radius:5px}
 .credits{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px 24px}.credits h3{margin-top:4px;font-size:14px;text-transform:none;letter-spacing:0;color:var(--gold2)}
 ul.ex{margin:6px 0 4px;padding-left:18px;font-size:14px;color:var(--mute)}ul.ex li{margin:3px 0}ul.ex b{color:var(--ink)}
 h2.withface{display:flex;align-items:center;gap:10px}.hface{width:36px;height:36px;border-radius:8px;flex:none;border:1px solid var(--line);background:var(--field)}
@@ -241,11 +241,11 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
       <thead><tr><th>Boss</th><th>Target</th><th>Target keeps</th><th>Taken off</th><th>Share passed to boss</th><th>Boss gets</th><th>Extra rules on the boss's hit</th></tr></thead>
       <tbody>
         <tr><td>Velkazar</td><td>Executioner's Casket</td><td>30%</td><td>70%</td><td>24% <span class="lbl">or 36%</span></td><td><b>16.8%</b> <span class="lbl">or 25.2%</span></td><td>Ignores Velkazar's DEF and race (non-hero) bonuses. <b>24%</b>: the four Caskets from [Zone of Inferno]. <b>36%</b>: the infinite-HP Casket he summons while neutralized (destroying a Casket before it disappears neutralizes him for 8 sec: Weakness +100%, DEF set to 20,000)</td></tr>
-        <tr><td>Xanadus</td><td>Abyssal Curse / Soul Stone</td><td>10%</td><td>90%</td><td>3%</td><td><b>2.7%</b></td><td>Linked for 15 sec each time she casts [Abyssal Nightmare] (after every 3 skills), which also lifts the Stones' shields. The same skill gives her Toughness +500 for those 15 sec, so the share is ×0.6 (1 + 10% Weakness − 50%) instead of ×1.1</td></tr>
+        <tr><td>Xanadus</td><td>Abyssal Curse / Soul Stone</td><td>10%</td><td>90%</td><td>3%</td><td><b>2.7%</b></td><td>Linked for 15 sec each time she casts [Abyssal Nightmare] (after every 3 skills), which also lifts the Stones' shields. The same skill gives her Toughness +500 for those 15 sec, so the share is about ×0.63 (1 + 10% Weakness − 47%; Toughness goes through its curve) instead of ×1.1</td></tr>
       </tbody></table></div>
     <p class="note">"Boss gets" is the share of your hit's final damage on the Casket or Stone. Only direct damage is passed on; damage that was itself passed on or reflected isn't passed on again. The Casket also takes no DEF effects, and Xanadus's Stones take only 1 damage per hit while their shield is up (outside [Abyssal Nightmare]). Read from <code>PropagateDamage</code> and <code>StatController.GiveDamage</code> in faber's decoded client (sprk), and the bosses' skill chains in the game tables.</p>
     <h3>Try it</h3>
-    <p class="note">The amounts passed on, before the boss's hit goes through the formula again (your bonuses, the boss's Weakness, Toughness and DMG reduction, and Xanadus's DEF).</p>
+    <p class="note">Type what your hit deals to the Casket or Stone. The boss's hit then goes through the formula again with your setup on the Damage tab, whose target stands for the boss: pick Velkazar or Xanadus on the Bosses tab first. It counts your AMP, Skill power stat, ignore-DEF power, DMG-to-bosses and %DMG effects, and the boss's Weakness, Toughness, DMG reduction and DEF (Xanadus only, with your penetration). Added for you: Weakness +100% on the 36% Casket (Velkazar is neutralized while it exists) and Toughness +500 on Xanadus (her link only lasts through [Abyssal Nightmare]). Skill books and perks don't count: the hit belongs to the boss's own skill.</p>
     <div class="fields"><label class="fld">Damage your hit deals to the Casket / Stone<input id="xIn" type="number" value="1000000000" min="0"></label></div>
     <div class="out" id="xOut"></div>
   </div>
@@ -326,11 +326,11 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
 <div class="toast" id="toast" role="status"></div>
 
 <!-- ?v= makes browsers fetch new scripts after an update (GitHub Pages caches them 10 min): change it whenever a .js file changes -->
-<script src="heroes.js?v=2026-12-10x"></script>
-<script src="icons/index.js?v=2026-12-10x"></script>
-<script src="bosses.js?v=2026-12-10x"></script>
-<script src="engine.js?v=2026-12-10x"></script>
-<script src="ocr/read.js?v=2026-12-10x"></script>
+<script src="heroes.js?v=2026-12-10y"></script>
+<script src="icons/index.js?v=2026-12-10y"></script>
+<script src="bosses.js?v=2026-12-10y"></script>
+<script src="engine.js?v=2026-12-10y"></script>
+<script src="ocr/read.js?v=2026-12-10y"></script>
 <script>
 {
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -616,7 +616,7 @@ const outs = (rows) => rows.map(([l, v, hi]) => `<div class="${hi ? 'hi' : ''}">
 const COLORS = ['#a3122a', '#e3a012', '#2b6cb0', '#7a5c99', '#2f855a'];
 
 function render() {
-  R = KR.compute(S, { heroes: HD }); const b = R.buffs; teamExtras();
+  R = KR.compute(S, { heroes: HD }); const b = R.buffs; teamExtras(); xfer();
   const q = HD && KR.heroSkill(HD, S.pick, S.mods), po = $('#pickOut'), mo = $('#modOut'), HM = R.mods;
   if (mo) mo.innerHTML = HM && HM.lines.length ? `<p class="note" style="grid-column:1/-1;margin:0">Counted: ${esc(HM.lines.map(l => l.replace(/ \(skill \d+\)/, '')).join(', '))}</p>` + outs([['ATK', '+' + pc(HM.atk, 1)], ...(HM.atkFlat ? [['Flat ATK', '+' + full(HM.atkFlat)]] : []), ['Crit DMG', '+' + pc(HM.cdmg, 1)], ['Skill power, this part', '+' + pc(HM.sp, 1)],
     ['DMG dealt', '+' + pc(HM.amp, 1)], ['Target DEF', '−' + pc(HM.shred, 1)], ...(HM.flatShred ? [['Target DEF, flat', '−' + full(HM.flatShred)]] : []), ['Target takes', '+' + pc(HM.weak, 1)], ['Pen', '+' + Math.round(HM.pen)], ['Ignores DEF', HM.ign ? 'Yes' : 'No']]) : 'Nothing ticked yet.';
@@ -780,8 +780,14 @@ $('#ioClose').onclick = () => dlg.close();
 $('#ioCopy').onclick = async () => { try { await navigator.clipboard.writeText($('#ioTxt').value); $('#ioMsg').textContent = 'Copied.'; } catch { $('#ioTxt').select(); $('#ioMsg').textContent = 'Select all and copy with Ctrl+C.'; } };
 $('#ioLoad').onclick = () => { try { const v = JSON.parse($('#ioTxt').value); snap(); S = load(v); rebuild(); dlg.close(); toast('Setup loaded'); } catch { $('#ioMsg').textContent = 'That text is not a saved setup.'; } };
 
-const xfer = () => { const d = Math.max(0, +($('#xIn') || {}).value || 0), f = v => full(Math.floor(v));
-  $('#xOut').innerHTML = outs([['Passed to Velkazar (24%)', f(d * .7 * .24), 1], ['Passed to Velkazar (36%)', f(d * .7 * .36)], ['Casket keeps', f(d * .3)], ['Passed to Xanadus', f(d * .9 * .03), 1], ['Stone keeps', f(d * .1)]]); };
+// The boss's share runs the damage formula again with this setup (KR.transfer); the Damage tab's target stands for the boss.
+function xfer() {
+  const box = $('#xOut'); if (!box || !R || !R.hitBase) return;
+  const d = Math.max(0, Math.floor(+($('#xIn') || {}).value || 0)), f = v => full(Math.floor(v)), rows = KR.transfer(R.hitBase, d);
+  box.innerHTML = `<div class="scroll"><table class="xfer"><thead><tr><th>Link</th><th>Target keeps</th><th>Passed on</th><th>Boss takes</th><th>Of your hit</th></tr></thead><tbody>`
+    + rows.map(t => `<tr><td>${t.boss} · ${t.target} (${+(t.share * 100).toFixed(1)}%)</td><td>${f(t.keeps)}</td><td>${f(t.passed)}</td><td><b>${f(t.total)}</b></td><td>${d ? +(t.total / d * 100).toFixed(2) + '%' : '–'}</td></tr>`).join('')
+    + `</tbody></table></div>` + rows.map(t => `<details><summary>${t.boss} ${+(t.share * 100).toFixed(1)}%: the boss's hit step by step</summary><table class="xsteps">${t.steps.map(([l, m, v]) => `<tr><td>${l}</td><td>${m}</td><td>${f(v)}</td></tr>`).join('')}</table></details>`).join('');
+}
 document.addEventListener('input', e => { if (e.target.id === 'xIn') xfer(); }); xfer();
 
 const BD = window.KR_BOSSES;

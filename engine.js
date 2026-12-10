@@ -146,6 +146,32 @@
     return { steps, total: d, raw, defPct, tgtDef, penPts, pen, effDef, K, defMult, critMult: crit };
   }
 
+  /* Damage transfer (Velkazar's Casket, Xanadus's Stones). PropagateDamage takes `taken` permille of the hit on the Casket/Stone
+     (at EndOfFinal) and deals `share` permille of that to the boss through StatController.GiveDamage, as a new hit from the hero:
+     the whole pipeline runs again with the hero as attacker. Its flags: Unavoidable and NoCritical (both); Velkazar's also
+     IgnoreDefence and IgnoreModAttackByRace. GiveDamage's own rules for that hit (faber's decode):
+       - skill power: only the hero's SkillPower stat (the op is not a normal attack); skill-specific power (books, perks) is
+         looked up for the boss's own skill, so it doesn't apply;
+       - DEF: the boss's DEF with the hero's penetration, unless IgnoreDefence (then × ignore-DEF power);
+       - weakness/tough, AMP, the boss's DMG reduction, DMG-to-boss and DMG-taken effects apply again.
+     Boss states while the link exists: Velkazar's 36% Casket only spawns while he is neutralized (Weakness +100%, skill 880170);
+     Xanadus's link only lasts through [Abyssal Nightmare], which gives her Toughness +500 (skill 550340).
+     B = r.hitBase (the Damage tab's setup, with the boss as the target). */
+  const XFER = [
+    { id: 'velk24', boss: 'Velkazar', target: 'Casket', taken: .7, share: .24, ign: true, noRace: true },
+    { id: 'velk36', boss: 'Velkazar', target: 'Casket (neutralized)', taken: .7, share: .36, ign: true, noRace: true, weak: 1 },
+    { id: 'xan', boss: 'Xanadus', target: 'Stone', taken: .9, share: .03, ign: false, tough: .5 },
+  ];
+  function transfer(B, hit) {
+    return XFER.map(t => {
+      const passed = fl(fl(hit * t.taken) * t.share);  // amount × taken / 1000, then × share / 1000, truncated
+      const h = hitDamage({ ...B, atk: 1, ratio: 0, flat: passed, crit: false, stacks: 1, type: 'skill', bookPower: 0, extra: 1,
+        ignoresDef: t.ign, weakness: B.weakness + (t.weak || 0), tough: B.tough + (t.tough || 0),
+        nonHero: t.noRace ? 1 : B.nonHero, race: t.noRace ? 1 : B.race });
+      return { ...t, passed, keeps: hit - fl(hit * t.taken), total: h.total, steps: h.steps };
+    });
+  }
+
   /* Hero picker: one damage part of a skill at a level and star grade, from the decoded game tables (heroes.js).
      Game: value + floor(floor(F × LevelFactor(type, level) / 1000) × StarFactor / 1000), ratio in permille. */
   /* Hits a part lands: its own count from the skill text (o.n), else the skill's. */
@@ -608,6 +634,6 @@
     return sets.map(x => ({ ...x, gain: times.map(t => tmScore(S, r, x.counts, t) - 1) }));
   }
 
-  const api = { RAIDER_DMG, compute, defaults, sheetExample, stackInfo, scaleMod, hitDamage, heroSkill, gearPart, partHits, raceOK, modTotals, stackCap, defK, soften, FORMULA, TEAM_COLS, TEAM_ROWS, AA_BUFFS, LAVRIL_OPTS, GALG_TIMES, GALG_MIXES, BOSSES, QUIRKS, TM_LINES, tmScore, tmRank, tmSetup, tmCurve, penCurve, shredCurve, aspdCurve };
+  const api = { RAIDER_DMG, XFER, transfer, compute, defaults, sheetExample, stackInfo, scaleMod, hitDamage, heroSkill, gearPart, partHits, raceOK, modTotals, stackCap, defK, soften, FORMULA, TEAM_COLS, TEAM_ROWS, AA_BUFFS, LAVRIL_OPTS, GALG_TIMES, GALG_MIXES, BOSSES, QUIRKS, TM_LINES, tmScore, tmRank, tmSetup, tmCurve, penCurve, shredCurve, aspdCurve };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.KR = api;
 })(this);
