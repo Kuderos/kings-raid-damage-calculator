@@ -290,7 +290,7 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
       <li><b>Xanadus: when is the 15-second link applied?</b> The tables give the duration but not the trigger.</li>
       <li><b>Raider Growth Buff: two content bonuses.</b> The "Guild Conquest" and "Field Raids" DMG bonuses aren't set automatically, because the Bosses tab's Guild Raid and Other Raid groups don't match those game modes one-to-one; pick them by hand.</li>
       <li><b>Pet and Raider Growth ATK speed: added to buffs or multiplied?</b> The calculator multiplies (sheet × (1 + pet) × (1 + buffs)), as the original sheet did. Both are the same "added" AttackSpeed stat as ATK speed buffs, so the game may add them together instead; the code that combines them isn't in the decoded client.</li>
-      <li><b>TM raid sets: two things not settled by the tables.</b> (1) Which raid each set is from: the item names (… of Perseverance / Hope / Authority = Galgoria / Siegfried / Ascalon) can’t be tied to a set row in the decoded tables, so sets ending 01/02/03 are taken as Galgoria/Siegfried/Ascalon, as the item numbers run. That fits your Wizard “of Perseverance” robe (set 1601) and the Priest Ascalon set giving all allies ATK +10% (set 1703; confirmed in game, though its skill number runs the other way). (2) Whether two allies wearing the same set both count: the calculator counts one of each.</li>
+      <li><b>TM raid sets: which raid each set is from.</b> The item names (… of Perseverance / Hope / Authority = Galgoria / Siegfried / Ascalon) can’t be tied to a set row in the decoded tables, so sets ending 01/02/03 are taken as Galgoria/Siegfried/Ascalon, as the item numbers run. That fits your Wizard “of Perseverance” robe (set 1601) and the Priest Ascalon set giving all allies ATK +10% (set 1703; confirmed in game, though its skill number runs the other way).</li>
     </ul>
   </div>
 
@@ -329,11 +329,11 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
 <div class="toast" id="toast" role="status"></div>
 
 <!-- ?v= makes browsers fetch new scripts after an update (GitHub Pages caches them 10 min): change it whenever a .js file changes -->
-<script src="heroes.js?v=2026-12-10u"></script>
-<script src="icons/index.js?v=2026-12-10u"></script>
-<script src="bosses.js?v=2026-12-10u"></script>
-<script src="engine.js?v=2026-12-10u"></script>
-<script src="ocr/read.js?v=2026-12-10u"></script>
+<script src="heroes.js?v=2026-12-10v"></script>
+<script src="icons/index.js?v=2026-12-10v"></script>
+<script src="bosses.js?v=2026-12-10v"></script>
+<script src="engine.js?v=2026-12-10v"></script>
+<script src="ocr/read.js?v=2026-12-10v"></script>
 <script>
 {
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -370,6 +370,7 @@ const f = (p, label, kind = 'num') => { const v = get(p), shown = kind === 'pct'
 const sel = (p, label, opts, lab = v => v === 0 ? 'Off' : (v > 0 ? '+' : '') + pc(v)) => `<label class="fld">${esc(label)}<select id="i-${p.replace(/\./g, '-')}" data-p="${p}" data-k="sel">${opts.map(o => `<option value="${o}" ${+get(p) === o ? 'selected' : ''}>${lab(o)}</option>`).join('')}</select></label>`;
 const opt = (p, label, opts) => `<label class="fld">${esc(label)}<select id="i-${p.replace(/\./g, '-')}" data-p="${p}" data-k="str">${opts.map(([v, l]) => `<option value="${v}" ${String(get(p)) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`;
 const yn = (p, label) => sel(p, label, [1, 0], v => v ? 'Yes' : 'No');
+const cnt = (p, label) => sel(p, label, [0, 1, 2, 3, 4], v => v ? String(v) : 'None');
 const CLOSED_KEY = 'kr-calc-closed', closedCards = new Set(store.get(CLOSED_KEY) || []);
 const card = (title, body, extra = '', face = '') => `<details class="card" data-card="${esc(title)}" ${closedCards.has(title) ? '' : 'open'}><summary><h2 class="${face ? 'withface' : ''}">${face ? portrait(face, false, 'hface') : ''}${title}</h2></summary>${body}${extra}</details>`;
 const flds = (...xs) => `<div class="fields">${xs.join('')}</div>`;
@@ -810,10 +811,10 @@ function buildTM() {
       + '<p class="note">The more %ATK, %CDMG or AMP the hero already has, the less a TM line of that kind adds. Leave both on to rank for your real team; turn them off to compare lines on gear alone. The Damage tab’s TM column is never counted here: those are the lines being ranked.</p>')
     + card('This hero’s raid set', flds(opt('galg.set', 'Galgoria (Perseverance) 4-piece set', [['0', 'Off'], ['auto', 'On: by the hero’s class'], ['phys', 'Warrior / Assassin / Archer: DMG + ATK, 10% → 25%'], ['magic', 'Wizard / Mechanic: DMG 10% → 25%, Crit DMG 20% → 50%'], ['knight', 'Knight: DMG 10% → 20%']]))
       + '<p class="note">The set’s effect depends on the wearer’s class, not on physical or magic damage. It starts at +10% (Crit DMG +20%) and rises every 2 s until 100 s (Knight: every 1 s until 50 s). Priests’ Galgoria set boosts heals and shields only. From the game tables and the in-game set text.</p>')
-    + card('Rest of the team', flds(yn('galg.wizSieg', 'A wizard wears the Siegfried set (all allies’ DMG +2%, ×2 after 30 s)'), yn('galg.archSieg', 'An archer wears the Siegfried set (all allies’ Crit DMG +20%, ×2 in the middle or rear line)'),
-        yn('galg.priAsc', 'A priest wears the Ascalon set (all allies’ ATK +10%)'), yn('galg.kniSieg', 'A knight wears the Siegfried set (all allies’ ATK +5%)'),
+    + card('Rest of the team', flds(cnt('galg.wizSieg', 'Wizards wearing the Siegfried set (all allies’ DMG +2% each, ×2 after 30 s)'), cnt('galg.archSieg', 'Archers wearing the Siegfried set (all allies’ Crit DMG +20% each, ×2 in the middle or rear line)'),
+        cnt('galg.priAsc', 'Priests wearing the Ascalon set (all allies’ ATK +10% each)'), cnt('galg.kniSieg', 'Knights wearing the Siegfried set (all allies’ ATK +5% each)'),
         f('galg.pieces25', 'Allies’ 2.5%/200 s pieces'), f('galg.atkAura', 'Allies’ ATK aura pieces (5% each)'), f('galg.cdmgAura', 'Allies’ Crit DMG aura pieces (10% each)'))
-      + '<p class="note">Buffs other heroes’ TM gear gives this hero. They change how much each line adds; they are never ranked. The wizard set’s ×2 goes to the ally who dealt the most DMG, taken to be this hero. The archer set’s ×2 uses the hero’s line from the game tables.</p>')
+      + '<p class="note">Buffs other heroes’ TM gear gives this hero. They change how much each line adds; they are never ranked. The wizard set’s ×2 goes to the ally who dealt the most DMG, taken to be this hero. The archer set’s ×2 uses the hero’s line from the game tables. Count every hero wearing the set, this one included: each copy adds its bonus (two Ascalon priests give ATK +20%).</p>')
     + card('Where this hero’s damage comes from', '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">' + MIXES.map(([n], i) => `<button data-tmmix="${i}">${n}</button>`).join('') + '</div>'
       + flds(f('tm.skill', 'Skills', 'pct'), f('tm.aa', 'Normal attacks', 'pct'), f('tm.dot', 'Continuous DMG (DoT)', 'pct'), f('tm.ign', 'Skills that ignore DEF', 'pct'))
       + '<p class="note">Shares of the hero’s total damage; they don’t need to add up to 100%. A parse from a real run is the best source.</p><div id="tmParts"></div>');
