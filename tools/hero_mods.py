@@ -144,11 +144,16 @@ class Mods:
                 idx = int(num(sv[4])) if len(sv) > 4 and num(sv[4]) is not None else 0
                 gives = [g for g in self.effects(sk, slot_of, only=part, override=(idx, sv[3])) if g['k'] not in ('on', 'extraHit')]
                 if gives: e = {'k': 'on', 'slot': slot_of(sk), 'part': part, 'skill': sk, 'gives': gives, 'set': 1}
-            elif t == 'ModSkill' and len(sv) > 3 and sv[2] == 'Value' and num(sv[3]) is not None and only is None:
+            elif t == 'ModSkill' and len(sv) > 3 and sv[2] == 'CriticalPower' and num(sv[3]) and only is None:
+                # Crit DMG for one damage part only (Rodina S1/S3/S4 book IV: +50% on that skill's hit)
+                e = {'k': 'cdmg', 'who': 'self', 'v': num(sv[3]) / 1000, 'slot': slot_of(int(num(sv[0]) or 0)), 'skill': int(num(sv[0]) or 0), 'part': int(num(sv[1]) or 0), 'onPart': 1}
+            elif t in ('ModSkill', 'ModSkillValue') and len(sv) > 3 and (sv[2] == 'Value' or t == 'ModSkillValue') \
+                    and num(sv[3]) is not None and only is None:
                 # adds to one value of a part (Viska UT2: M.DEF reduction -30% -> -50%; Gremory UT3 mark 5% -> 8%):
                 # read that part again with the sum
                 sk, part = int(num(sv[0]) or 0), int(num(sv[1]) or 0)
-                idx = int(num(sv[4])) if len(sv) > 4 and num(sv[4]) is not None else 0
+                # ModSkill [skill, op, 'Value', amount, index]; ModSkillValue [skill, op, index, amount] (game code)
+                idx = int(num(sv[2]) or 0) if t == 'ModSkillValue' else int(num(sv[4])) if len(sv) > 4 and num(sv[4]) is not None else 0
                 tgt = next((x for x in self.ops(sk) if x['OperationNo'] == part), None)
                 old = num(self.sv((tgt.get('Value') or [None] * (idx + 1))[idx])) if tgt and len(tgt.get('Value') or []) > idx else None
                 # Skipped when this gear also reads that skill itself: the star values already include it (Crow UW)

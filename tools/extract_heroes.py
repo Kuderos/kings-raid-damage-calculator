@@ -816,6 +816,46 @@ def hero_mods(idx, c, tf, skills):
             st = SKILL_STK.get((name, slot))
             if st: row['stk'] = dict(st); row['max'] = max(st.values()); row['stack'] = 1
             out.append(row)
+    # Skill books, counted as all learned (user's call 2026-12-10). "DMG +x%" books on a damage part are the skills'
+    # 'books' list. Every other book effect goes where it acts:
+    #  - on an effect a row holds (ModSkill/ModSkillValue: Rodina S1 "DMG +10%" raises her S1 passive's 50% to 55%;
+    #    ModSkillEnabled: Selene S4 book IV switches on the S4 stack's Crit DMG): it counts with that row;
+    #  - skill power on a buff ("ATK Boost +10%", Roi S2): scales that buff wherever it counts;
+    #  - a timed buff or debuff the book adds (Dimael S2 IV: M.DMG taken +30%, 6 s): on the skill's own row;
+    #  - a lasting one (Isolet S4: Crit DMG +10/15/25%; Riheet S4: DMG +5% each): one 'book' row that always counts.
+    dmg_at = {(o['skill'], o['op']) for x in skills for o in x['ops']} | {(o['skill'], q) for x in skills for o in x['ops'] for q in o.get('same') or []}
+    dmg_sk = {sk for sk, _ in dmg_at}
+    held_at = {e['at'] for m in out for e in m['fx']} | {g['at'] for m in out for e in m['fx'] for g in e.get('gives') or []}
+    always, timed = [], {}
+    for slot in range(1, 5):
+        for b in c.get(f'SkillExtend{slot}') or []:
+            for e in MODS.effects(b, slot_of):
+                if e['k'] == 'disable': continue
+                if e.get('base'):  # raises an effect a row holds; counts with it
+                    if e['base'] in held_at: e.pop('off', None); always.append(e)
+                    continue
+                if e['k'] == 'sp' and (e['skill'], e['part']) in dmg_at | ({(e['skill'], 0)} if e['skill'] in dmg_sk else set()): continue
+                if e['k'] == 'sp' and e['part'] == 0: continue  # every part of a skill: the books list has it
+                if e['k'] == 'sp' and f"{e['skill']}:{e['part']}" not in held_at: continue  # aimed at nothing modelled
+                if e['k'] == 'sp': e['buff'] = 1  # "ATK Boost +10%": makes the buff at that op stronger (or an extra hit's DMG)
+                if e['k'] == 'on':
+                    if f"{e['skill']}:{e['part']}" in held_at: always.append({k: v for k, v in e.items() if k != 'gives'}); continue
+                    if not e.get('gives'): continue
+                    timed.setdefault(slot, []).extend(g for g in e['gives'] if g['k'] not in ('extraHit', 'sp', 'ign')); continue
+                e.pop('off', None)
+                (timed.setdefault(slot, []) if e.get('dur') and not e.get('base') and e['k'] != 'sp' else always).append(e)
+    for slot, fx in timed.items():
+        uniq = {}
+        for e in fx: uniq.setdefault((e['k'], e.get('v'), e.get('who'), e.get('type')), {k: v for k, v in e.items() if k != 'off'})
+        row = next((m for m in out if m['src'] == 'skill' and m['label'].startswith(f'S{slot} ')), None)
+        if row: row['fx'] += list(uniq.values())
+        else: out.append({'src': 'skill', 'fx': list(uniq.values()), 'label': f"S{slot} {tnames.get(slot, '')}: skill effects"})
+    merged = {}  # books II, III and IV of one effect: one line with their sum
+    for e in always:
+        key = (e['k'], e.get('skill'), e.get('part'), e.get('base'), e.get('who'), e.get('onPart'), e.get('dur'), 'v' in e)
+        if key in merged and 'v' in e: merged[key]['v'] = round(merged[key]['v'] + e['v'], 4)
+        else: merged.setdefault(key, dict(e))
+    if merged: out.append({'src': 'book', 'fx': list(merged.values()), 'label': 'Skill books (all learned)'})
     # Soul weapon: the cast (its buffs and debuffs for its duration) and the two advancements, one row each (sw, sw1,
     # sw2). Skills an 'Ssw passive' row already lists are left out, so nothing counts twice.
     swr = SW_TABLE.get(sw) if sw else None
