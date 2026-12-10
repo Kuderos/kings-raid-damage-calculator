@@ -83,7 +83,7 @@
     lavril: { base: 0, gear: 4, rune: 1.38, uw: .75, ut2: .5, esker: 0, vero: .5, mechT2: .3, sheaSW: 0, sheaUT3: 0, artifact: .6, medUT: .5 },
     mediana: { sheetAtk: 1701655, flat: [0, 0, 170976, 0, 527201, 0, 0], atk: [.85, .25, .15, .35, 0, 0, 1.2, 1.8, .1, .3] },
     may: { sheetAtk: 1691332, petAtk: .125, petFlat: 1200, stacks: 8, flat: [0, 0, 170976, 0, 0, 0, 0], atk: [.45, .25, .15, .35, .5, 0, .3, .8, .1, .3] },
-    galg: { set: 0, wizSieg: 0, pieces25: 0, atkAura: 0, cdmgAura: 0, time: 210, kind: 'phys' },
+    galg: { set: 0, wizSieg: 0, priAsc: 0, kniSieg: 0, archSieg: 0, pieces25: 0, atkAura: 0, cdmgAura: 0, time: 210, kind: 'phys' },
     tm: { time: 180, enemies: 1, hp95: 1, mana: .3, skillStacks: 10, battles: 1, pieces: 4, hero: 1, team: 1, skill: 1, aa: 0, dot: 0, ign: 0 },
     pick: { hero: 'Laudia', slot: 3, op: 0, level: 100, stars: 5, book: 3, hits: 30, stacks: 0, grow: '', parts: {} },
     mods: { hero: '', n: {}, g: {}, k: {}, c: {}, t1: [], t2: [], enemies: 1, mana: 120, pdef: 0, mdef: 0, hp: 0, manaOrbs: 0, hpLost: 0, stk: {} }  // ticked hero modifiers, see modTotals
@@ -507,24 +507,34 @@
     { id: 27, name: 'Crit DMG of all allies +10% (aura)', stat: 'cdmg', v: .1, team: 1, note: 'Shown for this hero; every ally gets it.' }];
   const TM_TYPES = [['skill', 'skill', false], ['aa', 'aa', false], ['dot', 'dot', false], ['ign', 'skill', true]];
 
-  // The raid TM 4-piece set at time t (sec), from the in-game text ("Increases DMG dealt to enemies by 10% and Crit DMG by 20%.
-  // This effect increases DMG dealt to enemies up to max 25%, and Crit DMG up to max 50% over 100 sec") and the set skills
-  // (8100510/8100610: +0.3% DMG and +0.6% Crit DMG a tick, so a tick every 2 s). The physical set (8100310/8100410) gives
-  // ATK and DMG +10%, +0.3% a tick: its max (25%) is assumed the same, as in the v1.3 sheet.
-  function galgRamp(t) { const k = Math.floor(Math.max(0, t) / 2); return { g: Math.min(.1 + .003 * k, .25), wz: Math.min(.2 + .006 * k, .5) }; }
-  // Bonuses from the rest of the team and the raid set, at time t (sec). From the v1.3 sheet's Galgoria tab. The ramping set
-  // bonus matches the raid TM 4-piece sets in the client tables (skills 8100310/8100410: ATK and DMG +10%, +0.3% a tick;
-  // 8100510/8100610: DMG +10% and Crit DMG +20%, +0.3%/+0.6% a tick) if a tick comes every 2 s: 10% + 7.5 x 0.3% = 12.25%
-  // at 15 s. The tick interval and the caps are text parameters the decoded tables leave blank (see Open questions).
+  // The Galgoria (Perseverance) TM 4-piece set at time t (sec). Its effect depends on the wearer's class (EquipSetBonusTable
+  // 11xx-17xx, one set per class and raid; EquipOptionTable 8079-8099; set skills 81001x0-81007x0 with DescParam filled in):
+  //   Warrior 8100210, Assassin 8100310, Archer 8100410: DMG +10% and ATK +10%, +0.3% each every 2 s, max 25% (100 s)
+  //   Mechanic 8100510, Wizard 8100610: DMG +10% and Crit DMG +20%, +0.3% / +0.6% every 2 s, max 25% / 50% (100 s)
+  //   Knight 8100110: DMG +10% and DMG taken -10%, +0.2% every 1 s, max 20% (50 s). Priest 8100710: heal/shield, no DMG.
+  // The tick is the sub-skill's timer (2000 ms; 1000 ms for the Knight). Warrior's text says "ATK and All DEF"; its
+  // operations are DMG and ATK, like the Assassin's and Archer's, which is what counts here.
+  function galgRamp(t) { const k = Math.floor(Math.max(0, t) / 2);
+    return { g: Math.min(.1 + .003 * k, .25), wz: Math.min(.2 + .006 * k, .5), kn: Math.min(.1 + .002 * Math.floor(Math.max(0, t)), .2) }; }
+  const GALG_CLASS = { Warrior: 'phys', Assassin: 'phys', Archer: 'phys', Wizard: 'magic', Mechanic: 'magic', Knight: 'knight' };
+  const galgSet = G => G.set === 'auto' ? GALG_CLASS[G.cls] || 0 : G.set;
+  // This hero's Galgoria set and what the rest of the team's TM gear gives this hero, at time t (sec).
+  // Allies' 4-piece sets (all allies, TargetType 1): Wizard Siegfried 8100620 DMG +2%, after 30 s x2 for the one ally who
+  // dealt the most DMG (taken to be this hero); Priest 8100720 ATK +10%; Knight Siegfried 8100120 ATK +5% (and DEF);
+  // Archer Siegfried 8100420 Crit DMG +20%, again +20% for heroes in the middle or rear line (CreaturePositionType).
   function tmTeamAt(S, t) {
-    const G = S.galg || {}, a = { atk: .05 * (+G.atkAura || 0), cdmg: .1 * (+G.cdmgAura || 0), amp: 0 }, { g, wz } = galgRamp(t);
-    if (G.set === 'phys') { a.atk += g; a.amp += g; }
-    if (G.set === 'magic') { a.cdmg += wz; a.amp += g; }
-    if (+G.wizSieg) a.amp += t <= 25 ? .02 : .04;
+    const G = S.galg || {}, a = { atk: .05 * (+G.atkAura || 0), cdmg: .1 * (+G.cdmgAura || 0), amp: 0 }, { g, wz, kn } = galgRamp(t), set = galgSet(G);
+    if (set === 'phys') { a.atk += g; a.amp += g; }
+    if (set === 'magic') { a.cdmg += wz; a.amp += g; }
+    if (set === 'knight') a.amp += kn;
+    if (+G.wizSieg) a.amp += t < 30 ? .02 : .04;
+    if (+G.priAsc) a.atk += .1;
+    if (+G.kniSieg) a.atk += .05;
+    if (+G.archSieg) a.cdmg += G.pos === 'middle' || G.pos === 'rear' ? .4 : .2;
     if (t <= 200) a.amp += .025 * (+G.pieces25 || 0);
     return a;
   }
-  const tmTeamTimed = S => { const G = S.galg || {}; return G.set === 'phys' || G.set === 'magic' || +G.wizSieg || +G.pieces25; };
+  const tmTeamTimed = S => { const G = S.galg || {}; return !!galgSet(G) || +G.wizSieg || +G.pieces25; };
 
   // Damage with counts[i] pieces of TM_LINES[i], relative to none (1 = no change): the average over the fight,
   // or, with `at` (sec), the damage at that moment.
@@ -550,8 +560,11 @@
 
   // The setup the TM tab ranks against: the Damage tab, minus its TM column (those are the lines being ranked),
   // minus the damage dealer's own buffs (tm.hero = 0) and the supports, artifacts and AA buffs (tm.team = 0).
-  function tmSetup(S0) {
+  // With `heroes`, it also notes the picked hero's class and line (for the raid sets).
+  function tmSetup(S0, heroes) {
     const S = JSON.parse(JSON.stringify(S0)), keep = i => i === 9 ? 0 : i === 0 ? +S.tm.hero : +S.tm.team;
+    const h = heroes && heroes.heroes && S.pick ? heroes.heroes.find(x => x.name === S.pick.hero) : null;
+    S.galg = { ...(S.galg || {}), cls: h ? h.class : '', pos: h ? h.pos || '' : '' };
     TEAM_ROWS.forEach(([k, , kind]) => { S.team[k] = S.team[k].map((v, i) => keep(i) ? v : kind === 'mult' ? 1 : 0); });
     if (!+S.tm.team) S.aa = S.aa.map(() => 0);
     if (!+S.tm.hero) S.mods = null;  // hero's own perks/UT/UW are hero buffs too
@@ -560,7 +573,7 @@
 
   // Every line alone (1 piece and N pieces) plus a greedy best mix of N pieces. A hero wears at most 4 TM pieces.
   function tmRank(S0, heroes) {
-    const S = tmSetup(S0), r = compute(S, { heroes }), N = Math.max(1, Math.min(4, Math.round(+S.tm.pieces || 4)));
+    const S = tmSetup(S0, heroes), r = compute(S, { heroes }), N = Math.max(1, Math.min(4, Math.round(+S.tm.pieces || 4)));
     const lines = TM_LINES.map((L, i) => ({ ...L, one: tmScore(S, r, { [i]: 1 }) - 1, all: tmScore(S, r, { [i]: N }) - 1 }));
     const counts = {}; let cur = 1; const best = [];
     for (let k = 0; k < N; k++) { let bi = 0, bs = -Infinity;
@@ -571,7 +584,7 @@
 
   // Gain at each moment of the fight for a few setups ({label, counts}), for the TM tab's chart.
   function tmCurve(S0, heroes, sets, times) {
-    const S = tmSetup(S0), r = compute(S, { heroes });
+    const S = tmSetup(S0, heroes), r = compute(S, { heroes });
     return sets.map(x => ({ ...x, gain: times.map(t => tmScore(S, r, x.counts, t) - 1) }));
   }
 
