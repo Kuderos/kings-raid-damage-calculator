@@ -614,6 +614,12 @@ def apply_stacks(name, mods, tf, idx=None):
             if not re.match(r'(uw|ut\d)$', m['src']): continue
             for x in m['fx']:
                 for e in [x] + list(x.get('gives') or []) if x['k'] == 'on' else [x]:
+                    # an extra hit whose ratio the gear writes (Chase UW 300% -> 750%, Hanus UW, Theo UT3, Crow UW)
+                    if e['k'] == 'extraHit' and e.get('r') and int(e['at'].split(':')[0]) < 90000000:
+                        raw, base = star_raw(idx, m['src'], *map(int, e['at'].split(':')))
+                        if 0 in raw and raw[0][5] != e['r']:
+                            STAR_SET.append((name, m['src'], 'r', e['at'], raw[0], e['r'])); e['rs'] = [int(v) for v in raw[0]]; e['r'] = e['rs'][5]
+                        continue
                     if 'vs' in e or e.get('vf') or not isinstance(e.get('v'), (int, float)) or not e['v'] or e['k'] in ('on', 'extraHit', 'disable'): continue
                     try: sk, pt = map(int, e['at'].split(':'))
                     except (ValueError, KeyError): continue
@@ -730,6 +736,42 @@ def hero_mods(idx, c, tf, skills):
         if not slot_of(s) or any(m['label'].endswith(f'(skill {s})') for m in out): continue
         fx = [e for e in MODS.effects(s, slot_of) if keep(e) and e['k'] != 'extraHit' and (wanted is None or int(e['at'].split(':')[1]) in wanted)]
         if fx: out.append({'src': 'passive', 'fx': fx, 'label': f'S{slot_of(s)} skill effect (skill {s})'})
+    # A skill's own buffs and debuffs (Kasel S2: P.DMG taken +25%; Roi S2: ATK of all allies): one on/off row per skill,
+    # src 'skill' (user's call 2026-12-10; until then they went in the Team buffs table by hand). The skill's other forms
+    # (Proxy of God, S4 forms) and level variants carry the same effect, so each effect counts once: the first form's
+    # copy, at the highest value. Effects a row above already holds, by op or by kind and value, are left out.
+    held = {e['at'] for m in out for e in m['fx']} | {g['at'] for m in out for e in m['fx'] for g in e.get('gives') or []}
+    # S4 forms repeat the passive row's effects under other ops: for S4, an effect a passive row has (kind, value) is held
+    held_kv = {(e['k'], e.get('v'), e.get('who')) for m in out if m['src'] == 'passive' for e in m['fx']}
+    tnames = {int(k): v.get('name', '') for k, v in (tf.get('skills') or {}).items() if str(k).isdigit()}
+    for x in skills: tnames[x['slot']] = tnames.get(x['slot']) or x.get('name', '')
+    for k in range(1, 5): tnames[k] = tnames.get(k) or TAGS.sub('', rb.localization.get(f"SKILL_NAME_{c.get(f'SkillIndex{k}')}", ''))
+    for slot in range(1, 5):
+        si = c.get(f'SkillIndex{slot}')
+        if not si: continue
+        best = {}
+        for sk in range(si // 10 * 10, si // 10 * 10 + 10):
+            if not rb.operation_data.get(f'{sk}_1'): continue
+            for e in MODS.effects(sk, slot_of):
+                if e['k'] in ('sp', 'disable', 'extraHit') or e['at'] in held: continue
+                if e['k'] == 'on' and not any(g['k'] not in ('extraHit', 'disable', 'sp') for g in e.get('gives') or []): continue
+                if slot == 4 and e['k'] != 'on' and (e['k'], e.get('v'), e.get('who')) in held_kv: continue
+                key = (e['k'], e.get('who'), e.get('race'), e.get('byStat'),
+                       tuple((g['k'], g.get('who')) for g in e.get('gives') or []))
+                old = best.get(key)
+                if old is None or (isinstance(e.get('v'), (int, float)) and isinstance(old.get('v'), (int, float)) and e['v'] > old['v']):
+                    if old is not None: e = {**old, 'v': e['v'], 'vf': e.get('vf', old.get('vf'))}  # keep the first form's op
+                    best[key] = e
+        nolvl = lambda e: {k: ([nolvl(g) for g in v] if k == 'gives' else v) for k, v in e.items() if not (k == 'cond' and v == 'skill level')}
+        fx = [nolvl(e) for e in best.values()]
+        # an effect switched on by another op of the same skill: the row's toggle is the switch, so keep it once, on
+        inner = {g['at'] for e in fx if e['k'] == 'on' for g in e.get('gives') or []}
+        if inner:
+            fx = [e for e in fx if not (e['k'] == 'on' and all(g['at'] in {x['at'] for x in fx} for g in e.get('gives') or []))]
+            fx = [{k: v for k, v in e.items() if k != 'off'} if e['at'] in inner else e for e in fx]
+        # still off: something else switches it on (a UW, UT, perk or the soul weapon), and that row counts it
+        fx = [e for e in fx if not e.get('off')]
+        if fx: out.append({'src': 'skill', 'fx': fx, 'label': f"S{slot} {tnames.get(slot, '')}: skill effects"})
     # Soul weapon: the cast (its buffs and debuffs for its duration) and the two advancements, one row each (sw, sw1,
     # sw2). Skills an 'Ssw passive' row already lists are left out, so nothing counts twice.
     swr = SW_TABLE.get(sw) if sw else None
@@ -895,6 +937,30 @@ for h in heroes:
         for o in s['ops']:
             g = XHIT_RS.get((h['name'], f"{o['skill']}:{o['op']}"))
             if g: o['gs'] = {'xh': gear_row(h, g[0]), 'vs': g[1]}
+# A soul weapon advancement that writes a soul weapon hit's ratio (SetSkill/ModSkill 'Value' 0): Kasel SW Advancement 2
+# sets the per-second hit 93000111:3 from 150% to 300% of ATK. The part takes it while that advancement's row is on;
+# a row is added (no effects of its own) when the advancement has nothing else the card counts.
+CRE = {c['Index']: c for c in (rb.creature_table.values() if isinstance(rb.creature_table, dict) else rb.creature_table)}
+SW_HITSET = []
+for h in heroes:
+    swr = SW_TABLE.get(CRE.get(h['id'], {}).get('SoulWeaponBasicSkillIndex'))
+    s6 = next((s for s in h['skills'] if s['slot'] == 6), None)
+    if not swr or not s6: continue
+    for src in ('sw1', 'sw2'):
+        adv = swr.get(f'AddSkillIndex{src[2]}')
+        for op in ops(adv) if adv else []:
+            t, a = OPN.get(op['Type'], ''), [sv(v) for v in op.get('Value') or []]
+            if t not in ('SetSkill', 'ModSkill') or len(a) < 4 or a[2] != 'Value' or (len(a) > 4 and num(a[4])): continue
+            for o in s6['ops']:
+                if (o['skill'], o['op']) != (num(a[0]), num(a[1])): continue
+                v = num(a[3]) if t == 'SetSkill' else o['r'] + num(a[3])
+                i = next((k for k, m in enumerate(h['mods']) if m['src'] == src), None)
+                if i is None:
+                    txt = ((text_files.get(h['name']) or {}).get('sw') or {}).get('advancement') or {}
+                    h['mods'].append({'src': src, 'fx': [], 'label': f"SW Advancement {src[2]}: {TAGS.sub('', txt.get(src[2], ''))}"})
+                    i = len(h['mods']) - 1
+                o['gs'] = {'xh': i, 'vs': [int(v)] * 6}; SW_HITSET.append((h['name'], src, o['skill'], o['op'], o['r'], v))
+print('soul weapon hits an advancement sets:', SW_HITSET)
 # A per-stack ratio a gear adds to damage parts (SetSkill on the part's per-stack value): Cleo UW, +3-7.5% of ATK per
 # stack of Ember (CleoBurn) on the target, on S1 (310), S2 (340) and S3 (330). Counted only while the UW is owned, so the
 # hero needs a row for that gear (set its star there): added, last, when nothing else made one.
