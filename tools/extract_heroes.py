@@ -4,6 +4,8 @@ Usage: python -I extract_heroes.py <krtd folder> <out.js> [--text <hero text dir
              used for names, descriptions and hit counts (the raw tables leave hit counts as {n} placeholders).
   --scaling  faber's kingsraid-data formula-scaling.json: that version's level-scaling tables (SPRK changed type 5).
   --label    data version shown on the page, e.g. "SPRK, data of 2026-12-04".
+  --states   the client's raw TableJit/StateTable.jit: its string pool names each state, so a stacking part gets its
+             state's MaxStack (the decoded StateTable.json has the caps but not the names).
 Damage value in game (OperationData.GetOperationValue + GetOperationLevelValue):
   value[i] + floor(floor(F * LevelFactor(type, skillLevel) / 1000) * StarFactor(hero, star, transcend) / 1000)
 where ValueFactor = [type0, F0, type1, F1, ...] per value index.
@@ -15,6 +17,7 @@ import argparse
 ap = argparse.ArgumentParser()
 ap.add_argument('krtd'); ap.add_argument('out'); ap.add_argument('--text'); ap.add_argument('--scaling'); ap.add_argument('--label', default='')
 ap.add_argument('--order-from', help='an earlier heroes.js: modifier rows keep their positions from it')
+ap.add_argument('--states', help="the client's raw StateTable.jit, for stack caps")
 A = ap.parse_args()
 KR = Path(A.krtd); OUT = Path(A.out)
 sys.path.insert(0, str(KR))
@@ -34,6 +37,37 @@ star = {}
 for r in load('CreatureStarGradeStatTable.json'):
     star.setdefault(r['CreatureIndex'], {})[(r['Star'], r['Transcended'])] = r['LevelStatFactor']
 lvl = load('SkillLevelFactorTable.json')
+
+def state_caps(jit):
+    """State name -> MaxStack. The raw table ends in a MessagePack string pool ('' first); StateType is an index into it.
+    Checked: Lorraine's 'Lpoison' 5 (text: max 5), the TM Galgoria ramp 'TechSet_50' 50, Laudia's S3 blades '5834' 30."""
+    b = open(jit, 'rb').read(); N = len(b)
+    def parse(o):
+        out = []
+        while o < N:
+            t = b[o]
+            if 0xa0 <= t <= 0xbf: l = t - 0xa0; o += 1
+            elif t == 0xd9: l = b[o + 1]; o += 2
+            elif t == 0xda: l = int.from_bytes(b[o + 1:o + 3], 'big'); o += 3
+            else: return None
+            if o + l > N: return None
+            try: out.append(b[o:o + l].decode('utf-8'))
+            except UnicodeDecodeError: return None
+            o += l
+        return out
+    pool = None
+    for o in range(N - 1, 0, -1):   # the longest run of strings that ends exactly at the end of the file
+        if b[o] == 0xa0:
+            p = parse(o)
+            if p is not None and len(p) > 1000: pool = p
+    caps = {}
+    for r in load('StateTable.json'):
+        i = r.get('StateType')
+        if pool and isinstance(i, int) and i < len(pool): caps[pool[i]] = r.get('MaxStack')
+    for k, v in (('Lpoison', 5), ('TechSet_50', 50), ('5834', 30)):
+        assert caps.get(k) == v, f'state pool check failed: {k} {caps.get(k)} != {v}'
+    return caps
+STATE_CAP = state_caps(A.states) if A.states else {}
 
 def num(x):
     try: return float(x)
@@ -103,6 +137,7 @@ def damage_ops(skill):
         if ps:
             d['ps'] = ps; src = str(vals[3])
             d['st'] = 'self' if src == str(skill) else src   # self: each hit of this part adds a stack (Laudia's blades)
+            if STATE_CAP.get(src): d['stCap'] = STATE_CAP[src]   # the state's MaxStack (StateTable)
             if not ratio and not flat: d['_late'] = 1         # new in this build: listed last so saved part numbers hold
         res.append(d)
     return res
