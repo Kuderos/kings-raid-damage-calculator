@@ -235,16 +235,17 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
     <p>In these raids you can hit a second target to damage the boss: Velkazar's <b>Executioner's Casket</b>, and Xanadus's <b>Abyssal Curse Stone</b> and <b>Abyssal Soul Stone</b>. The game does this with an effect called <code>PropagateDamage</code> on that target, set by the boss. When a hit lands, after all the steps above:</p>
     <ol class="q">
       <li>The Casket or Stone takes only part of the hit. The rest is taken off it.</li>
-      <li>A share of what was taken off is dealt to the boss as a new hit. That hit can't miss and can't crit.</li>
+      <li>A share of what was taken off is dealt to the boss as a new hit <b>from your hero</b>, and it goes through the whole damage formula again (<code>GiveDamage</code>). It can't miss or crit, but your AMP (DMG increase), skill power, DMG-to-bosses effects and the boss's Weakness, Toughness, DMG reduction and DMG-taken effects all apply to it a second time. Velkazar's skips his DEF (your “DMG that ignores DEF” bonus applies instead); Xanadus's does not, so it meets her 300,000 P.DEF / 280,000 M.DEF minus your penetration.</li>
     </ol>
     <div class="scroll"><table class="xfer">
       <thead><tr><th>Boss</th><th>Target</th><th>Target keeps</th><th>Taken off</th><th>Share passed to boss</th><th>Boss gets</th><th>Extra rules on the boss's hit</th></tr></thead>
       <tbody>
-        <tr><td>Velkazar</td><td>Executioner's Casket</td><td>30%</td><td>70%</td><td>24% <span class="lbl">or 36%</span></td><td><b>16.8%</b> <span class="lbl">or 25.2%</span></td><td>Ignores Velkazar's DEF, ignores race (non-hero) bonuses</td></tr>
-        <tr><td>Xanadus</td><td>Abyssal Curse / Soul Stone</td><td>10%</td><td>90%</td><td>3%</td><td><b>2.7%</b></td><td>None; lasts 15 sec each time it's applied</td></tr>
+        <tr><td>Velkazar</td><td>Executioner's Casket</td><td>30%</td><td>70%</td><td>24% <span class="lbl">or 36%</span></td><td><b>16.8%</b> <span class="lbl">or 25.2%</span></td><td>Ignores Velkazar's DEF and race (non-hero) bonuses. <b>24%</b>: the four Caskets from [Zone of Inferno]. <b>36%</b>: the infinite-HP Casket he summons while neutralized (destroying a Casket before it disappears neutralizes him for 8 sec: Weakness +100%, DEF set to 20,000)</td></tr>
+        <tr><td>Xanadus</td><td>Abyssal Curse / Soul Stone</td><td>10%</td><td>90%</td><td>3%</td><td><b>2.7%</b></td><td>Linked for 15 sec each time she casts [Abyssal Nightmare] (after every 3 skills), which also lifts the Stones' shields. The same skill gives her Toughness +500 for those 15 sec, so the share is ×0.6 (1 + 10% Weakness − 50%) instead of ×1.1</td></tr>
       </tbody></table></div>
-    <p class="note">"Boss gets" is the share of your hit's final damage on the Casket or Stone. Only direct damage is passed on; damage that was itself passed on or reflected isn't passed on again. The Casket also takes no DEF effects, and Xanadus's Stones take only 1 damage per hit while their shield is up (outside [Abyssal Nightmare]).</p>
+    <p class="note">"Boss gets" is the share of your hit's final damage on the Casket or Stone. Only direct damage is passed on; damage that was itself passed on or reflected isn't passed on again. The Casket also takes no DEF effects, and Xanadus's Stones take only 1 damage per hit while their shield is up (outside [Abyssal Nightmare]). Read from <code>PropagateDamage</code> and <code>StatController.GiveDamage</code> in faber's decoded client (sprk), and the bosses' skill chains in the game tables.</p>
     <h3>Try it</h3>
+    <p class="note">The amounts passed on, before the boss's hit goes through the formula again (your bonuses, the boss's Weakness, Toughness and DMG reduction, and Xanadus's DEF).</p>
     <div class="fields"><label class="fld">Damage your hit deals to the Casket / Stone<input id="xIn" type="number" value="1000000000" min="0"></label></div>
     <div class="out" id="xOut"></div>
   </div>
@@ -278,18 +279,14 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
     <h2>Open questions</h2>
     <p class="note" style="margin-top:0">These aren't settled from the game files yet, so the calculator doesn't use them. In-game numbers or patch notes would settle them.</p>
     <ul class="q">
-      <li><b>Does the boss's share go through its own DMG reduction and DMG-taken effects?</b> The game deals it as a new hit with the rules above. Velkazar's is marked "ignores DEF" and Xanadus's isn't, so Xanadus's fixed 280,000 / 300,000 DEF probably shrinks its share further. The code that would confirm this isn't in the decoded files.</li>
-      <li><b>Velkazar: 24% or 36%?</b> The tables have two versions of the Casket link. Which one is used when (difficulty, or later Caskets) isn't stated.</li>
-      <li><b>How much extra DMG does world boss Xanadus take?</b> The WB3 quick-fills use Rezin’s sheet: +640% M.DMG and +850% P.DMG (entered as −640% / −850% DMG reduction). The game tables for both world boss versions (chapter 7004, and the global one in 7003) give only Weakness +10%, the same for P and M, and no physical/magic DMG reduction at all. The whole client was searched (text, every table, the decoded game code) and nothing sets a DMG-taken bonus:
+      <li><b>How much extra DMG does world boss Xanadus take?</b> The WB3 quick-fills use Rezin’s sheet: +640% M.DMG and +850% P.DMG (entered as −640% / −850% DMG reduction). The game tables for both world boss versions (chapter 7004, and the global one in 7003) give only Weakness +10%, the same for P and M, and no physical/magic DMG reduction at all. The whole client was searched (text, every table, the decoded game code, and faber's more complete decode in sprk, including the stage's own boss settings and battle-mode stat scaling) and nothing sets a DMG-taken bonus:
         <ul>
           <li>The “[Abyssal Eye]” is only a word in the skill text: it isn't a creature, a skill or an effect, and the code has no weak-point or body-part damage bonus.</li>
           <li>[Abyssal Nightmare] (Xanadus's S4, skill 550340) gives Xanadus <b>+500 Toughness for 15 sec</b>, which in this game means it takes 50% <i>less</i> DMG (Kaulah's skill uses the same +500 and its text says so). The same skill lifts the Stones' shields, so they take real damage instead of 1 per hit, and links them to Xanadus (see “Damage transfer” above). That is probably what “takes greatly increased DMG” means.</li>
           <li>The 2.4% DMG reduction (0.3% on the global one) stacks each time S4 heals her (every 0.5 sec for 10 sec) and is permanent. Heal Rate Reduction stops it: the heal is flagged <code>NoTriggerOnZeroHeal</code>, so a heal cut to 0 adds no stack, as players report. The calculator's presets assume no stacks; enter any you let through as DMG reduction.</li>
         </ul>
         So the sheet's +640% / +850% have no source in the client: they may be measured in game or set by the server.</li>
-      <li><b>Xanadus: when is the 15-second link applied?</b> The tables give the duration but not the trigger.</li>
       <li><b>Raider Growth Buff: two content bonuses.</b> The "Guild Conquest" and "Field Raids" DMG bonuses aren't set automatically, because the Bosses tab's Guild Raid and Other Raid groups don't match those game modes one-to-one; pick them by hand.</li>
-      <li><b>Pet and Raider Growth ATK speed: added to buffs or multiplied?</b> The calculator multiplies (sheet × (1 + pet) × (1 + buffs)), as the original sheet did. Both are the same "added" AttackSpeed stat as ATK speed buffs, so the game may add them together instead; the code that combines them isn't in the decoded client.</li>
       <li><b>TM raid sets: which raid each set is from.</b> The item names (… of Perseverance / Hope / Authority = Galgoria / Siegfried / Ascalon) can’t be tied to a set row in the decoded tables, so sets ending 01/02/03 are taken as Galgoria/Siegfried/Ascalon, as the item numbers run. That fits your Wizard “of Perseverance” robe (set 1601) and the Priest Ascalon set giving all allies ATK +10% (set 1703; confirmed in game, though its skill number runs the other way).</li>
     </ul>
   </div>
@@ -329,11 +326,11 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
 <div class="toast" id="toast" role="status"></div>
 
 <!-- ?v= makes browsers fetch new scripts after an update (GitHub Pages caches them 10 min): change it whenever a .js file changes -->
-<script src="heroes.js?v=2026-12-10w"></script>
-<script src="icons/index.js?v=2026-12-10w"></script>
-<script src="bosses.js?v=2026-12-10w"></script>
-<script src="engine.js?v=2026-12-10w"></script>
-<script src="ocr/read.js?v=2026-12-10w"></script>
+<script src="heroes.js?v=2026-12-10x"></script>
+<script src="icons/index.js?v=2026-12-10x"></script>
+<script src="bosses.js?v=2026-12-10x"></script>
+<script src="engine.js?v=2026-12-10x"></script>
+<script src="ocr/read.js?v=2026-12-10x"></script>
 <script>
 {
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -597,7 +594,7 @@ function buildDamage() {
       f('target.weakness', 'Target weakness', 'pct'), f('target.tough', 'Target tough', 'pct'), f('target.critTaken', 'Target CDMG taken', 'pct'), f('target.dmgRed', 'Target DMG reduction (Def Power)', 'pct'), opt('target.race', 'Target race', [['', 'Other'], ['Dragon', 'Dragon'], ['Draconian', 'Draconian']])),
     `<div class="chips">${KR.BOSSES.flatMap(b => b[2]).map(([n, def, red, w], i) => `<button data-boss="${i}" ${red < 0 ? 'title="DMG taken from Rezin’s v1.3 sheet (entered as negative DMG reduction). The game files have no such value: see Open questions."' : ''}>${n}: DEF ${def.toLocaleString('en-US')}${red < 0 ? ', takes +' + pc(-red, 0) + ' DMG (sheet)' : red ? ', DMG red. ' + pc(red, 0) : ''}${w ? ', weakness +' + pc(w, 0) : ''}</button>`).join('')}</div><p class="note">Raids, Challenge Raid, Shakmeh and more: pick one on the <a href="#bosses">Bosses</a> tab.</p><div class="out" id="oDef"></div>`)
   + (S.hit.type === 'aa' ? card('Normal attack buffs', flds(...KR.AA_BUFFS.map(([n, o], i) => sel('aa.' + i, n, o)))) : '')
-  + card('Attack speed', flds(f('aspd.sheet', 'ATK speed on sheet'), ...S.aspd.buffs.map((_, i) => f('aspd.buffs.' + i, 'ATK speed buff ' + (i + 1)))), `<div class="out" id="oSpd"></div>`)
+  + card('Attack speed', flds(f('aspd.sheet', 'ATK speed on sheet'), ...S.aspd.buffs.map((_, i) => f('aspd.buffs.' + i, 'ATK speed buff ' + (i + 1)))), `<div class="out" id="oSpd"></div><p class="note">Pet and Raider Growth ATK speed add to the sheet value before battle; skill buffs are a % of that total (1000 = ×1.0): (sheet + pet + Raider Growth) × (1 + buffs).</p>`)
   + card('ATK or CDMG?', `<p class="note" style="margin:0 0 10px">Should your gear roll more %ATK or more %CDMG? This swaps gear lines one way or the other and shows how much more (or less) one critical hit deals. The more ATK or CDMG your buffs already give, the less another line of it is worth.</p>` + flds(f('swap.line.n', 'Lines to swap'), f('swap.line.atk', '%ATK on one line', 'pct'), f('swap.line.cdmg', '%CDMG on one line', 'pct')), `<p id="swapVerdict" class="verdict"></p><div class="scroll"><table id="oSwap"></table></div><p class="note">“Alone”: your gear plus your own buffs (This hero column, class, guild, Hero modifiers). “With your team”: everything entered on this tab. Hover a % to see the ATK, CDMG and damage behind it.</p>`)
 }
 
@@ -784,7 +781,7 @@ $('#ioCopy').onclick = async () => { try { await navigator.clipboard.writeText($
 $('#ioLoad').onclick = () => { try { const v = JSON.parse($('#ioTxt').value); snap(); S = load(v); rebuild(); dlg.close(); toast('Setup loaded'); } catch { $('#ioMsg').textContent = 'That text is not a saved setup.'; } };
 
 const xfer = () => { const d = Math.max(0, +($('#xIn') || {}).value || 0), f = v => full(Math.floor(v));
-  $('#xOut').innerHTML = outs([['Velkazar gets (24%)', f(d * .7 * .24), 1], ['Velkazar gets (36%)', f(d * .7 * .36)], ['Casket keeps', f(d * .3)], ['Xanadus gets, before its DEF', f(d * .9 * .03), 1], ['Stone keeps', f(d * .1)]]); };
+  $('#xOut').innerHTML = outs([['Passed to Velkazar (24%)', f(d * .7 * .24), 1], ['Passed to Velkazar (36%)', f(d * .7 * .36)], ['Casket keeps', f(d * .3)], ['Passed to Xanadus', f(d * .9 * .03), 1], ['Stone keeps', f(d * .1)]]); };
 document.addEventListener('input', e => { if (e.target.id === 'xIn') xfer(); }); xfer();
 
 const BD = window.KR_BOSSES;
