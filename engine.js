@@ -545,7 +545,7 @@
     if (set === 'phys') { a.atk += g; a.amp += g; }
     if (set === 'magic') { a.cdmg += wz; a.amp += g; }
     if (set === 'knight') a.amp += kn;
-    const n = k => Math.max(0, Math.min(4, +G[k] || 0));
+    const n = k => Math.max(0, Math.min(8, +G[k] || 0));  // up to 8: World Boss 1 fields a main and a sub team
     a.amp += n('wizSieg') * (t < 30 ? .02 : .04);
     a.atk += n('priAsc') * .1 + n('kniSieg') * .05;
     a.cdmg += n('archSieg') * (G.pos === 'middle' || G.pos === 'rear' ? .4 : .2);

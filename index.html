@@ -329,11 +329,11 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
 <div class="toast" id="toast" role="status"></div>
 
 <!-- ?v= makes browsers fetch new scripts after an update (GitHub Pages caches them 10 min): change it whenever a .js file changes -->
-<script src="heroes.js?v=2026-12-10v"></script>
-<script src="icons/index.js?v=2026-12-10v"></script>
-<script src="bosses.js?v=2026-12-10v"></script>
-<script src="engine.js?v=2026-12-10v"></script>
-<script src="ocr/read.js?v=2026-12-10v"></script>
+<script src="heroes.js?v=2026-12-10w"></script>
+<script src="icons/index.js?v=2026-12-10w"></script>
+<script src="bosses.js?v=2026-12-10w"></script>
+<script src="engine.js?v=2026-12-10w"></script>
+<script src="ocr/read.js?v=2026-12-10w"></script>
 <script>
 {
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -370,7 +370,7 @@ const f = (p, label, kind = 'num') => { const v = get(p), shown = kind === 'pct'
 const sel = (p, label, opts, lab = v => v === 0 ? 'Off' : (v > 0 ? '+' : '') + pc(v)) => `<label class="fld">${esc(label)}<select id="i-${p.replace(/\./g, '-')}" data-p="${p}" data-k="sel">${opts.map(o => `<option value="${o}" ${+get(p) === o ? 'selected' : ''}>${lab(o)}</option>`).join('')}</select></label>`;
 const opt = (p, label, opts) => `<label class="fld">${esc(label)}<select id="i-${p.replace(/\./g, '-')}" data-p="${p}" data-k="str">${opts.map(([v, l]) => `<option value="${v}" ${String(get(p)) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`;
 const yn = (p, label) => sel(p, label, [1, 0], v => v ? 'Yes' : 'No');
-const cnt = (p, label) => sel(p, label, [0, 1, 2, 3, 4], v => v ? String(v) : 'None');
+const cnt = (p, label) => sel(p, label, [0, 1, 2, 3, 4, 5, 6, 7, 8], v => v ? String(v) : 'None');
 const CLOSED_KEY = 'kr-calc-closed', closedCards = new Set(store.get(CLOSED_KEY) || []);
 const card = (title, body, extra = '', face = '') => `<details class="card" data-card="${esc(title)}" ${closedCards.has(title) ? '' : 'open'}><summary><h2 class="${face ? 'withface' : ''}">${face ? portrait(face, false, 'hface') : ''}${title}</h2></summary>${body}${extra}</details>`;
 const flds = (...xs) => `<div class="fields">${xs.join('')}</div>`;
@@ -814,7 +814,7 @@ function buildTM() {
     + card('Rest of the team', flds(cnt('galg.wizSieg', 'Wizards wearing the Siegfried set (all allies’ DMG +2% each, ×2 after 30 s)'), cnt('galg.archSieg', 'Archers wearing the Siegfried set (all allies’ Crit DMG +20% each, ×2 in the middle or rear line)'),
         cnt('galg.priAsc', 'Priests wearing the Ascalon set (all allies’ ATK +10% each)'), cnt('galg.kniSieg', 'Knights wearing the Siegfried set (all allies’ ATK +5% each)'),
         f('galg.pieces25', 'Allies’ 2.5%/200 s pieces'), f('galg.atkAura', 'Allies’ ATK aura pieces (5% each)'), f('galg.cdmgAura', 'Allies’ Crit DMG aura pieces (10% each)'))
-      + '<p class="note">Buffs other heroes’ TM gear gives this hero. They change how much each line adds; they are never ranked. The wizard set’s ×2 goes to the ally who dealt the most DMG, taken to be this hero. The archer set’s ×2 uses the hero’s line from the game tables. Count every hero wearing the set, this one included: each copy adds its bonus (two Ascalon priests give ATK +20%).</p>')
+      + '<p class="note">Buffs other heroes’ TM gear gives this hero. They change how much each line adds; they are never ranked. The wizard set’s ×2 goes to the ally who dealt the most DMG, taken to be this hero. The archer set’s ×2 uses the hero’s line from the game tables. Count every hero on the field wearing the set, this one included (World Boss 1: main and sub team, up to 8): each copy adds its bonus (two Ascalon priests give ATK +20%).</p>')
     + card('Where this hero’s damage comes from', '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">' + MIXES.map(([n], i) => `<button data-tmmix="${i}">${n}</button>`).join('') + '</div>'
       + flds(f('tm.skill', 'Skills', 'pct'), f('tm.aa', 'Normal attacks', 'pct'), f('tm.dot', 'Continuous DMG (DoT)', 'pct'), f('tm.ign', 'Skills that ignore DEF', 'pct'))
       + '<p class="note">Shares of the hero’s total damage; they don’t need to add up to 100%. A parse from a real run is the best source.</p><div id="tmParts"></div>');
