@@ -520,7 +520,7 @@
   const galgSet = G => G.set === 'auto' ? GALG_CLASS[G.cls] || 0 : G.set;
   // This hero's Galgoria set and what the rest of the team's TM gear gives this hero, at time t (sec).
   // Allies' 4-piece sets (all allies, TargetType 1): Wizard Siegfried 8100620 DMG +2%, after 30 s x2 for the one ally who
-  // dealt the most DMG (taken to be this hero); Priest 8100720 ATK +10%; Knight Siegfried 8100120 ATK +5% (and DEF);
+  // dealt the most DMG (taken to be this hero); Priest Ascalon 8100720 ATK +10% (confirmed in game); Knight Siegfried 8100120 ATK +5% (and DEF);
   // Archer Siegfried 8100420 Crit DMG +20%, again +20% for heroes in the middle or rear line (CreaturePositionType).
   function tmTeamAt(S, t) {
     const G = S.galg || {}, a = { atk: .05 * (+G.atkAura || 0), cdmg: .1 * (+G.cdmgAura || 0), amp: 0 }, { g, wz, kn } = galgRamp(t), set = galgSet(G);
