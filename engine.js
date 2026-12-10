@@ -60,7 +60,7 @@
       ut1: .28, ut2: .28, ut3: 0, ut4: 0, accLine: 0, accEnch: 0, orbLine: 0, orbEnch: 0 },
     pet: { atk: .125, flat: 1200, pen: 95, aspd: 0 },
     classAtk: .24, guildAtk: .1, bossAmp: 0,
-    raider: { atk: .08, flat: 600, pen: 80, content: '' },  // Raider Growth Buff, every option at max (see RAIDER_DMG)
+    raider: { atk: .08, flat: 600, pen: 80, aspd: 80, content: '' },  // Raider Growth Buff, every option at max (see RAIDER_DMG)
     team: {
       flat: [75000, 1595899, 0, 170976, 7322345, 3763671, 75000, 0, 0, 0],
       atk: [1.05, .8, .25, .15, .5, .4, .8, .45, 1.55, .2],
@@ -154,7 +154,9 @@
   const partHits = (s, i) => { const o = s.ops[Math.min(+i || 0, s.ops.length - 1)]; return (o && o.n) || s.hits; };
   const stackInfo = (s, o, p) => {
     const selfish = o.st === 'self' || /same (?:target|enemy)/i.test(s.desc || '');
-    return { ps: o.ps / 1000, source: o.st, start: Math.max(0, +p.stacks || 0), grow: p.grow == null || p.grow === '' ? selfish : !!+p.grow, growDefault: selfish };
+    // cap: the state's MaxStack (StateTable). At the cap a new stack replaces the oldest (OverflowRule Replace), so the count stays there.
+    const cap = o.stCap || Infinity;
+    return { ps: o.ps / 1000, source: o.st, cap: o.stCap || null, start: Math.min(cap, Math.max(0, +p.stacks || 0)), grow: p.grow == null || p.grow === '' ? selfish : !!+p.grow, growDefault: selfish };
   };
   // stats: the hero's P.DEF, M.DEF and Max HP (the modifier card's fields), for parts worth a share of one (Clause S2)
   /* A part as the hero's gear changes it. sel = the hero modifier picks (sel.n[i] = star + 1 of row i, 0 = not owned).
@@ -182,7 +184,7 @@
     // grow = each hit of this part adds one before the next (Laudia's blades). Default grow: the part's own stacks, or
     // skill text about hitting "the same target/enemy".
     const st = o.ps ? stackInfo(s, o, p) : null;
-    const byHit = st ? Array.from({ length: hits }, (_, k) => ratio + st.ps * (st.start + (st.grow ? k : 0))) : null;
+    const byHit = st ? Array.from({ length: hits }, (_, k) => ratio + st.ps * Math.min(st.cap || Infinity, st.start + (st.grow ? k : 0))) : null;
     const total = byHit ? byHit.reduce((a, b) => a + b, 0) : ratio * hits;
     // flags from the tables: ign = the part skips DEF; cond = it only fires while a condition holds (marks, HP...)
     // dot = damage over time: each tick is one hit, ticks can't crit (NoCritical in the tables), 'Continuous DMG' boosts it
@@ -305,14 +307,19 @@
   // every option at max: ATK +8% (0.5 + 1 + 1.5 + 5) and +600 (100 + 200 + 300), DEF Penetration +80, ATK Spd +80, and
   // "DMG dealt" (ModAttackPower, counted as AMP) in one kind of content each: +3.5%, Guild Conquest +1.5%. The content
   // comes from the option's BattleType condition, decoded from the table's own string pool in the client file.
+  // The stats are "extra stats" (DefaultExtraStatData, TeamLevelBuffManager), the same kind as a pet's, which the battle
+  // setup sums by option type (CampaignContext.SumExtraStatData): so %ATK adds to the pet's %ATK and flat ATK to its flat.
   const RAIDER_DMG = { tm: .035, dragon: .035, field: .035, shakmeh: .035, eclipse: .035, wb: .035, guild: .015 };
 
   function compute(S, opt = {}) {
     const r = computeSheet(S, opt);
     if (opt.legacy) return r;
     const Ra = S.raider || {}, raAmp = RAIDER_DMG[Ra.content] || 0;
-    r.atkBuffPct += +Ra.atk || 0; r.flatBuff += +Ra.flat || 0; r.amp += raAmp;
-    r.raider = { atk: +Ra.atk || 0, flat: +Ra.flat || 0, pen: +Ra.pen || 0, amp: raAmp };
+    r.raider = { atk: +Ra.atk || 0, flat: +Ra.flat || 0, pen: +Ra.pen || 0, aspd: +Ra.aspd || 0, amp: raAmp };
+    r.aspdTotal = S.aspd.sheet * (1 + (S.pet.aspd + r.raider.aspd) / 1000) * (1 + r.aspdBuffs); r.aspd = aspdCurve(r.aspdTotal);  // ModAttackSpeed: pet's pool
+    r.petAtk = r.sheetAtk * (1 + S.pet.atk + r.raider.atk) + S.pet.flat + r.raider.flat;  // pet and Raider Growth: one pool of extra stats
+    r.buffedAtk = fl(r.petAtk * (1 + r.atkBuffPct));
+    r.amp += raAmp;
     const M = opt.heroes && S.mods ? modTotals(opt.heroes, S.pick, S.mods, { atk: r.petAtk, race: S.target.race || '' }) : null;  // ticked hero modifiers
     if (M) { r.atkBuffPct += M.atk; r.flatBuff += M.atkFlat; r.cdmg += M.cdmg; r.amp += M.amp; r.boss *= 1 + M.boss; r.nonHero *= 1 + M.nonHero; r.mods = M; }
     const T = S.team, H = S.hit, G = S.target, D = S.def;
@@ -336,10 +343,10 @@
     // ATK or CDMG: move some gear lines between %ATK and %CDMG. "Alone" counts the hero's own buffs (This hero column,
     // class, guild, Hero modifiers); "team" counts everything entered, so its Current equals the Damage tab (as a crit).
     const L = S.swap.line || { atk: .32, cdmg: .28, n: 1 }, nL = Math.max(+L.n || 0, 0);
-    const own = { pct: T.atk[0] + S.classAtk + S.guildAtk + r.raider.atk + (M ? M.atk : 0), flat: T.flat[0] + r.raider.flat + (M ? M.atkFlat : 0), cd: T.cdmg[0] + (M ? M.cdmg : 0) };
+    const own = { pct: T.atk[0] + S.classAtk + S.guildAtk + (M ? M.atk : 0), flat: T.flat[0] + (M ? M.atkFlat : 0), cd: T.cdmg[0] + (M ? M.cdmg : 0) };
     const scen = [['Keep as is', 0, 0], ['More CDMG', -L.atk * nL, L.cdmg * nL], ['More ATK', L.atk * nL, -L.cdmg * nL]];
     r.swap = scen.map(([n, da, dc]) => {
-      const pa = r.gearAtkPct + da, pc = r.gearCdmg + dc, pet = fl(flatGear * (1 + pa)) * (1 + P.atk) + P.flat;
+      const pa = r.gearAtkPct + da, pc = r.gearCdmg + dc, pet = fl(flatGear * (1 + pa)) * (1 + P.atk + r.raider.atk) + P.flat + r.raider.flat;
       const soloAtk = atkOf(pet, own.pct, own.flat), soloCd = pc + own.cd;
       const teamAtk = atkOf(pet, r.atkBuffPct, r.flatBuff), teamCd = r.cdmg + dc;
       const dm = (atk, cdmg) => hitDamage({ ...base, atk, cdmg, crit: true }).total;

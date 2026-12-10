@@ -45,7 +45,13 @@ example** fills in the full World Boss team from the original sheet.
 The **Pet, class and guild** card also holds the account-wide buffs from the game tables:
 
 - **Class buff %ATK**: ClassBuffTable gives every class an ATK buff of up to +52% (level 30) and a Max HP buff of up to +52%.
-- **Raider Growth Buff** (TeamLevelBuffOptionTable): unlocked by team level and enhanced on the Buff screen. Filled in at max (team level 200): ATK +8% and +600, DEF Penetration +80, and "DMG dealt" +3.5% in one kind of content each (Technomagic Kingdom Raids, Dragon Raids, Field Raids, Shakmeh, Eclipse, each World Boss; Guild Conquest +1.5%). Picking a World Boss, Shakmeh, Dragon Raid or Technomagic Kingdom Raid on the Bosses tab sets the content bonus; it counts as AMP. Its +80 ATK Spd isn't counted yet. The sheet's own maths (legacy mode) leaves it out.
+- **Raider Growth Buff** (TeamLevelBuffOptionTable): unlocked by team level and enhanced on the Buff screen. Filled in at max (team level 200): ATK +8% and +600, DEF Penetration +80, ATK Spd +80, and "DMG dealt" +3.5% in one kind of content each (Technomagic Kingdom Raids, Dragon Raids, Field Raids, Shakmeh, Eclipse, each World Boss; Guild Conquest +1.5%). Picking a World Boss, Shakmeh, Dragon Raid or Technomagic Kingdom Raid on the Bosses tab sets the content bonus; it counts as AMP. Its stats are the same "extra stats" a pet gives (same stat types; the battle setup sums them by type), so the %ATK and flat ATK join the pet's (sheet ATK × (1 + pet % + raider %) + pet flat + raider flat) and the ATK Spd joins the pet's ATK speed. The sheet's own maths (legacy mode) leaves it out.
+
+Settled from the game code:
+
+- **Stack caps**: every stacking part takes its state's MaxStack from StateTable (Lorraine's Poison 5, Laudia's blades 30, Kara 30, Mitra 200...). A count typed above it is held at the cap; a new stack past it replaces the oldest, so the count stays there.
+- **Laudia S3**: the damage runs before the stack is added, so the first blade gets 0 stacks.
+- **"DMG ×3" perks and skill books**: both are "skill power" bonuses on the same damage part, and the game adds all of them (Lorraine's dark S4 Poison: the perk's +200%, raised to +300% by her books, plus the books' own +50% give +350%, ×4.5, not ×3 × ×1.5).
 
 ## ATK or CDMG?
 

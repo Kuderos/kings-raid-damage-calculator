@@ -288,11 +288,9 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
         </ul>
         So the sheet's +640% / +850% have no source in the client: they may be measured in game or set by the server.</li>
       <li><b>Xanadus: when is the 15-second link applied?</b> The tables give the duration but not the trigger.</li>
-      <li><b>Raider Growth Buff: ATK Spd and two content bonuses.</b> Its +80 ATK Spd isn't counted: it's unclear whether it adds to the stat-screen ATK speed you enter or on top of it. The "Guild Conquest" and "Field Raids" DMG bonuses aren't set automatically, because the Bosses tab's Guild Raid and Other Raid groups don't match those game modes one-to-one; pick them by hand.</li>
+      <li><b>Raider Growth Buff: two content bonuses.</b> The "Guild Conquest" and "Field Raids" DMG bonuses aren't set automatically, because the Bosses tab's Guild Raid and Other Raid groups don't match those game modes one-to-one; pick them by hand.</li>
+      <li><b>Pet and Raider Growth ATK speed: added to buffs or multiplied?</b> The calculator multiplies (sheet × (1 + pet) × (1 + buffs)), as the original sheet did. Both are the same "added" AttackSpeed stat as ATK speed buffs, so the game may add them together instead; the code that combines them isn't in the decoded client.</li>
       <li><b>TM raid sets: two things not settled by the tables.</b> (1) Which raid each set is from: the item names (… of Perseverance / Hope / Authority = Galgoria / Siegfried / Ascalon) can’t be tied to a set row in the decoded tables, so sets ending 01/02/03 are taken as Galgoria/Siegfried/Ascalon, as the item numbers run. That fits your Wizard “of Perseverance” robe (set 1601) and the Priest Ascalon set giving all allies ATK +10% (set 1703; confirmed in game, though its skill number runs the other way). (2) Whether two allies wearing the same set both count: the calculator counts one of each.</li>
-      <li><b>Do "DMG ×3" perks add or multiply?</b> Lorraine’s T3 S4 dark ("Poison DMG ×3 against bosses") is a +200% skill power effect in the tables, so here it adds with her skill books (×3.5 with book IV, not ×4.5).</li>
-      <li><b>Laudia S3: does the first blade count 0 stacks or 1?</b> The table deals the damage, then adds the stack, so the first blade gets 0 (23.1%) and the 30th gets 29 (246.4%), 4,042.5% ATK in all on one target. If the game counts the new stack first, every blade gets 7.7% more (4,273.5% in all): set “Target stacks at the first hit” to 1. The stacks last 5 s; whether a long cast lets them drop isn’t in the tables.</li>
-      <li><b>Max stacks for stacking parts.</b> The tables give the damage per stack but not every cap (Frost, Blood Curse, Death Mark…). The calculator uses the count you type.</li>
       <li><b>Yuria S1: DEF or Block?</b> The skill text says the hit "ignores M.Block"; the game table flags it IgnoreDefence and IgnoreBlock. The calculator follows the table.</li>
     </ul>
   </div>
@@ -332,11 +330,11 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
 <div class="toast" id="toast" role="status"></div>
 
 <!-- ?v= makes browsers fetch new scripts after an update (GitHub Pages caches them 10 min): change it whenever a .js file changes -->
-<script src="heroes.js?v=2026-12-10s"></script>
-<script src="icons/index.js?v=2026-12-10s"></script>
-<script src="bosses.js?v=2026-12-10s"></script>
-<script src="engine.js?v=2026-12-10s"></script>
-<script src="ocr/read.js?v=2026-12-10s"></script>
+<script src="heroes.js?v=2026-12-10t"></script>
+<script src="icons/index.js?v=2026-12-10t"></script>
+<script src="bosses.js?v=2026-12-10t"></script>
+<script src="engine.js?v=2026-12-10t"></script>
+<script src="ocr/read.js?v=2026-12-10t"></script>
 <script>
 {
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -405,7 +403,7 @@ function pickCard() {
   const part = partText;
   const o = rsPart(s.ops[Math.min(+P.op || 0, s.ops.length - 1)]);  // as the hero's gear changes it (Cleo UW stacks, UW hit by star)
   const flags = [o.dot && 'Damage over time: Hit type is set to DoT tick and Crits is off (DoT ticks can’t crit). "Hits" is the ticks of one application; if several copies stack on the target, set Copies below. Continuous DMG buffs and TM lines boost it.',
-    o.ps && `Stacks: each hit deals ${o.r ? +(o.r / 10).toFixed(1) + '% ATK + ' : ''}${+(o.ps / 10).toFixed(1)}% ATK for every stack of ${esc(stackName(o.st))} on the target. ${o.r || o.f ? '' : 'It deals nothing without stacks, so it starts at 1. '}Set the stacks at the first hit; “Each hit adds a stack” counts them up hit by hit. The table under the result shows every hit.`,
+    o.ps && `Stacks: each hit deals ${o.r ? +(o.r / 10).toFixed(1) + '% ATK + ' : ''}${+(o.ps / 10).toFixed(1)}% ATK for every stack of ${esc(stackName(o.st))} on the target${o.stCap ? ` (max ${o.stCap} stack${o.stCap > 1 ? 's' : ''}, from the game tables)` : ''}. ${o.r || o.f ? '' : 'It deals nothing without stacks, so it starts at 1. '}Set the stacks at the first hit; “Each hit adds a stack” counts them up hit by hit. The table under the result shows every hit.`,
     o.ign && 'This part ignores DEF, so "Ignores DEF" below is on.',
     o.race && (KR.raceOK(o, S.target.race) ? `This part only hits ${raceTxt(o)}; your target counts.` : `This part only hits ${raceTxt(o)}. With the target race set to ${S.target.race || 'Other'} it doesn’t fire, and whole-skill totals leave it out.`), o.cond && !o.perk && (o.dot ? 'This DoT is applied when a condition holds (often: on hit): see the skill text.' : 'This part only fires when a condition holds (marks, HP, enemy count…): see the skill text.'),
     o.fromText && 'Numbers taken from the newer SPRK skill text (the published tables are older).', o.textSays && `The SPRK skill text gives ${esc(o.textSays)}; the table value is used. Check in game.`,
@@ -590,7 +588,7 @@ function buildDamage() {
       + `<h3>Unique treasures, accessory, orb</h3>` + flds(...g('atk', [['ut1', 'UT 1', 'pct'], ['ut2', 'UT 2', 'pct'], ['ut3', 'UT 3', 'pct'], ['ut4', 'UT 4', 'pct'], ['accAtk', 'Accessory ATK'], ['accLine', 'Accessory line', 'pct'], ['accEnch', 'Accessory enchant', 'pct'], ['orbLine', 'Orb line', 'pct'], ['orbEnch', 'Orb enchant', 'pct']])), `<div class="out" id="oAtk"></div>`)
   + card('Hero CDMG', flds(...g('crit', [['base', 'Base CDMG', 'pct'], ['wRune', 'Weapon rune', 'pct'], ['a1Line', 'Primary line', 'pct'], ['a1Ench', 'Primary enchant', 'pct'], ['a1Rune', 'Primary rune', 'pct'], ['a2Line', 'Secondary line', 'pct'], ['a2Ench', 'Secondary enchant', 'pct'], ['a2Rune', 'Secondary rune', 'pct'], ['ut1', 'UT 1', 'pct'], ['ut2', 'UT 2', 'pct'], ['ut3', 'UT 3', 'pct'], ['ut4', 'UT 4', 'pct'], ['accLine', 'Accessory line', 'pct'], ['accEnch', 'Accessory enchant', 'pct'], ['orbLine', 'Orb line', 'pct'], ['orbEnch', 'Orb enchant', 'pct']])))
   + card('Pet, class and guild', flds(f('pet.atk', 'Pet %ATK', 'pct'), f('pet.flat', 'Pet flat ATK'), f('pet.pen', 'Pet penetration'), f('pet.aspd', 'Pet ATK speed'), f('classAtk', 'Class buff %ATK (max 52%)', 'pct'), f('guildAtk', 'Guild buff %ATK', 'pct'))
-      + `<h3>Raider Growth Buff (team level)</h3>` + flds(f('raider.atk', '%ATK (max 8%)', 'pct'), f('raider.flat', 'Flat ATK (max 600)'), f('raider.pen', 'Penetration (max 80)'),
+      + `<h3>Raider Growth Buff (team level)</h3>` + flds(f('raider.atk', '%ATK (max 8%)', 'pct'), f('raider.flat', 'Flat ATK (max 600)'), f('raider.pen', 'Penetration (max 80)'), f('raider.aspd', 'ATK speed (max 80)'),
         opt('raider.content', 'DMG dealt in this content', [['', 'None (other content)'], ['tm', 'Technomagic Kingdom Raids +3.5%'], ['dragon', 'Dragon Raids +3.5%'], ['field', 'Field Raids +3.5%'], ['shakmeh', 'Shakmeh +3.5%'], ['eclipse', 'Eclipse +3.5%'], ['wb', 'World Boss +3.5%'], ['guild', 'Guild Conquest +1.5%']]))
       + '<p class="note">Account buffs from the game tables, filled in at max (team level 200, every option fully enhanced); lower them to match your Buff screen. The DMG bonus counts as AMP and is set when you pick a World Boss, Shakmeh, Dragon Raid or Technomagic Kingdom Raid on the Bosses tab. The +80 ATK Spd is not counted yet.</p>')
   + card('Team buffs', team, flds(f('bossAmp', 'Other AMP', 'pct')) + `<p class="note">Each column is one hero’s buffs on this hero; leave a cell at 0 (×1 for × rows) if it gives none. Flat ATK, %ATK, %CDMG and AMP add up. Boss and non-hero (×) multiply. %DMG multiplies across heroes and adds within one cell. Ignore DEF counts only on hits that ignore DEF, Continuous DMG only on DoT ticks, Normal AA only on normal attacks.</p>`)
