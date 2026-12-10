@@ -204,11 +204,12 @@
   // ctx.atk: the hero's stat ATK, for buffs worth a share of the caster's own ATK ($ByPhysicalAttack). P.DEF, M.DEF and
   // Max HP come from the modifier card's fields.
   // A stacking mod's cap for one effect kind (or its highest), after the gear that raises it: set = the new cap (by the
-  // gear's star when a list), add = extra stacks. Gear counts once owned (sel.n = star + 1).
+  // gear's star when a list), add = extra stacks. Gear counts once owned (sel.n = star + 1); a T3 perk once picked.
   function stackCap(h, m, sel, kind) {
     const base = kind ? m.stk[kind] : Math.max(...Object.values(m.stk));
     return (m.capBy || []).reduce((c, b) => {
-      const gi = h.mods.findIndex(x => x.src === b.src), n = gi < 0 ? 0 : +((sel.n || {})[gi]) || 0;
+      const t3 = /^t3s\d[ld]$/.test(b.src), gi = h.mods.findIndex(x => x.src === b.src);  // a T3 perk counts when picked
+      const n = t3 ? ((sel.g || {})[b.src.slice(0, 4)] === b.src.slice(-1) ? 1 : 0) : gi < 0 ? 0 : +((sel.n || {})[gi]) || 0;
       if (!n) return c;
       return b.set != null ? (Array.isArray(b.set) ? b.set[Math.min(n - 1, b.set.length - 1)] : b.set) : c + (b.add || 0);
     }, base);
