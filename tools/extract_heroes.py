@@ -672,6 +672,8 @@ def apply_stacks(name, mods, tf, idx=None):
                 e['vs'], e['vsFrom'] = list(hit[1]), hit[0]; STAR_SET.append((name, m['src'] + '<' + hit[0], e['k'], e['at'], e['vs'], e['v']))
     return mods
 
+# CreaturePositionType (NShared): the line a hero stands in. Set bonuses that favour 'ranged' or 'melee' heroes test it.
+POS = {30: 'front', 20: 'middle', 10: 'rear'}
 def hero_mods(idx, c, tf, skills):
     """Every damage-relevant modifier of one hero, with what it does in engine terms (see hero_mods.py)."""
     fam = {}
@@ -967,7 +969,7 @@ for idx, c in sorted(rb.creatures_by_index.items()):
             skills.append({'slot': 6, 'name': 'Soul Weapon', 'hits': 1, 'books': [], 'ops': swd, 'desc': desc[:900]})
     if skills:
         cls = rb.get_hero_class_name(c.get('TagType', 0))
-        heroes.append({'id': idx, 'name': name, 'class': cls, 'stars': stars, 'skills': skills,
+        heroes.append({'id': idx, 'name': name, 'class': cls, 'pos': POS.get(c.get('PositionType')), 'stars': stars, 'skills': skills,
                        'mods': apply_stacks(name, hero_mods(idx, c, text_files.get(name) or hj, skills), text_files.get(name) or hj, idx),
                        'perks': hero_board(c, text_files.get(name) or hj, cls)})
 
