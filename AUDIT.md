@@ -108,6 +108,34 @@ before the fixes.
 6. Still open: crit chance against boss Crit Resistance (Xanadus 300), and
    checking "Def Power" once the per-star stat table is decoded.
 
+## 4. Boss data from the newer game client (2026-12-10)
+
+`bosses.js` is now built from the SPRK client tables of 2026-12-06, the same client as
+the hero data. Before, it came from faber's older table dump (commit `1511969c`).
+
+**Where the two sources disagree.** I kept the newer client's numbers and flagged the gaps here:
+- **Same in both:** World Bosses, the Raid group (Galgoria, Siegfried, Ascalon, ARCDIM),
+  Shakmeh and the other raid bosses. The world boss checks in section 2 still hold.
+- **Guild Raid:** DEF is about 4× higher in the newer client (5.3× at Step 1), with
+  higher ATK and HP. Example: Gushak Step 5 P.DEF went from 68,687 to 274,750. In the
+  newer client, Step 1's DEF (122,160) is higher than Step 2's (109,900). That is what
+  the tables say.
+- **Challenge Raid:** DEF is about 1.7–2.2× higher, and Urkak's is 3–10× higher.
+  Example: Satria Multi Hell went from 126,013 to 262,524.
+- **Dragon Raid:**
+  - Stages 7–8 changed slightly.
+  - The newer client adds stages 9–20.
+  - It also adds a high-level mode: levels 1–10, Lv77–120, needs hero level 70. Its name
+    is in a string table that isn't decoded, so the page calls it "High-level mode".
+- **New entries:** 4 named bosses under Other Raid (Black Knight, Imperial Army Rifleman
+  Captain, Infira, Kibeord), 2 levels each.
+- **Left out:** the chapter-10 raid entries of RaidTable types 14–17. They repeat the
+  Raid group's stages exactly.
+
+Still open: "Def Power" and the per-star bonus. The newer client has
+`CreatureStarGradeStatTable`, but its `LookupTableIndex` points into a table that isn't
+decoded yet. HP and ATK haven't been checked against in-game numbers.
+
 ## Sources
 
 - faber, [damage-formula.md](https://github.com/faberuser/sprk/blob/main/docs/damage-formula.md)

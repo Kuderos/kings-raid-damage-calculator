@@ -48,8 +48,9 @@ tab). The more ATK or CDMG your buffs already give, the less another line of it 
 
 ## Bosses tab
 
-The **Bosses** tab lists 46 bosses and 178 stages: World Bosses, Galgoria, Siegfried,
-Ascalon and ARCDIM raids, Challenge Raid, Shakmeh, Dragon Raids and Guild Raids. For
+The **Bosses** tab lists 50 bosses and 322 stages: World Bosses, Galgoria, Siegfried,
+Ascalon and ARCDIM raids, Challenge Raid, Shakmeh, Dragon Raids (stages 7-20 and the
+high-level mode, levels 1-10), Guild Raids and other raids. For
 each stage it shows the level, P.DEF, M.DEF, DMG reduction, weakness, HP and ATK, plus
 the boss effects that change your damage and its skill text. "Use" sends a stage's
 numbers to the Damage tab.
@@ -58,9 +59,11 @@ Challenge Raids are listed the way the game shows them: **Multi** (3 players) an
 **Single** Season, each at **Easy, Normal, Hard and Hell**. The original version from
 before the Challenge Raid rework is left out, since it is no longer in the game.
 
-The data in `bosses.js` comes from the game's tables, decoded with faber's
-[kingsraid-table-data](https://github.com/faberuser/kingsraid-table-data), and is
-rebuilt with `python tools/extract_bosses.py <path to kingsraid-table-data> bosses.js`.
+The data in `bosses.js` comes from the SPRK game client's tables of 2026-12-06 (the same
+client as the hero data), decoded with faber's tools, and is rebuilt with
+`python tools/extract_bosses.py <decoded client> bosses.js --enum <kingsraid-table-data> --label "..."`.
+The earlier copy (faber's older table dump) had Guild Raid, Challenge Raid and Dragon Raid
+numbers from an older version of the game: Guild Raid DEF was about 4-5x lower.
 Each monster has a small per-star stat bonus that is not decoded yet, so treat DEF as
 about ±2%. HP and ATK have not been checked against in-game numbers.
 
