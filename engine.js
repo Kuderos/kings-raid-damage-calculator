@@ -229,7 +229,8 @@
     const val = (e, star) => e.perStack != null ? e.perStack * stk(e) : e.byStat ? fl(e.r * stat(e.byStat)) : e.manaRatio != null ? e.manaRatio * orbs : e.hpLost != null ? e.hpLost * pct('hpLost') : e.perEnemy != null ? e.perEnemy * enemies : e.perMana != null ? e.perMana * mana : e.vs && star != null ? (e.vs[star] ?? e.v) : scaled(e.v, e.vf);
     const apply = (e, n, star, why) => {
       if (e.who === 'other' || e.base) return;  // another ally's (OTHER_ALLY in tools/hero_mods.py); an add-on (counted with its base)
-      if (e.race && e.k !== 'race' && !raceOK(e, ctx.race)) return;  // only against one race (Yanne SW: +60% vs Dragons; 'Hero' = PvP)
+      if (e.race && e.k !== 'race' && !raceOK(e, ctx.race)) return;
+      if (e.onPart && !(e.skill === part.skill && isPart(e))) return;  // one damage part only (Rodina S1 book IV: Crit DMG +50%)  // only against one race (Yanne SW: +60% vs Dragons; 'Hero' = PvP)
       const v = (val(e, star) + (addAt.get(e.at + '|' + e.k) || 0)) * n * boost(e);
       switch (e.k) {
         case 'atk': T.atk += v; break; case 'atkFlat': T.atkFlat += v; break; case 'cdmg': T.cdmg += v; break;
@@ -249,7 +250,7 @@
     // buff), it counts there, times that mod's stacks; the switch's own copy ('gives') counts only when it doesn't.
     const picked = (m, i) => { const g = (sel.g || {})[m.group]; return g === m.src.slice(-1) || +g === i + 1; };  // 'l'/'d', or the mod's number
     const perk = (m) => { const nm = m.label.split(':')[0]; return ((sel[m.src] || [])).includes(nm) ? 1 : 0; };  // T1/T2: names picked on the board
-    const count0 = (m, i) => m.group ? (picked(m, i) ? 1 : 0) : /^t[12]$/.test(m.src) ? Math.max(perk(m), +(sel.n || {})[i] || 0) : +(sel.n || {})[i] || 0;
+    const count0 = (m, i) => m.src === 'book' ? 1 : m.group ? (picked(m, i) ? 1 : 0) : /^t[12]$/.test(m.src) ? Math.max(perk(m), +(sel.n || {})[i] || 0) : +(sel.n || {})[i] || 0;
     // soul weapon advancements (sw1, sw2) change the cast: they count only while the cast row (sw) is on
     const swOn = h.mods.some((m, i) => m.src === 'sw' && count0(m, i));
     const count = (m, i) => /^sw\d$/.test(m.src) && !swOn ? 0 : count0(m, i);

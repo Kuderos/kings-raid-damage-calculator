@@ -331,11 +331,11 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
 <div class="toast" id="toast" role="status"></div>
 
 <!-- ?v= makes browsers fetch new scripts after an update (GitHub Pages caches them 10 min): change it whenever a .js file changes -->
-<script src="heroes.js?v=2026-12-10k"></script>
-<script src="icons/index.js?v=2026-12-10k"></script>
-<script src="bosses.js?v=2026-12-10k"></script>
-<script src="engine.js?v=2026-12-10k"></script>
-<script src="ocr/read.js?v=2026-12-10k"></script>
+<script src="heroes.js?v=2026-12-10m"></script>
+<script src="icons/index.js?v=2026-12-10m"></script>
+<script src="bosses.js?v=2026-12-10m"></script>
+<script src="engine.js?v=2026-12-10m"></script>
+<script src="ocr/read.js?v=2026-12-10m"></script>
 <script>
 {
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -440,13 +440,14 @@ const fxText = (e, star) => {
     weak: () => `target takes ${p(v)} DMG`, pweak: () => `target takes ${p(v)} P.DMG`, mweak: () => `target takes ${p(v)} M.DMG`,
     defDown: () => `target ${({ def: 'DEF', pdef: 'P.DEF', mdef: 'M.DEF' })[e.type]} −${+(v * 100).toFixed(1)}%`,
     defFlat: () => `target ${({ def: 'DEF', pdef: 'P.DEF', mdef: 'M.DEF' })[e.type]} −${full(v)}`,
-    sp: () => `${p(v)} skill power on ${where(e)}`,
+    sp: () => e.buff ? `${where(e)}: its effect ${p(v)} stronger` : `${p(v)} skill power on ${where(e)}`,
     ign: () => `${where(e)} ignores DEF`,
     on: () => e.gives ? e.gives.map(g => fxText(g, star)).join(', ') : `switches on ${where(e)}`,
     extraHit: () => 'adds its own hit (not counted in this hit)',
     disable: () => `turns off the row marked (skill ${e.skill}): its effects stop counting` }[e.k];
   const race = !e.race || e.k === 'race' ? '' : RACEN[e.race] ? ` · only vs ${RACEN[e.race]}` : e.race[0] === '!' ? ` · not vs ${RACEN[e.race.slice(1)] || e.race.slice(1)}` : ` · only vs ${e.race}`, base = e.base ? ` · adds to that effect (counts where it counts, ×its stacks)` : '';
-  return t ? t() + ally + race + base + (e.cond && e.cond !== 'target race' ? ` · when: ${e.cond}` : '') + (e.dur ? ` · ${e.dur}s` : '') : '';
+  const one = e.onPart && e.k !== 'sp' ? ` · on ${where(e)} only` : '';
+  return t ? t() + ally + race + base + one + (e.cond && e.cond !== 'target race' ? ` · when: ${e.cond}` : '') + (e.dur ? ` · ${e.dur}s` : '') : '';
 };
 const ASSETS = 'https://cdn.jsdelivr.net/gh/faberuser/kingsraid-data@main/assets/';
 const iconImg = (path, cls = '') => {  // one sheet of 64px icons per hero (icons/), faber's site if an icon is missing
@@ -499,6 +500,7 @@ function modsCard() {
   const pas = M.filter(x => x.m.src === 'passive');
   const swr = M.filter(x => /^sw\d?$/.test(x.m.src));  // soul weapon cast and advancements
   const skr = M.filter(x => x.m.src === 'skill');  // the skills' own buffs and debuffs
+  const bkr = M.filter(x => x.m.src === 'book');  // skill books: always counted, as if all learned
   const starOpt = v => v ? (v - 1) + '★' : 'Not owned';
   const capOf = x => x.m.stk ? KR.stackCap(h, x.m, S.mods) : x.m.max;  // a stack cap gear can raise (Laudia's UW)
   const cnt = x => { const mx = capOf(x) || (x.m.stack ? 10 : 1); return Array.from({ length: mx + 1 }, (_, k) => k); };
@@ -511,6 +513,7 @@ function modsCard() {
         + (capOf(x) ? `<select data-p="mods.k.${x.i}" data-k="sel" title="Stacks">${Array.from({ length: capOf(x) + 1 }, (_, k) => `<option value="${k}" ${Math.min(+(S.mods.k[x.i] ?? capOf(x)), capOf(x)) === k ? 'selected' : ''}>×${k}</option>`).join('')}</select>` : ''),
         x.m, (+S.mods.n[x.i] || 6) - 1)).join('') : '')
     + (skr.length ? `<h3>Skill buffs and debuffs</h3><p class="note" style="margin:0 0 6px">What this hero's own skills give: turn one on while its effect is up (its duration is on each effect). Don't also type these into Team buffs, or they count twice.</p>` + skr.map(x => row(x.m.stk ? numSel(x.i, cnt(x), v => v) : numSel(x.i, [0, 1], v => v ? 'On' : 'Off'), x.m)).join('') : '')
+    + (bkr.length ? `<h3>Skill books</h3><p class="note" style="margin:0 0 6px">Counted as if every book is learned. Book effects that raise a buff or a stack count only while that row is on.</p>` + bkr.map(x => row('<span class="note" style="min-width:52px">Learned</span>', x.m)).join('') : '')
     + (swr.length ? `<h3>Soul weapon</h3><p class="note" style="margin:0 0 6px">On while the soul weapon is active (its duration is on each effect). Advancements need the cast on too.</p>` + swr.map(x => row(numSel(x.i, [0, 1], v => v ? 'On' : 'Off'), x.m)).join('') : '')
     + (pas.length ? `<h3>Passives, marks and stacks</h3><p class="note" style="margin:0 0 6px">Set how many are active: 0 is off, 1 is on, higher is stacks.</p>` + pas.map(x => row(numSel(x.i, cnt(x), v => v), x.m)).join('') : '')
     + flds(f('mods.enemies', 'Enemies (for per-enemy effects)'), ...(usesMana ? [f('mods.mana', 'Mana Recovery/Sec')] : []),
