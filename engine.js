@@ -483,7 +483,8 @@
   /* ---- Technomagic (TM) gear lines ----
      From the game tables: EquipOptionTable 8101..8147 → skills 8101001..8101047 → their operations.
      Values are per piece. ModAttackPower ("DMG dealt to enemies") is AMP, so those lines add to AMP.
-     "every 15 sec, max 12" is not in the decoded tables: it is fitted to the v1.3 sheet's TM curve (exact fit). */
+     "every 15 sec, max 12" is not in the decoded tables; it fits the v1.3 sheet's TM curve exactly, and the in-game item text
+     says "stacked up to max 12 times" (Reclaimed Wisdom of Perseverance Robe, screenshot 2026-12-10). */
   const TM_LINES = [
     { id: 47, name: 'ATK +25%', stat: 'atk', v: .25 },
     { id: 40, name: 'Crit DMG +50%', stat: 'cdmg', v: .5 },
@@ -491,7 +492,7 @@
     { id: 20, name: 'DMG that ignores DEF +25%', stat: 'ign', v: .25, note: 'Only hits that ignore DEF.' },
     { id: 21, name: 'Continuous DMG +20%', stat: 'dot', v: .2, note: 'Only DoT ticks.' },
     { id: 30, name: 'Normal attack DMG +25%', stat: 'aa', v: .25, note: 'Only normal attacks.' },
-    { id: 17, name: 'DMG +3% every 15 sec (max 12 stacks)', stat: 'amp', v: .03, ramp: [15, 12], note: 'Reaches +36% at 180 s. Max stacks fitted to the v1.3 sheet.' },
+    { id: 17, name: 'DMG +3% every 15 sec (max 12 stacks)', stat: 'amp', v: .03, ramp: [15, 12], note: 'Reaches +36% at 180 s. Max 12 stacks, as the in-game item text says.' },
     { id: 6, name: 'DMG +25% while HP is above 95%', stat: 'amp', v: .25, on: F => +F.hp95, note: 'Off if the hero gets hit below 95% HP.' },
     { id: 29, name: 'DMG +2.5% for 200 sec (highest-ATK ally)', stat: 'amp', v: .025, until: 200, note: 'Lands on the ally with the highest ATK, whoever wears it.' },
     { id: 7, name: 'DMG +15% for 10 sec at full Mana', stat: 'amp', v: .15, on: F => F.mana, note: 'Uptime is your estimate (Mana-line uptime).' },
@@ -506,8 +507,10 @@
     { id: 27, name: 'Crit DMG of all allies +10% (aura)', stat: 'cdmg', v: .1, team: 1, note: 'Shown for this hero; every ally gets it.' }];
   const TM_TYPES = [['skill', 'skill', false], ['aa', 'aa', false], ['dot', 'dot', false], ['ign', 'skill', true]];
 
-  // Bonuses from the rest of the team and the raid set, at time t (sec). From the v1.3 sheet's Galgoria tab; the ramping set
-  // bonus is the sheet's model, not found in the decoded tables (see Open questions).
+  // Bonuses from the rest of the team and the raid set, at time t (sec). From the v1.3 sheet's Galgoria tab. The ramping set
+  // bonus matches the raid TM 4-piece sets in the client tables (skills 8100310/8100410: ATK and DMG +10%, +0.3% a tick;
+  // 8100510/8100610: DMG +10% and Crit DMG +20%, +0.3%/+0.6% a tick) if a tick comes every 2 s: 10% + 7.5 x 0.3% = 12.25%
+  // at 15 s. The tick interval and the caps are text parameters the decoded tables leave blank (see Open questions).
   function tmTeamAt(S, t) {
     const G = S.galg || {}, a = { atk: .05 * (+G.atkAura || 0), cdmg: .1 * (+G.cdmgAura || 0), amp: 0 };
     if (G.set === 'phys') { const g = Math.min(.1225 + .0075 * Math.floor((t - 15) / 5), .25); a.atk += Math.max(g, .1225); a.amp += Math.max(g, .1225); }

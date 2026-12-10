@@ -91,7 +91,7 @@ Ranks every damage-related Technomagic (TM) gear line for your fight and hero, u
 - **Rest of the team** takes what other heroes' TM gear gives this hero (aura pieces, 2.5%/200 s pieces, the Siegfried set and the Galgoria set ramp from the v1.3 sheet).
 - For the picked hero, it lists one cast of each skill and one application of each DoT on your setup, to help estimate the damage shares. For a DoT hero like Lorraine, set the DoT share and the Continuous DMG line moves up.
 
-The line values come from the game tables (EquipOptionTable 8101-8147 and their skill operations). "DMG dealt to enemies" lines count as AMP. Three things are not in the decoded tables and are marked in the tab: the 3%/15 s line's 12-stack cap (fitted exactly to the v1.3 sheet's curve), the skill-use ATK line's max stacks, and the enemy count for the "several enemies" line.
+The line values come from the game tables (EquipOptionTable 8101-8147 and their skill operations). "DMG dealt to enemies" lines count as AMP. Three things are not in the decoded tables and are marked in the tab: the 3%/15 s line's 12-stack cap (it fits the v1.3 sheet's curve exactly, and the in-game item text confirms "max 12 times"), the skill-use ATK line's max stacks, and the enemy count for the "several enemies" line.
 
 ## Hero picker
 
