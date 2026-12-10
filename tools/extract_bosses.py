@@ -1,5 +1,7 @@
 """Build bosses.js for the calculator from faber's decoded King's Raid tables.
-Usage: python -I extract_bosses.py <krtd folder> <out.js>
+Usage: python -I extract_bosses.py <tables folder> <out.js> [--enum <krtd folder>] [--label <source text>]
+  <tables folder>: a decoded client (hero_tabledata.py and output/), e.g. the SPRK client build.
+  --enum: where dlls/.../OperationType.cs lives, when the tables folder has no dlls (default: the tables folder).
 
 Monster stats, from BattleCreatureCreateInfo.Create / CreatureStatDataContainer.GetStatData:
   levelStat = base * LevelFactor(level) / LevelFactor(1)          (CreatureLevelStatTable2 + CreatureLevelFactorTable)
@@ -11,6 +13,8 @@ import sys, json, re
 from pathlib import Path
 
 KR = Path(sys.argv[1]); OUT = Path(sys.argv[2])
+_opt = lambda k, d: sys.argv[sys.argv.index(k) + 1] if k in sys.argv else d
+ENUM = Path(_opt('--enum', str(KR))); LABEL = _opt('--label', 'faberuser/kingsraid-table-data (decoded game tables)')
 sys.path.insert(0, str(KR))
 import hero_tabledata as H  # reads decoded tables only
 
@@ -24,7 +28,7 @@ cname = lambda i: loc(f'CREATURE_NAME_{i}', '')
 clean = lambda t: re.sub(r'\s+', ' ', re.sub(r'\[[0-9A-Fa-f]{6}\]|\[-\]', '', t or '')).strip()
 
 # ---- op type names from the game's enum
-src = open(KR / 'dlls/Assembly-CSharp/Assembly-CSharp/NShared/OperationType.cs', encoding='utf-8-sig').read()
+src = open(ENUM / 'dlls/Assembly-CSharp/Assembly-CSharp/NShared/OperationType.cs', encoding='utf-8-sig').read()
 OPN, n = {}, -1
 for line in src[src.index('enum OperationType'):].splitlines()[2:]:
     m = re.match(r'\s*([A-Za-z_]\w*)\s*(?:=\s*(\d+))?\s*,?\s*$', line)
@@ -195,6 +199,14 @@ for r in load('RaidTable.json'):
         nm = cname(c[0]) or UNNAMED.get(c[0]) or f'Boss #{c[0]}'
         if r['Type'] in (0, 1):
             add('Dragon Raid', nm, f"{'Raid' if r['Type'] == 0 else 'Solo'} stage {r['Level']}", c)
+        elif r['Type'] in (2, 3):
+            # the dragons' high-level mode (chapters 911-914 / 931-934, levels 1-10, Lv77-120; hero level 70 needed).
+            # Its name is in the raid table's own string pool, not decoded: labelled by what the rows show.
+            add('Dragon Raid', nm, f"High-level mode · level {r['Level']}", c, order=(1, r['Level']))
+        elif r['Type'] in (14, 15, 16, 17):
+            continue  # chapter 10 raids (Galgoria, Siegfried, Ascalon, ARCDIM): the same stages as the Raid group above
+        elif r['Type'] in (12, 13):
+            add('Other Raid', nm, f"Level {r['Level']}", c)
         elif r['Type'] in (7, 9) and r['ChapterIndex'] != 9901:
             mode, idx, lv = 'Multi' if r['Type'] == 7 else 'Single', r['Index'], r['Level']
             diff = DIFF[lv - 1] if 1 <= lv <= 4 else f'Level {lv}'
@@ -231,7 +243,7 @@ for g in groups.values():
     out.append(g)
 ORDER = ['World Boss', 'Raid', 'Challenge Raid', 'Shakmeh', 'Dragon Raid', 'Guild Raid', 'Other Raid']
 out.sort(key=lambda g: (ORDER.index(g['group']), g['name']))
-data = {'source': 'faberuser/kingsraid-table-data (decoded game tables)', 'bosses': out}
+data = {'source': LABEL, 'bosses': out}
 OUT.write_text('window.KR_BOSSES=' + json.dumps(data, separators=(',', ':'), ensure_ascii=True) + ';\n', encoding='utf-8')
 print(len(out), 'bosses,', sum(len(g['variants']) for g in out), 'variants,', OUT.stat().st_size, 'bytes')
 for g in out: print(f"  {g['group']:15} {g['name']:32} {len(g['variants']):2} variants  e.g. {g['variants'][-1]['label']} Lv{g['variants'][-1]['level']} P.DEF {g['variants'][-1]['pdef']:,} M.DEF {g['variants'][-1]['mdef']:,}  effects {len(g['effects'])}")
