@@ -51,6 +51,7 @@ Settled from the game code:
 
 - **Stack caps**: every stacking part takes its state's MaxStack from StateTable (Lorraine's Poison 5, Laudia's blades 30, Kara 30, Mitra 200...). A count typed above it is held at the cap; a new stack past it replaces the oldest, so the count stays there.
 - **Laudia S3**: the damage runs before the stack is added, so the first blade gets 0 stacks.
+- **Yuria S1**: two parts in the tables. Without 'Threading Destiny' the hit ignores M.Block only; with it, the hit ignores DEF and Block. That matches the skill text, and the calculator offers each as its own damage part. In-game check: the skill screen's 295,641 and 147,933 (non-Hero part) both come out exactly with M.ATK 27,864 and the level-100 flat damage.
 - **"DMG ×3" perks and skill books**: both are "skill power" bonuses on the same damage part, and the game adds all of them (Lorraine's dark S4 Poison: the perk's +200%, raised to +300% by her books, plus the books' own +50% give +350%, ×4.5, not ×3 × ×1.5).
 
 ## ATK or CDMG?
