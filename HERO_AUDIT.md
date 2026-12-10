@@ -489,15 +489,6 @@ Every hero in the picker was checked against the client tables (SPRK client of 2
 - **Reina T3 S1 light.** Text: 150% ATK additional DMG at 10 Wound stacks. Tables: max Wound 10 and a Mana cost change, with no damage op. Nothing added.
 
 ### Open questions
-- **Skill books other than "DMG +x%"** are not counted: 74 books on about 25 heroes. Examples:
-  - Isolet S4: Crit DMG +10/15/25%
-  - Riheet and Ripine S4: DMG +5% each
-  - Valance S4: ATK +5% each
-  - Gremory S4: Mana Charge +1% each
-  - Selene S4 book IV: Crit DMG
-  - Rodina S2 book IV: Crit DMG +50%
-  - Maya S3: Seves ATK
-  - Book IV switches on Dimael S2's debuff and Reina and Priscilla S4's Crit DMG.
 - **Annette T3 S1 light, Annette T3 S3 dark and Lewisia T3 S1 dark** each add "+25% M.DMG taken", the same as the skill's own debuff. Both count now. Does it stack in game?
 - **Cain S3:** the +632 ATK goes to the ally it is cast on (at 10 DEF stacks). Turn it on only for that ally.
 - **Not modelled:**
@@ -509,3 +500,34 @@ Every hero in the picker was checked against the client tables (SPRK client of 2
   - Annette S2 in [Overcharge]: allies' non-hero DMG +10%
 - **PvP only, not modelled:** DMG to heroes from Cecilia T3 S4 dark, Gladi T3 S2 dark and Theo T3 S2 light.
 - **P. and M. DEF penetration** both count as penetration for any hit. Only the hero's own damage type matters in practice.
+
+## Skill books (2026-12-10)
+
+Every book is now counted as learned (user's call). "DMG +x%" books on a damage part were already counted. The other book effects go where the game applies them:
+- **"ATK Boost +x%" books** make the skill's own buff stronger. Kasel S3 ATK 220 becomes 330 with all three books. 38 heroes in the picker have these. The buff still counts only while its row is on.
+- **Books that raise a value another row holds** count with that row:
+  - Rodina S1: the S1 passive's DMG +50% becomes +62.5%.
+  - Gremory: Mana Charge DMG +2% per stack becomes +5% per stack.
+  - Also Yanne S1, Requina S4, Esker S3 and Xerah S1.
+  - Lorraine S4's books raise her T3 S4 dark bonus, so they count only with that perk.
+- **Books that switch on an effect:**
+  - Selene S4 book IV: Crit DMG +10% per attack.
+  - Reina S4 book IV: DEF penetration +250.
+  - Priscilla S4 book IV: Crit DMG +30%.
+- **Timed book effects** join the skill's own on/off row:
+  - Dimael S2: M.DMG taken +30%, 6 s.
+  - Rodina S2: Crit DMG +50%, 20 s.
+  - Maya S3: ATK +20% for 10 s after a kill.
+- **Lasting book effects** go in a "Skill books" row that always counts:
+  - Isolet S4: Crit DMG +50%.
+  - Riheet S4 and Ripine S4: DMG +15%.
+  - Valance S4: allies' ATK +15%.
+  - Rodina S1/S3/S4 book IV: Crit DMG +50% on that skill's hit only.
+- Books on extra hits (Cleo and Aisha T5 dark, Seria S4) add DMG to that hit.
+- **Not counted:** books that change Mana, cooldown, healing, shields, crit chance, ATK Spd or DEF. Also Maya's books for Seves, and Hanus S2's books, which raise a DMG +8% stack no row holds yet.
+
+### Where the book text and the tables disagree (flagged, tables kept)
+- **Aisha S2.** Each book has two identical ops on the T3 S2 dark boost. With the perk, the boost goes from 200% to 300%. The text implies 250% (+10/15/25% of 100%).
+- **Esker S3 book IV.** Text: DMG +25%. Tables: +60 on a value of 300, which is +20%.
+- **Veronica S1 to S3, "DMG +10/15/25%".** The tables change a value slot (number 10) that the op does not have, so nothing changes. Nothing is added.
+- **Valance S3.** The books fire other skills (11151 to 11153), which were not checked.
