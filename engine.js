@@ -60,6 +60,7 @@
       ut1: .28, ut2: .28, ut3: 0, ut4: 0, accLine: 0, accEnch: 0, orbLine: 0, orbEnch: 0 },
     pet: { atk: .125, flat: 1200, pen: 95, aspd: 0 },
     classAtk: .24, guildAtk: .1, bossAmp: 0,
+    raider: { atk: .08, flat: 600, pen: 80, content: '' },  // Raider Growth Buff, every option at max (see RAIDER_DMG)
     team: {
       flat: [75000, 1595899, 0, 170976, 7322345, 3763671, 75000, 0, 0, 0],
       atk: [1.05, .8, .25, .15, .5, .4, .8, .45, 1.55, .2],
@@ -300,15 +301,24 @@
     return T;
   }
 
+  // Raider Growth Buff (TeamLevelBuffOptionTable, unlocked by team level, enhanced up to 6 times). At team level 200 with
+  // every option at max: ATK +8% (0.5 + 1 + 1.5 + 5) and +600 (100 + 200 + 300), DEF Penetration +80, ATK Spd +80, and
+  // "DMG dealt" (ModAttackPower, counted as AMP) in one kind of content each: +3.5%, Guild Conquest +1.5%. The content
+  // comes from the option's BattleType condition, decoded from the table's own string pool in the client file.
+  const RAIDER_DMG = { tm: .035, dragon: .035, field: .035, shakmeh: .035, eclipse: .035, wb: .035, guild: .015 };
+
   function compute(S, opt = {}) {
     const r = computeSheet(S, opt);
     if (opt.legacy) return r;
+    const Ra = S.raider || {}, raAmp = RAIDER_DMG[Ra.content] || 0;
+    r.atkBuffPct += +Ra.atk || 0; r.flatBuff += +Ra.flat || 0; r.amp += raAmp;
+    r.raider = { atk: +Ra.atk || 0, flat: +Ra.flat || 0, pen: +Ra.pen || 0, amp: raAmp };
     const M = opt.heroes && S.mods ? modTotals(opt.heroes, S.pick, S.mods, { atk: r.petAtk, race: S.target.race || '' }) : null;  // ticked hero modifiers
     if (M) { r.atkBuffPct += M.atk; r.flatBuff += M.atkFlat; r.cdmg += M.cdmg; r.amp += M.amp; r.boss *= 1 + M.boss; r.nonHero *= 1 + M.nonHero; r.mods = M; }
     const T = S.team, H = S.hit, G = S.target, D = S.def;
     const base = {
       ratio: S.skill.ratio, flat: S.skill.flat, targetDef: D.target, defBuff: G.defBuff, shred: r.shredSum + (M ? M.shred : 0), flatShred: D.flat + (M ? M.flatShred : 0),
-      pen: D.pen + S.pet.pen + (M ? M.pen : 0), pctPen: G.pctPen, ignoresDef: H.ignoresDef || !!(M && M.ign), atkLv: G.atkLv, defLv: G.defLv,
+      pen: D.pen + S.pet.pen + r.raider.pen + (M ? M.pen : 0), pctPen: G.pctPen, ignoresDef: H.ignoresDef || !!(M && M.ign), atkLv: G.atkLv, defLv: G.defLv,
       weakness: G.weakness + (M ? M.weak : 0), tough: G.tough, crit: H.crit, critTaken: G.critTaken, type: H.type,
       skillPower: H.skillPower, bookPower: H.bookPower + (M ? M.sp : 0), skillPowerFlat: H.skillPowerFlat, stacks: H.stacks,
       ignoreDefPow: r.ignoreDef, dotPow: r.cont, amp: r.amp, dmgRed: G.dmgRed, boss: r.boss, nonHero: r.nonHero, race: M ? 1 + M.race : 1, raceName: G.race,
@@ -326,7 +336,7 @@
     // ATK or CDMG: move some gear lines between %ATK and %CDMG. "Alone" counts the hero's own buffs (This hero column,
     // class, guild, Hero modifiers); "team" counts everything entered, so its Current equals the Damage tab (as a crit).
     const L = S.swap.line || { atk: .32, cdmg: .28, n: 1 }, nL = Math.max(+L.n || 0, 0);
-    const own = { pct: T.atk[0] + S.classAtk + S.guildAtk + (M ? M.atk : 0), flat: T.flat[0] + (M ? M.atkFlat : 0), cd: T.cdmg[0] + (M ? M.cdmg : 0) };
+    const own = { pct: T.atk[0] + S.classAtk + S.guildAtk + r.raider.atk + (M ? M.atk : 0), flat: T.flat[0] + r.raider.flat + (M ? M.atkFlat : 0), cd: T.cdmg[0] + (M ? M.cdmg : 0) };
     const scen = [['Keep as is', 0, 0], ['More CDMG', -L.atk * nL, L.cdmg * nL], ['More ATK', L.atk * nL, -L.cdmg * nL]];
     r.swap = scen.map(([n, da, dc]) => {
       const pa = r.gearAtkPct + da, pc = r.gearCdmg + dc, pet = fl(flatGear * (1 + pa)) * (1 + P.atk) + P.flat;
@@ -588,6 +598,6 @@
     return sets.map(x => ({ ...x, gain: times.map(t => tmScore(S, r, x.counts, t) - 1) }));
   }
 
-  const api = { compute, defaults, sheetExample, stackInfo, scaleMod, hitDamage, heroSkill, gearPart, partHits, raceOK, modTotals, stackCap, defK, soften, FORMULA, TEAM_COLS, TEAM_ROWS, AA_BUFFS, LAVRIL_OPTS, GALG_TIMES, GALG_MIXES, BOSSES, QUIRKS, TM_LINES, tmScore, tmRank, tmSetup, tmCurve, penCurve, shredCurve, aspdCurve };
+  const api = { RAIDER_DMG, compute, defaults, sheetExample, stackInfo, scaleMod, hitDamage, heroSkill, gearPart, partHits, raceOK, modTotals, stackCap, defK, soften, FORMULA, TEAM_COLS, TEAM_ROWS, AA_BUFFS, LAVRIL_OPTS, GALG_TIMES, GALG_MIXES, BOSSES, QUIRKS, TM_LINES, tmScore, tmRank, tmSetup, tmCurve, penCurve, shredCurve, aspdCurve };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.KR = api;
 })(this);

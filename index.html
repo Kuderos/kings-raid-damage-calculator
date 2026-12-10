@@ -288,6 +288,7 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
         </ul>
         So the sheet's +640% / +850% have no source in the client: they may be measured in game or set by the server.</li>
       <li><b>Xanadus: when is the 15-second link applied?</b> The tables give the duration but not the trigger.</li>
+      <li><b>Raider Growth Buff: ATK Spd and two content bonuses.</b> Its +80 ATK Spd isn't counted: it's unclear whether it adds to the stat-screen ATK speed you enter or on top of it. The "Guild Conquest" and "Field Raids" DMG bonuses aren't set automatically, because the Bosses tab's Guild Raid and Other Raid groups don't match those game modes one-to-one; pick them by hand.</li>
       <li><b>TM raid sets: two things not settled by the tables.</b> (1) Which raid each set is from: the item names (… of Perseverance / Hope / Authority = Galgoria / Siegfried / Ascalon) can’t be tied to a set row in the decoded tables, so sets ending 01/02/03 are taken as Galgoria/Siegfried/Ascalon, as the item numbers run. That fits your Wizard “of Perseverance” robe (set 1601) and the Priest Ascalon set giving all allies ATK +10% (set 1703; confirmed in game, though its skill number runs the other way). (2) Whether two allies wearing the same set both count: the calculator counts one of each.</li>
       <li><b>Do "DMG ×3" perks add or multiply?</b> Lorraine’s T3 S4 dark ("Poison DMG ×3 against bosses") is a +200% skill power effect in the tables, so here it adds with her skill books (×3.5 with book IV, not ×4.5).</li>
       <li><b>Laudia S3: does the first blade count 0 stacks or 1?</b> The table deals the damage, then adds the stack, so the first blade gets 0 (23.1%) and the 30th gets 29 (246.4%), 4,042.5% ATK in all on one target. If the game counts the new stack first, every blade gets 7.7% more (4,273.5% in all): set “Target stacks at the first hit” to 1. The stacks last 5 s; whether a long cast lets them drop isn’t in the tables.</li>
@@ -331,11 +332,11 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
 <div class="toast" id="toast" role="status"></div>
 
 <!-- ?v= makes browsers fetch new scripts after an update (GitHub Pages caches them 10 min): change it whenever a .js file changes -->
-<script src="heroes.js?v=2026-12-10r"></script>
-<script src="icons/index.js?v=2026-12-10r"></script>
-<script src="bosses.js?v=2026-12-10r"></script>
-<script src="engine.js?v=2026-12-10r"></script>
-<script src="ocr/read.js?v=2026-12-10r"></script>
+<script src="heroes.js?v=2026-12-10s"></script>
+<script src="icons/index.js?v=2026-12-10s"></script>
+<script src="bosses.js?v=2026-12-10s"></script>
+<script src="engine.js?v=2026-12-10s"></script>
+<script src="ocr/read.js?v=2026-12-10s"></script>
 <script>
 {
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -344,6 +345,16 @@ const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } cat
 // Yes/No fields save as 1/0 over true/false defaults: accept a number for a boolean, or Crits = No is lost on reload.
 const merge = (d, s) => { if (s == null || (typeof d !== typeof s && !(typeof d === 'boolean' && typeof s === 'number'))) return d; if (Array.isArray(d)) return d.map((v, i) => merge(v, s[i])); if (typeof d === 'object') { for (const k in d) d[k] = merge(d[k], s[k]); return d; } return s; };
 // Saves from before books had their own field kept books inside Skill power.
+// Which Raider Growth "DMG dealt in …" bonus a boss gets. Guild Raid and Other Raid bosses keep the current choice:
+// the tables tie the bonus to Guild Conquest and Field Raids, which those groups don't map onto one-to-one.
+function raiderContent(b, cur) {
+  if (b.group === 'World Boss') return 'wb';
+  if (b.group === 'Shakmeh') return 'shakmeh';
+  if (b.group === 'Dragon Raid') return 'dragon';
+  if (b.group === 'Raid') return /^(Galgoria|Siegfried|Ascalon) Raid$/.test(b.name) ? 'tm' : '';
+  if (b.group === 'Challenge Raid') return '';
+  return cur;
+}
 function load(v) { const s = merge(KR.defaults(), v); if (v && v.hit && !('bookPower' in v.hit)) s.hit.bookPower = 0; s.tm.pieces = Math.max(1, Math.min(4, Math.round(+s.tm.pieces || 4)));
   if (v && v.mods) { s.mods.n = { ...(v.mods.n || {}) }; s.mods.g = { ...(v.mods.g || {}) }; s.mods.k = { ...(v.mods.k || {}) }; s.mods.c = { ...(v.mods.c || {}) }; s.mods.t1 = [...(v.mods.t1 || [])]; s.mods.t2 = [...(v.mods.t2 || [])]; s.mods.stk = { ...(v.mods.stk || {}) }; } return s; }
 let S = load(window.claude?.hot?.data?.S || store.get(KEY)), R, hist = [];
@@ -578,7 +589,10 @@ function buildDamage() {
       + `<h3>Armor</h3>` + flds(...g('atk', [['a1Line', 'Primary line', 'pct'], ['a1Ench', 'Primary enchant', 'pct'], ['a1Rune', 'Primary rune', 'pct'], ['a2Line', 'Secondary line', 'pct'], ['a2Ench', 'Secondary enchant', 'pct'], ['a2Rune', 'Secondary rune', 'pct']]))
       + `<h3>Unique treasures, accessory, orb</h3>` + flds(...g('atk', [['ut1', 'UT 1', 'pct'], ['ut2', 'UT 2', 'pct'], ['ut3', 'UT 3', 'pct'], ['ut4', 'UT 4', 'pct'], ['accAtk', 'Accessory ATK'], ['accLine', 'Accessory line', 'pct'], ['accEnch', 'Accessory enchant', 'pct'], ['orbLine', 'Orb line', 'pct'], ['orbEnch', 'Orb enchant', 'pct']])), `<div class="out" id="oAtk"></div>`)
   + card('Hero CDMG', flds(...g('crit', [['base', 'Base CDMG', 'pct'], ['wRune', 'Weapon rune', 'pct'], ['a1Line', 'Primary line', 'pct'], ['a1Ench', 'Primary enchant', 'pct'], ['a1Rune', 'Primary rune', 'pct'], ['a2Line', 'Secondary line', 'pct'], ['a2Ench', 'Secondary enchant', 'pct'], ['a2Rune', 'Secondary rune', 'pct'], ['ut1', 'UT 1', 'pct'], ['ut2', 'UT 2', 'pct'], ['ut3', 'UT 3', 'pct'], ['ut4', 'UT 4', 'pct'], ['accLine', 'Accessory line', 'pct'], ['accEnch', 'Accessory enchant', 'pct'], ['orbLine', 'Orb line', 'pct'], ['orbEnch', 'Orb enchant', 'pct']])))
-  + card('Pet, class and guild', flds(f('pet.atk', 'Pet %ATK', 'pct'), f('pet.flat', 'Pet flat ATK'), f('pet.pen', 'Pet penetration'), f('pet.aspd', 'Pet ATK speed'), f('classAtk', 'Class buff %ATK', 'pct'), f('guildAtk', 'Guild buff %ATK', 'pct')))
+  + card('Pet, class and guild', flds(f('pet.atk', 'Pet %ATK', 'pct'), f('pet.flat', 'Pet flat ATK'), f('pet.pen', 'Pet penetration'), f('pet.aspd', 'Pet ATK speed'), f('classAtk', 'Class buff %ATK (max 52%)', 'pct'), f('guildAtk', 'Guild buff %ATK', 'pct'))
+      + `<h3>Raider Growth Buff (team level)</h3>` + flds(f('raider.atk', '%ATK (max 8%)', 'pct'), f('raider.flat', 'Flat ATK (max 600)'), f('raider.pen', 'Penetration (max 80)'),
+        opt('raider.content', 'DMG dealt in this content', [['', 'None (other content)'], ['tm', 'Technomagic Kingdom Raids +3.5%'], ['dragon', 'Dragon Raids +3.5%'], ['field', 'Field Raids +3.5%'], ['shakmeh', 'Shakmeh +3.5%'], ['eclipse', 'Eclipse +3.5%'], ['wb', 'World Boss +3.5%'], ['guild', 'Guild Conquest +1.5%']]))
+      + '<p class="note">Account buffs from the game tables, filled in at max (team level 200, every option fully enhanced); lower them to match your Buff screen. The DMG bonus counts as AMP and is set when you pick a World Boss, Shakmeh, Dragon Raid or Technomagic Kingdom Raid on the Bosses tab. The +80 ATK Spd is not counted yet.</p>')
   + card('Team buffs', team, flds(f('bossAmp', 'Other AMP', 'pct')) + `<p class="note">Each column is one hero’s buffs on this hero; leave a cell at 0 (×1 for × rows) if it gives none. Flat ATK, %ATK, %CDMG and AMP add up. Boss and non-hero (×) multiply. %DMG multiplies across heroes and adds within one cell. Ignore DEF counts only on hits that ignore DEF, Continuous DMG only on DoT ticks, Normal AA only on normal attacks.</p>`)
   + card('Target', flds(f('target.atkLv', 'Your level'), f('target.defLv', 'Target level'), f('def.target', 'Target DEF'), f('target.defBuff', 'Target DEF buffs', 'pct'),
       ...S.def.shred.map((_, i) => f('def.shred.' + i, '%DEF shred ' + (i + 1), 'pct')), f('def.flat', 'Flat DEF shred'), f('def.pen', 'Penetration on sheet'), f('target.pctPen', '%Pen (share of target DEF)', 'pct'),
@@ -669,7 +683,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('click', e => {
   const t = e.target.closest('button'); if (!t) return;
-  if (t.dataset.bdef && BD) { const [i, j, k] = t.dataset.bdef.split(':'), b = BD.bosses[i], v = b.variants[j]; snap(); const m = k === 'mdef'; S.def.target = v[k]; S.target.defLv = v.level; S.target.dmgRed = m ? v.redm : v.redp; S.target.weakness = m ? v.weakm : v.weakp; S.target.race = b.group === 'Dragon Raid' ? 'Dragon' : ''; save(); buildDamage(); render(); location.hash = '#damage'; toast(`Target: ${b.name}, ${v.label}, ${k === 'pdef' ? 'P' : 'M'}.DEF ${full(v[k])}`); }
+  if (t.dataset.bdef && BD) { const [i, j, k] = t.dataset.bdef.split(':'), b = BD.bosses[i], v = b.variants[j]; snap(); const m = k === 'mdef'; S.def.target = v[k]; S.target.defLv = v.level; S.target.dmgRed = m ? v.redm : v.redp; S.target.weakness = m ? v.weakm : v.weakp; S.target.race = b.group === 'Dragon Raid' ? 'Dragon' : ''; S.raider.content = raiderContent(b, S.raider.content); save(); buildDamage(); render(); location.hash = '#damage'; toast(`Target: ${b.name}, ${v.label}, ${k === 'pdef' ? 'P' : 'M'}.DEF ${full(v[k])}`); }
   if (t.dataset.boss) { snap(); const [, def, red, w] = KR.BOSSES.flatMap(b => b[2])[t.dataset.boss]; S.def.target = def; S.target.dmgRed = red; S.target.weakness = w || 0; save(); buildDamage(); render(); }
   if (t.dataset.hero && HD) { snap(); S.pick.hero = t.dataset.hero; newSkill(true); applyPick(); save(); buildDamage(); render(); toast(t.dataset.hero + ' picked'); }
   if (t.dataset.perk) { snap(); const [g, v] = t.dataset.perk.split(/:(.*)/s); if (g === 't1' || g === 't2') { const L = S.mods[g] = S.mods[g] || []; const at = L.indexOf(v); at < 0 ? L.push(v) : L.splice(at, 1); } else { const cur = S.mods.g[g]; const curSide = cur === 'l' || cur === 'd' ? cur : (+cur && (HD.heroes.find(x => x.name === S.pick.hero).mods[+cur - 1] || {}).src || '').slice(-1); S.mods.g[g] = curSide === v ? '' : v; } save(); buildDamage(); render(); }

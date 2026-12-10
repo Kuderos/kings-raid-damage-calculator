@@ -40,6 +40,13 @@ hero (extra)" is for your own buffs not already in Hero modifiers). Allies 4–7
 values (a × of 0 or 20, a % in the thousands) get a warning. **Load Rezin's sheet
 example** fills in the full World Boss team from the original sheet.
 
+## Account buffs
+
+The **Pet, class and guild** card also holds the account-wide buffs from the game tables:
+
+- **Class buff %ATK**: ClassBuffTable gives every class an ATK buff of up to +52% (level 30) and a Max HP buff of up to +52%.
+- **Raider Growth Buff** (TeamLevelBuffOptionTable): unlocked by team level and enhanced on the Buff screen. Filled in at max (team level 200): ATK +8% and +600, DEF Penetration +80, and "DMG dealt" +3.5% in one kind of content each (Technomagic Kingdom Raids, Dragon Raids, Field Raids, Shakmeh, Eclipse, each World Boss; Guild Conquest +1.5%). Picking a World Boss, Shakmeh, Dragon Raid or Technomagic Kingdom Raid on the Bosses tab sets the content bonus; it counts as AMP. Its +80 ATK Spd isn't counted yet. The sheet's own maths (legacy mode) leaves it out.
+
 ## ATK or CDMG?
 
 Swaps gear lines between %ATK and %CDMG (32% and 28% a line by default) and says which
