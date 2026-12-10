@@ -331,11 +331,11 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
 <div class="toast" id="toast" role="status"></div>
 
 <!-- ?v= makes browsers fetch new scripts after an update (GitHub Pages caches them 10 min): change it whenever a .js file changes -->
-<script src="heroes.js?v=2026-12-10i"></script>
-<script src="icons/index.js?v=2026-12-10i"></script>
-<script src="bosses.js?v=2026-12-10i"></script>
-<script src="engine.js?v=2026-12-10i"></script>
-<script src="ocr/read.js?v=2026-12-10i"></script>
+<script src="heroes.js?v=2026-12-10j"></script>
+<script src="icons/index.js?v=2026-12-10j"></script>
+<script src="bosses.js?v=2026-12-10j"></script>
+<script src="engine.js?v=2026-12-10j"></script>
+<script src="ocr/read.js?v=2026-12-10j"></script>
 <script>
 {
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -498,6 +498,7 @@ function modsCard() {
   const gear = M.filter(x => x.m.src === 'uw' || /^ut\d/.test(x.m.src));
   const pas = M.filter(x => x.m.src === 'passive');
   const swr = M.filter(x => /^sw\d?$/.test(x.m.src));  // soul weapon cast and advancements
+  const skr = M.filter(x => x.m.src === 'skill');  // the skills' own buffs and debuffs
   const starOpt = v => v ? (v - 1) + '★' : 'Not owned';
   const capOf = x => x.m.stk ? KR.stackCap(h, x.m, S.mods) : x.m.max;  // a stack cap gear can raise (Laudia's UW)
   const cnt = x => { const mx = capOf(x) || (x.m.stack ? 10 : 1); return Array.from({ length: mx + 1 }, (_, k) => k); };
@@ -509,6 +510,7 @@ function modsCard() {
         + (x.m.choices ? `<select data-p="mods.c.${x.i}" data-k="sel" title="Which one is equipped">${x.m.choices.map((c, k) => `<option value="${k}" ${+(S.mods.c[x.i] ?? x.m.choice ?? 0) === k ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>` : '')
         + (capOf(x) ? `<select data-p="mods.k.${x.i}" data-k="sel" title="Stacks">${Array.from({ length: capOf(x) + 1 }, (_, k) => `<option value="${k}" ${Math.min(+(S.mods.k[x.i] ?? capOf(x)), capOf(x)) === k ? 'selected' : ''}>×${k}</option>`).join('')}</select>` : ''),
         x.m, (+S.mods.n[x.i] || 6) - 1)).join('') : '')
+    + (skr.length ? `<h3>Skill buffs and debuffs</h3><p class="note" style="margin:0 0 6px">What this hero's own skills give: turn one on while its effect is up (its duration is on each effect). Don't also type these into Team buffs, or they count twice.</p>` + skr.map(x => row(numSel(x.i, [0, 1], v => v ? 'On' : 'Off'), x.m)).join('') : '')
     + (swr.length ? `<h3>Soul weapon</h3><p class="note" style="margin:0 0 6px">On while the soul weapon is active (its duration is on each effect). Advancements need the cast on too.</p>` + swr.map(x => row(numSel(x.i, [0, 1], v => v ? 'On' : 'Off'), x.m)).join('') : '')
     + (pas.length ? `<h3>Passives, marks and stacks</h3><p class="note" style="margin:0 0 6px">Set how many are active: 0 is off, 1 is on, higher is stacks.</p>` + pas.map(x => row(numSel(x.i, cnt(x), v => v), x.m)).join('') : '')
     + flds(f('mods.enemies', 'Enemies (for per-enemy effects)'), ...(usesMana ? [f('mods.mana', 'Mana Recovery/Sec')] : []),
