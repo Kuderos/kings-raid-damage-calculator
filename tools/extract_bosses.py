@@ -80,7 +80,14 @@ WHEN = {1130163: 'when knocked down: stop Avalanche with enough M.DMG hits', 880
         770742: 'while its Avalanche Blast shield is up'}
 # The skill rows (field_1 0; rows with field_1 are trigger lists). TriggerType 1 = OnStart: the game keeps an OnStart
 # skill's ops for the whole fight with no duration (OperationInfo.IsInfinitePassiveOperation).
-TRIGGER = {r['Index']: r.get('TriggerType') for r in json.load(open(TJ / 'SkillTable.json', encoding='utf-8')) if not r.get('field_1')}
+SKILLS = [r for r in json.load(open(TJ / 'SkillTable.json', encoding='utf-8')) if not r.get('field_1')]
+TRIGGER = {r['Index']: r.get('TriggerType') for r in SKILLS}
+# TriggerType 3 = OnTimer: the skill fires every TriggerValue ms (a string-pool value), all fight.
+TIMER = {r['Index']: float(str(sv(r['TriggerValue'][0])).split('.')[0]) for r in SKILLS if r.get('TriggerType') == 3 and r.get('TriggerValue')}
+# Stack caps of the timer states, by state name (StateTable.json has the caps but its names are only in the raw
+# StateTable.jit's own pool; read with extract_heroes.state_caps). A timer op with no state has no cap: each fire adds
+# a new operation (OperationController keys them by Uid), so it keeps adding all fight.
+TIMER_CAP = {'LarkDmg': 7, 'TurtleDmg': 17}
 
 def skill_list(c, extra):
     ids = [c.get(f'SkillIndex{i}') for i in range(1, 6)] + (c.get('ExtraSkill') or []) + (extra or []) + UNLISTED.get(c.get('Index'), [])
@@ -133,6 +140,13 @@ def effects(c, extra):
             e = {'skill': sname, 'text': d, 'when': when}
             if defmod: e['def'] = defmod; e['when'] += ' (included in the DEF above)'
             m2 = re.fullmatch(r'Mod(Physical|Magical)?(DefensePower|Weakness)', nm)
+            if perm and m2 and TIMER.get(s):
+                # grows on a timer: the card shows the timeline, Use enters the start of the fight (no stacks yet)
+                st = sv(op['State']) if op.get('State') else ''
+                cap = TIMER_CAP.get(st, 0) if st else 0
+                e['stack'] = {'every': TIMER[s] / 1000, 'max': cap, 'per': float(vals[0]) / 1000, 'kind': m2.group(1) or 'Both'}
+                e['when'] = f"every {TIMER[s] / 1000:g} sec, " + (f"up to {cap} stacks" if cap else "no cap in the tables")
+                m2 = None
             if perm and m2:
                 try: e['mod'] = (m2.group(2), m2.group(1) or 'Both', float(vals[0]) / 1000); e['when'] += ' (applied by Use)'
                 except (ValueError, IndexError): pass
