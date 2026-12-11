@@ -207,6 +207,10 @@ for r in load('RaidTable.json'):
             continue  # chapter 10 raids (Galgoria, Siegfried, Ascalon, ARCDIM): the same stages as the Raid group above
         elif r['Type'] in (12, 13):
             add('Other Raid', nm, f"Level {r['Level']}", c)
+        elif r['Type'] in (10, 11) or r['ChapterIndex'] == 9901:
+            # RaidType GuildSuppress / GuildSuppressSingle (chapter 9900): Guild Conquest. Chapter 9901 (rows 99997-99999,
+            # filed as Challenge) holds the same three bosses (Lakreil, Tyrfas, Velkazar) with the same creatures.
+            add('Guild Conquest', nm, 'Guild Conquest', c)
         elif r['Type'] in (7, 9) and r['ChapterIndex'] != 9901:
             mode, idx, lv = 'Multi' if r['Type'] == 7 else 'Single', r['Index'], r['Level']
             diff = DIFF[lv - 1] if 1 <= lv <= 4 else f'Level {lv}'
@@ -241,7 +245,7 @@ for g in groups.values():
     g['variants'] = sorted(vs, key=lambda v: (v.get('_order', ()), v['level'], v['label']))
     for v in g['variants']: v.pop('_order', None)
     out.append(g)
-ORDER = ['World Boss', 'Raid', 'Challenge Raid', 'Shakmeh', 'Dragon Raid', 'Guild Raid', 'Other Raid']
+ORDER = ['World Boss', 'Raid', 'Challenge Raid', 'Shakmeh', 'Dragon Raid', 'Guild Raid', 'Guild Conquest', 'Other Raid']
 out.sort(key=lambda g: (ORDER.index(g['group']), g['name']))
 data = {'source': LABEL, 'bosses': out}
 OUT.write_text('window.KR_BOSSES=' + json.dumps(data, separators=(',', ':'), ensure_ascii=True) + ';\n', encoding='utf-8')
