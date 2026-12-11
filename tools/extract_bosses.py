@@ -64,11 +64,12 @@ def stats(cid, st, level, tier):
 
 # ---- boss skills and the effects that matter for damage
 # Skills a boss uses that its creature row doesn't list. Tyrfas (Guild Conquest): 1130163 (Weakness +180%, 10 s; NextIndex
-# 1130164 = +40 hits for the next Avalanche) is the knockdown after Avalanche is stopped, as the skill text describes;
-# what fires it is not traced in the tables.
+# 1130164 = +40 hits for the next Avalanche) is the knockdown after Avalanche is stopped. The tables don't show what
+# fires it; the user confirmed in game (2026-12-11) that the knockdown from each boss's gimmick fires the Weakness.
 UNLISTED = {11301: [1130163]}
 # Plain-words timing for effects whose trigger the op itself doesn't show.
-WHEN = {1130163: 'when knocked down (Avalanche stopped)', 880370: 'when its Rage runs out'}
+WHEN = {1130163: 'when knocked down: stop Avalanche with enough M.DMG hits', 880370: 'when knocked down: drain its Rage to 0',
+        341870: 'when knocked down: drain its Rage to 0'}
 # The skill rows (field_1 0; rows with field_1 are trigger lists). TriggerType 1 = OnStart: the game keeps an OnStart
 # skill's ops for the whole fight with no duration (OperationInfo.IsInfinitePassiveOperation).
 TRIGGER = {r['Index']: r.get('TriggerType') for r in json.load(open(TJ / 'SkillTable.json', encoding='utf-8')) if not r.get('field_1')}
