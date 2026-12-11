@@ -326,11 +326,11 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
 <div class="toast" id="toast" role="status"></div>
 
 <!-- ?v= makes browsers fetch new scripts after an update (GitHub Pages caches them 10 min): change it whenever a .js file changes -->
-<script src="heroes.js?v=2026-12-11a"></script>
-<script src="icons/index.js?v=2026-12-11a"></script>
-<script src="bosses.js?v=2026-12-11a"></script>
-<script src="engine.js?v=2026-12-11a"></script>
-<script src="ocr/read.js?v=2026-12-11a"></script>
+<script src="heroes.js?v=2026-12-11b"></script>
+<script src="icons/index.js?v=2026-12-11b"></script>
+<script src="bosses.js?v=2026-12-11b"></script>
+<script src="engine.js?v=2026-12-11b"></script>
+<script src="ocr/read.js?v=2026-12-11b"></script>
 <script>
 {
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -792,6 +792,28 @@ document.addEventListener('input', e => { if (e.target.id === 'xIn') xfer(); });
 
 const BD = window.KR_BOSSES;
 const pm = (p, m) => p === m ? (p ? pc(p, 1) : '—') : `P ${pc(p, 1)} / M ${pc(m, 1)}`;
+// DMG reduction below 0 means the boss takes MORE damage: the game multiplies damage by (1 − DMG reduction).
+const takes = r => +(1 - r).toFixed(3);
+const redCell = (p, m) => pm(p, m) + (p === m && p < 0 ? `<br><span class="lbl">takes ×${takes(p)} DMG</span>` : '');
+// Game-table wording on the boss cards, put in the calculator's words.
+const EFF_NAMES = [[/^MagicalDefense\b/, 'M.DEF'], [/^PhysicalDefense\b/, 'P.DEF'], [/^MagicalWeakness\b/, 'M.Weakness'], [/^PhysicalWeakness\b/, 'P.Weakness'],
+  [/^ModCriticalChance\b/, 'Crit Chance'], [/^ModCriticalDodgeChance\b/, 'Crit Resist'], [/^ModCriticalPower\b/, 'Crit DMG']];
+function effText(t) {
+  const m = /^DMG reduction ([-+]?[\d.,]+)%$/.exec(t);
+  if (m) { const v = parseFloat(m[1].replace(/,/g, '')) / 100;
+    return v < 0 ? `Takes ${pc(-v, 1)} more DMG (×${takes(v)})` : `Takes ${pc(v, 1)} less DMG (×${takes(v)})`; }
+  for (const [re, n] of EFF_NAMES) t = t.replace(re, n);
+  return t;
+}
+// The always-on DMG reduction lines add up before the game applies them (Use enters the total).
+function effTotal(b) {
+  const r = b.effects.filter(e => /applied by Use/.test(e.when)).map(e => /^DMG reduction ([-+]?[\d.,]+)%$/.exec(e.text)).filter(Boolean);
+  if (r.length < 2) return '';
+  const v = r.reduce((a, m) => a + parseFloat(m[1].replace(/,/g, '')) / 100, 0);
+  // only where every row's P and M DMG reduction equal that sum (some lines are P- or M-only, or differ by stage)
+  if (!b.variants.every(x => Math.abs(x.redp - v) < 1e-6 && Math.abs(x.redm - v) < 1e-6)) return '';
+  return `<li><b>Together: DMG reduction ${pc(v, 1)}, so it takes ×${takes(v)} DMG.</b> A negative DMG reduction means more damage taken: the game multiplies damage by (1 − DMG reduction). Use enters this total.</li>`;
+}
 function buildBosses() {
   if (!BD) { $('#bossList').innerHTML = card('No boss data', '<p class="note">bosses.js did not load.</p>'); return; }
   const g = $('#bGroup');
@@ -799,9 +821,9 @@ function buildBosses() {
   const q = $('#bSearch').value.trim().toLowerCase(), grp = g.value;
   const list = BD.bosses.map((b, i) => [b, i]).filter(([b]) => (grp === 'All' || b.group === grp) && (!q || b.name.toLowerCase().includes(q)));
   $('#bossList').innerHTML = list.length ? list.map(([b, i]) => card(`${esc(b.name)} <span class="lbl" style="font-family:Inter,sans-serif;font-size:13px;letter-spacing:0">${esc(b.group)}</span>`,
-    `<div class="scroll"><table><thead><tr><th>Where</th><th>Lv</th><th>P.DEF</th><th>M.DEF</th><th>DMG red.</th><th>Weakness</th><th>HP</th><th>P.ATK</th><th>M.ATK</th><th>Use</th></tr></thead><tbody>${b.variants.map((v, j) =>
-      `<tr><td>${esc(v.label)}</td><td>${v.level}</td><td>${full(v.pdef)}</td><td>${full(v.mdef)}</td><td>${pm(v.redp, v.redm)}</td><td>${pm(v.weakp, v.weakm)}</td><td>${full(v.hp)}</td><td>${full(v.patk)}</td><td>${full(v.matk)}</td><td><button data-bdef="${i}:${j}:pdef">P</button> <button data-bdef="${i}:${j}:mdef">M</button></td></tr>`).join('')}</tbody></table></div>`
-    + (b.effects.length ? `<h3>Effects that change your damage</h3><ul class="note" style="margin:4px 0 0;padding-left:18px">${b.effects.map(e => `<li><b>${esc(e.text)}</b> · ${esc(e.skill || 'passive')} · ${esc(e.when)}</li>`).join('')}</ul>` : '')
+    `<div class="scroll"><table><thead><tr><th>Where</th><th>Lv</th><th>P.DEF</th><th>M.DEF</th><th title="DMG reduction: the game multiplies damage by (1 − this). Negative means the boss takes more damage.">DMG red.</th><th>Weakness</th><th>HP</th><th>P.ATK</th><th>M.ATK</th><th>Use</th></tr></thead><tbody>${b.variants.map((v, j) =>
+      `<tr><td>${esc(v.label)}</td><td>${v.level}</td><td>${full(v.pdef)}</td><td>${full(v.mdef)}</td><td>${redCell(v.redp, v.redm)}</td><td>${pm(v.weakp, v.weakm)}</td><td>${full(v.hp)}</td><td>${full(v.patk)}</td><td>${full(v.matk)}</td><td><button data-bdef="${i}:${j}:pdef">P</button> <button data-bdef="${i}:${j}:mdef">M</button></td></tr>`).join('')}</tbody></table></div>`
+    + (b.effects.length ? `<h3>Effects that change your damage</h3><ul class="note" style="margin:4px 0 0;padding-left:18px">${b.effects.map(e => `<li><b>${esc(effText(e.text))}</b> · ${esc(e.skill || 'passive')} · ${esc(e.when)}</li>`).join('')}${effTotal(b)}</ul>` : '')
     + (b.skills.length ? `<details style="margin-top:8px"><summary class="lbl">Skills (${b.skills.length})</summary>${b.skills.map(k => `<p class="note"><b>${esc(k.name)}</b><br>${esc(k.desc)}</p>`).join('')}</details>` : ''))).join('')
     : card('No match', '<p class="note">No boss matches that search.</p>');
 }
