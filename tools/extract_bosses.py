@@ -63,8 +63,18 @@ def stats(cid, st, level, tier):
     return out
 
 # ---- boss skills and the effects that matter for damage
+# Skills a boss uses that its creature row doesn't list. Tyrfas (Guild Conquest): 1130163 (Weakness +180%, 10 s; NextIndex
+# 1130164 = +40 hits for the next Avalanche) is the knockdown after Avalanche is stopped, as the skill text describes;
+# what fires it is not traced in the tables.
+UNLISTED = {11301: [1130163]}
+# Plain-words timing for effects whose trigger the op itself doesn't show.
+WHEN = {1130163: 'when knocked down (Avalanche stopped)', 880370: 'when its Rage runs out'}
+# The skill rows (field_1 0; rows with field_1 are trigger lists). TriggerType 1 = OnStart: the game keeps an OnStart
+# skill's ops for the whole fight with no duration (OperationInfo.IsInfinitePassiveOperation).
+TRIGGER = {r['Index']: r.get('TriggerType') for r in json.load(open(TJ / 'SkillTable.json', encoding='utf-8')) if not r.get('field_1')}
+
 def skill_list(c, extra):
-    ids = [c.get(f'SkillIndex{i}') for i in range(1, 6)] + (c.get('ExtraSkill') or []) + (extra or [])
+    ids = [c.get(f'SkillIndex{i}') for i in range(1, 6)] + (c.get('ExtraSkill') or []) + (extra or []) + UNLISTED.get(c.get('Index'), [])
     for i in range(1, 6): ids += c.get(f'LinkedSkillIndex{i}') or []
     return [s for s in dict.fromkeys(ids) if s]
 
@@ -100,13 +110,14 @@ def effects(c, extra):
             d = describe(nm, vals)
             if not d: continue
             dur = op.get('DurationMs') or 0
-            perm = dur >= 999000 and not op.get('ConditionType')
+            perm = (dur >= 999000 or (dur == 0 and TRIGGER.get(s) == 1)) and not op.get('ConditionType')
             defmod = None
             if perm and re.fullmatch(r'Mod(Physical|Magical)?Defence(R)?', nm):
                 try: defmod = (nm, float(vals[0]))
                 except (ValueError, IndexError): pass
             when = 'always' if dur == 0 or dur >= 999000 else f'{dur / 1000:g} sec'
             if op.get('ConditionType'): when += ', on a condition'
+            if s in WHEN: when = f"{when}, {WHEN[s]}"
             e = {'skill': sname, 'text': d, 'when': when}
             if defmod: e['def'] = defmod; e['when'] += ' (included in the DEF above)'
             m2 = re.fullmatch(r'Mod(Physical|Magical)?(DefensePower|Weakness)', nm)
