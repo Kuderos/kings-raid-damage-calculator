@@ -531,3 +531,18 @@ Every book is now counted as learned (user's call). "DMG +x%" books on a damage 
 - **Esker S3 book IV.** Text: DMG +25%. Tables: +60 on a value of 300, which is +20%.
 - **Veronica S1 to S3, "DMG +10/15/25%".** The tables change a value slot (number 10) that the op does not have, so nothing changes. Nothing is added.
 - **Valance S3.** The books fire other skills (11151 to 11153), which were not checked.
+
+## Text vs tables sweep (2026-12-11)
+
+Compared every shown hero's S1-S4 text (ratios, flats, hit counts) with the parts the calculator uses, then followed up each mismatch in the client tables.
+
+### Fixed
+- **Extra hits kept no flat.** 32 extra-hit parts (UW/UT procs, perk and passive hits) had a flat of 0 instead of the op's own flat, which grows with level. Examples: Seria's non-Hero S3 hit (734 + scaling), Dakaris UT3 (385), Xerah S2 passive (485), Annette S4 passive (648). 15 hits that ignore DEF weren't marked either (Lucikiel's UW and hidden hits, Seria, Gladi UT2, Kibera T3 S4 dark).
+- **Roi S1 [Mortal Wound].** Each of the 3 hits leaves a stack, 15% of ATK a tick for 16 s. It was missing because the hits sit in chained skills 434-436, where the extractor read hits but not DoTs. Roi was the only hero affected.
+
+### Checked, no change
+- The other text mismatches are buffs, shields or heals ("ATK +220", "absorbs 1,297"), per-stack numbers the parts already carry (Crow S3, Mitra S3, Hilda S3, Riheet, Ripine, Cleo), or hits listed in another slot (Lucikiel's [Pain of Doom] is in S4).
+
+### Open questions
+- **Seria S3 vs bosses.** The text says S3 adds 436.8% + 734 that ignores DEF against non-Heroes (and 456.9% + 773 in Moonlight). The tables fire it from S3 (skills 5552/5553, on S3's hit, S3's level). The calculator lists it under Extra hits, off by default, so S3's whole-skill total vs a boss leaves it out. Should it move into S3?
+- **Requina S1 and S2: "5% of ATK per Tickle Tickle Potion stack".** The tables write it as `$ByOwnRequinaPoison(50)`, a formula that isn't in the client code. It isn't counted. The cap is S4's poison MaxStack, which her UT raises (60-110).
