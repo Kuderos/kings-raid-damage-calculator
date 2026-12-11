@@ -95,7 +95,7 @@ svg text{font:12px Inter,sans-serif;fill:var(--mute);paint-order:stroke;stroke:v
 .steps{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px;margin-bottom:14px}.steps .card{margin:0}
 .step{display:flex;gap:12px;align-items:flex-start}.step h3{margin-top:2px}.step p{font-size:14px}
 .sn{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font:700 15px Cinzel,serif;background:color-mix(in srgb,var(--gold) 18%,transparent);color:var(--gold2)}
-table.xfer td,table.xfer th{white-space:normal;text-align:left;vertical-align:top}table.xsteps{margin:6px 0 10px;font-size:13px}table.xsteps td{padding:2px 10px 2px 0}table.xsteps td:last-child{text-align:right;font-variant-numeric:tabular-nums}#xOut details summary{cursor:pointer;margin-top:6px}code{font:13px ui-monospace,Consolas,monospace;background:var(--field);padding:1px 5px;border-radius:5px}
+table.xfer td,table.xfer th{white-space:normal;text-align:left;vertical-align:top}#xOut{display:block}#xOut b{display:inline;font-size:inherit;white-space:normal}#xOut table.xfer b{color:var(--ink)}#xOut details{margin-top:6px}table.xsteps{margin:6px 0 10px;font-size:13px;width:100%;max-width:620px;border-collapse:collapse}table.xsteps td:nth-child(n+2){white-space:nowrap}table.xsteps td{padding:2px 10px 2px 0}table.xsteps td:last-child{text-align:right;font-variant-numeric:tabular-nums}#xOut details summary{cursor:pointer;margin-top:6px}code{font:13px ui-monospace,Consolas,monospace;background:var(--field);padding:1px 5px;border-radius:5px}
 .credits{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px 24px}.credits h3{margin-top:4px;font-size:14px;text-transform:none;letter-spacing:0;color:var(--gold2)}
 ul.ex{margin:6px 0 4px;padding-left:18px;font-size:14px;color:var(--mute)}ul.ex li{margin:3px 0}ul.ex b{color:var(--ink)}
 h2.withface{display:flex;align-items:center;gap:10px}.hface{width:36px;height:36px;border-radius:8px;flex:none;border:1px solid var(--line);background:var(--field)}
@@ -326,11 +326,11 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
 <div class="toast" id="toast" role="status"></div>
 
 <!-- ?v= makes browsers fetch new scripts after an update (GitHub Pages caches them 10 min): change it whenever a .js file changes -->
-<script src="heroes.js?v=2026-12-10z"></script>
-<script src="icons/index.js?v=2026-12-10z"></script>
-<script src="bosses.js?v=2026-12-10z"></script>
-<script src="engine.js?v=2026-12-10z"></script>
-<script src="ocr/read.js?v=2026-12-10z"></script>
+<script src="heroes.js?v=2026-12-11a"></script>
+<script src="icons/index.js?v=2026-12-11a"></script>
+<script src="bosses.js?v=2026-12-11a"></script>
+<script src="engine.js?v=2026-12-11a"></script>
+<script src="ocr/read.js?v=2026-12-11a"></script>
 <script>
 {
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
