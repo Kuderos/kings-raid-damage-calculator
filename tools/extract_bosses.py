@@ -63,13 +63,21 @@ def stats(cid, st, level, tier):
     return out
 
 # ---- boss skills and the effects that matter for damage
-# Skills a boss uses that its creature row doesn't list. Tyrfas (Guild Conquest): 1130163 (Weakness +180%, 10 s; NextIndex
-# 1130164 = +40 hits for the next Avalanche) is the knockdown after Avalanche is stopped. The tables don't show what
-# fires it; the user confirmed in game (2026-12-11) that the knockdown from each boss's gimmick fires the Weakness.
-UNLISTED = {11301: [1130163]}
+# Knockdown windows: doing a boss's gimmick knocks it down, and the knockdown fires a timed op with state 129
+# (Weakness, often more). The user confirmed this in game (2026-12-11); the tables don't show the link. Most of these
+# skills are not in the creature row, so they are added here; the gimmick comes from the boss's own skill text.
+UNLISTED = {11301: [1130163], **{c: [342963] for c in (3409, 3419, 3429, 3439, 3449)},
+            5501: [550180], 5502: [550280], 7703: [770390], 7707: [770760], 8801: [880170]}
 # Plain-words timing for effects whose trigger the op itself doesn't show.
 WHEN = {1130163: 'when knocked down: stop Avalanche with enough M.DMG hits', 880370: 'when knocked down: drain its Rage to 0',
-        341870: 'when knocked down: drain its Rage to 0'}
+        341870: 'when knocked down: drain its Rage to 0',
+        342963: 'when knocked down: stop Avalanche with enough M.DMG hits',
+        550180: 'when its Core is exposed: hit it with M.DMG during Defensive Mode',
+        550280: 'when knocked down (its passive: "takes more DMG after being knocked down")',
+        770390: "when knocked down (its skill text doesn't say how)",
+        770760: 'when knocked down: break its shield during Avalanche Blast',
+        880170: "when neutralized: destroy the Executioner's Casket before it disappears",
+        770742: 'while its Avalanche Blast shield is up'}
 # The skill rows (field_1 0; rows with field_1 are trigger lists). TriggerType 1 = OnStart: the game keeps an OnStart
 # skill's ops for the whole fight with no duration (OperationInfo.IsInfinitePassiveOperation).
 TRIGGER = {r['Index']: r.get('TriggerType') for r in json.load(open(TJ / 'SkillTable.json', encoding='utf-8')) if not r.get('field_1')}
@@ -93,6 +101,7 @@ def describe(name, vals):
              'ModToughness': 'Tough', 'ModPhysicalToughness': 'P.Tough', 'ModMagicalToughness': 'M.Tough',
              'ModDefensePower': 'DMG reduction', 'ModPhysicalDefensePower': 'P.DMG reduction', 'ModMagicalDefensePower': 'M.DMG reduction',
              'ModDefenceR': 'DEF', 'ModPhysicalDefenceR': 'P.DEF', 'ModMagicalDefenceR': 'M.DEF'}.get(name)
+    if label and label.endswith('DEF') and v <= -1000: return f"{label} reduced to 0"
     if label: return f"{label} {pct(v)}"
     if name in ('ModDefence', 'ModPhysicalDefence', 'ModMagicalDefence'): return f"{name[3:].replace('Defence', ' DEF').strip()} {int(v):+,}"
     return f"{name} {vals[0]}"
@@ -117,7 +126,9 @@ def effects(c, extra):
                 try: defmod = (nm, float(vals[0]))
                 except (ValueError, IndexError): pass
             when = 'always' if dur == 0 or dur >= 999000 else f'{dur / 1000:g} sec'
-            if op.get('ConditionType'): when += ', on a condition'
+            # ConditionType 11 on the op's own state: it doesn't restack while that window is already open, not worth a note
+            if op.get('ConditionType') and not (op.get('ConditionType') == 11 and op.get('ConditionValue') == [op.get('State')]):
+                when += ', on a condition'
             if s in WHEN: when = f"{when}, {WHEN[s]}"
             e = {'skill': sname, 'text': d, 'when': when}
             if defmod: e['def'] = defmod; e['when'] += ' (included in the DEF above)'
@@ -143,6 +154,7 @@ def skills_text(c):
 
 def apply_overrides(st, eff):
     for e in eff:
+        if not e['when'].startswith('always'): continue  # a timed override (a knockdown window) is not the boss's DEF
         m = re.match(r'(PhysicalDefense|MagicalDefense) fixed at ([\d,]+)', e['text'])
         if m: st['pdef' if m.group(1).startswith('Phys') else 'mdef'] = int(m.group(2).replace(',', ''))
     # Permanent passive DEF: final = base x (1 + sum%) + sum flat (faber, section 1)
