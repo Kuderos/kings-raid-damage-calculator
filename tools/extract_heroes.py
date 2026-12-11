@@ -1105,6 +1105,12 @@ for h in heroes:
                  'perk': m['label'].split(':')[0][:60]}
             if e.get('rs') and len(set(e['rs'])) > 1: d['rs'] = e['rs']
             if e.get('race'): d['race'] = e['race']
+            # the op's own flat (it grows with level like a skill's) and its DEF-ignore / no-crit flags
+            src = next((x for x in damage_ops(sk) if x['op'] == op), None)
+            if src:
+                d['f'], d['ff'] = src['f'], src['ff']
+                for k in ('ign', 'nc'):
+                    if src.get(k): d[k] = 1
             parts.append(d)
     for i, m in enumerate(h['mods']): walk(m['fx'], i, m)
     if parts:
