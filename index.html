@@ -286,7 +286,8 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
           <li>The 2.4% DMG reduction (0.3% on the global one) stacks each time S4 heals her (every 0.4 sec for 10 sec, so up to 25 heals per cast, per faber) and is permanent, up to 250 stacks. The stacks simply add up with no curve: the game multiplies damage by <code>max(1 − 2.4% × stacks, 0)</code>, so after <b>42 heals</b> (about two unchecked casts) she takes <b>no damage</b> at all, except from hits that ignore DMG reduction. On the global version (0.3%) the 250-stack cap stops it at 75%. Heal Rate Reduction stops it: the heal is flagged <code>NoTriggerOnZeroHeal</code>, so a heal cut to 0 adds no stack, as players report. The calculator's presets assume no stacks; enter any you let through as DMG reduction (2.4% each).</li>
         </ul>
         So the sheet's +640% / +850% have no source in the client: they may be measured in game or set by the server.</li>
-      <li><b>Boss passives that start with the fight.</b> A boss skill that fires at battle start (trigger <code>OnStart</code>) keeps its effects for the whole fight in the game code, even with no duration, so Use applies them. The tables don't easily show whether something in the fight switches one off again, so two values are unconfirmed in game: <b>Kallax</b> (Challenge Raid, Hard) DMG reduction −10%, and <b>Kerberen</b> (Challenge Raid) DMG reduction −50%, which together with its +90% gives +20%.</li>
+      <li><b>Boss passives that start with the fight.</b> A boss skill that fires at battle start (trigger <code>OnStart</code>) keeps its effects for the whole fight in the game code, even with no duration, so Use applies them. The tables don't easily show whether something in the fight switches one off again, so two values are unconfirmed in game: <b>Kallax</b> (Challenge Raid, Hard) DMG reduction −10%, and <b>Kerberen</b> (Challenge Raid) DMG reduction −50%, which together with its +90% gives +40% at the start of the fight.</li>
+      <li><b>Challenge Raid bosses that lose DMG reduction over time.</b> Garrow and Kerberen lose 20% DMG reduction every 10 sec, Kallax 20% and Thorpe 15% every 12 sec. These timers have no stack state, so the tables set no cap: each one adds a new effect that lasts the fight. Whether the server stops them somewhere is unconfirmed in game.</li>
       <li><b>Knockdown windows: what opens two of them.</b> Each boss's gimmick knocks it down, and the knockdown opens the Weakness window on its card (Lakreil, Tyrfas, Velkazar, Protianus and Mountain Fortress say how in their skill text). Two are inferred: <b>Thorpe</b>'s +150% is taken to follow breaking its Avalanche Blast shield (its text only says that stops the leap), and <b>Kerberen</b>'s skill text doesn't say what knocks it down.</li>
       <li><b>TM raid sets: which raid each set is from.</b> The item names (… of Perseverance / Hope / Authority = Galgoria / Siegfried / Ascalon) can’t be tied to a set row in the decoded tables, so sets ending 01/02/03 are taken as Galgoria/Siegfried/Ascalon, as the item numbers run. That fits your Wizard “of Perseverance” robe (set 1601) and the Priest Ascalon set giving all allies ATK +10% (set 1703; confirmed in game, though its skill number runs the other way).</li>
     </ul>
@@ -327,11 +328,11 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
 <div class="toast" id="toast" role="status"></div>
 
 <!-- ?v= makes browsers fetch new scripts after an update (GitHub Pages caches them 10 min): change it whenever a .js file changes -->
-<script src="heroes.js?v=2026-12-11e"></script>
-<script src="icons/index.js?v=2026-12-11e"></script>
-<script src="bosses.js?v=2026-12-11e"></script>
-<script src="engine.js?v=2026-12-11e"></script>
-<script src="ocr/read.js?v=2026-12-11e"></script>
+<script src="heroes.js?v=2026-12-11f"></script>
+<script src="icons/index.js?v=2026-12-11f"></script>
+<script src="bosses.js?v=2026-12-11f"></script>
+<script src="engine.js?v=2026-12-11f"></script>
+<script src="ocr/read.js?v=2026-12-11f"></script>
 <script>
 {
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -809,6 +810,18 @@ function effText(t) {
   for (const [re, n] of EFF_NAMES) t = t.replace(re, n);
   return t;
 }
+// A DMG reduction that grows on a timer: the total at each stack, as it builds up over the fight.
+const mmss = t => `${Math.floor(t / 60)}:${String(Math.round(t % 60)).padStart(2, '0')}`;
+function stackLine(b, e) {
+  const st = e.stack, n = st.max || Math.min(12, Math.ceil(120 / st.every)), base = b.variants[0].redp;
+  const same = b.variants.every(v => Math.abs(v.redp - base) < 1e-6 && Math.abs(v.redm - base) < 1e-6);
+  const steps = Array.from({ length: n + 1 }, (_, k) => {
+    const r = (same ? base : 0) + k * st.per;
+    return `<span style="white-space:nowrap">${mmss(k * st.every)} ${same ? `×${takes(r)}` : `${r > 0 ? '+' : ''}${pc(r, 0)}`}</span>`;
+  }).join(' · ');
+  return `<br><span class="lbl">${same ? 'DMG taken over the fight' : 'Change to its DMG reduction over the fight'}:</span> ${steps}${st.max ? ' (max)' : ' … and on'}
+    <br><span class="note">No stack is added while it's knocked down, so each knockdown pushes the timeline back. Use enters the start of the fight (no stacks); enter a later point as DMG reduction yourself.</span>`;
+}
 // The always-on DMG reduction lines add up before the game applies them (Use enters the total).
 function effTotal(b) {
   const r = b.effects.filter(e => /applied by Use/.test(e.when)).map(e => /^DMG reduction ([-+]?[\d.,]+)%$/.exec(e.text)).filter(Boolean);
@@ -827,7 +840,7 @@ function buildBosses() {
   $('#bossList').innerHTML = list.length ? list.map(([b, i]) => card(`${esc(b.name)} <span class="lbl" style="font-family:Inter,sans-serif;font-size:13px;letter-spacing:0">${esc(b.group)}</span>`,
     `<div class="scroll"><table><thead><tr><th>Where</th><th>Lv</th><th>P.DEF</th><th>M.DEF</th><th title="DMG reduction: the game multiplies damage by (1 − this). Negative means the boss takes more damage.">DMG red.</th><th>Weakness</th><th>HP</th><th>P.ATK</th><th>M.ATK</th><th>Use</th></tr></thead><tbody>${b.variants.map((v, j) =>
       `<tr><td>${esc(v.label)}</td><td>${v.level}</td><td>${full(v.pdef)}</td><td>${full(v.mdef)}</td><td>${redCell(v.redp, v.redm)}</td><td>${pm(v.weakp, v.weakm)}</td><td>${full(v.hp)}</td><td>${full(v.patk)}</td><td>${full(v.matk)}</td><td><button data-bdef="${i}:${j}:pdef">P</button> <button data-bdef="${i}:${j}:mdef">M</button></td></tr>`).join('')}</tbody></table></div>`
-    + (b.effects.length ? `<h3>Effects that change your damage</h3><ul class="note" style="margin:4px 0 0;padding-left:18px">${b.effects.map(e => `<li><b>${esc(effText(e.text))}</b> · ${esc(e.skill || 'passive')} · ${esc(e.when)}</li>`).join('')}${effTotal(b)}</ul>` : '')
+    + (b.effects.length ? `<h3>Effects that change your damage</h3><ul class="note" style="margin:4px 0 0;padding-left:18px">${b.effects.map(e => `<li><b>${esc(e.stack ? effText(e.text).replace(/ \(×[\d.]+\)$/, '') + ' per stack' : effText(e.text))}</b> · ${esc(e.skill || 'passive')} · ${esc(e.when)}${e.stack ? stackLine(b, e) : ''}</li>`).join('')}${effTotal(b)}</ul>` : '')
     + (b.skills.length ? `<details style="margin-top:8px"><summary class="lbl">Skills (${b.skills.length})</summary>${b.skills.map(k => `<p class="note"><b>${esc(k.name)}</b><br>${esc(k.desc)}</p>`).join('')}</details>` : ''))).join('')
     : card('No match', '<p class="note">No boss matches that search.</p>');
 }
