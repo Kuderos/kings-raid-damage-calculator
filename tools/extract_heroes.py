@@ -945,7 +945,15 @@ for idx, c in sorted(rb.creatures_by_index.items()):
             for d in damage_ops(60000000 + idx * 100 + slot * 10 + k):
                 if d.get('stat'): d.update({'perk': f'T3 S{slot} {side}', 'cond': 1, '_late': 1}); dmg.append(d)
         dots = [d for s in dict.fromkeys(family) for d in dot_ops(s)]
-        if not dmg and not dots: continue
+        # DoTs in those same block-of-ten skills (Roi S1 434-436: each hit leaves a [Mortal Wound] stack). Listed after
+        # every other part so saved part numbers hold; like the family's DoTs they skip the text reconcile.
+        blk_dots = []
+        for s in range(si // 10 * 10, si // 10 * 10 + 10):
+            if s in family or s in taken: continue
+            for d in dot_ops(s):
+                if had or (name, s) in FORM_SKILLS: d['variant'] = 1
+                blk_dots.append(d)
+        if not dmg and not dots and not blk_dots: continue
         sk = (text_files.get(name) or {}).get('skills', {}).get(str(slot)) or hj.get('skills', {}).get(str(slot), {})
         desc = TAGS.sub('', sk.get('description', ''))
         hits = hit_count(desc)
@@ -965,7 +973,7 @@ for idx, c in sorted(rb.creatures_by_index.items()):
             o.pop('_blk', None)
             if o.pop('_variant', None): o['variant'] = 1
         late = [o for o in dmg if o.pop('_late', None)]
-        dmg = [o for o in dmg if o not in late] + dots + late  # after the direct parts, so saved part indices keep pointing at the same parts
+        dmg = [o for o in dmg if o not in late] + dots + late + blk_dots  # after the direct parts, so saved part indices keep pointing at the same parts
         bk = books(c.get(f'SkillExtend{slot}'), si)
         # Books per part: each book entry is [skill, part, permille]; part 0 = every part of that skill. A part gets the
         # largest matching entry in each tier (copies of one effect), and the cumulative total like the skill's list.
