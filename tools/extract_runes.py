@@ -9,7 +9,7 @@ What the game does (StatCalculator, live client): the hero's applied rune page g
     PunishmentRuneOptionTable[MainOptionIndex].StatTypes,
 before the gear options. Rune %ATK therefore joins the same pool as gear %ATK lines.
 
-Units: *R stats (ATK%, DEF%, HP%, mana recovery %) and Crit DMG are tenths of a percent
+Units: *R stats (ATK%, DEF%, HP%, mana recovery %), Crit and Crit DMG are tenths of a percent
 (RUNE_FIERCE_5 = 250 = +25% ATK); everything else is the stat page's own points (Penetration 110 = +110).
 A Rune of Blasphemy rolls its main option between OptionValueMin0 and OptionValueMax0 in steps of 1
 (the in-game tooltip shows e.g. ATK +29.3%).
@@ -23,7 +23,7 @@ import argparse, csv, json, os, re
 SLOTS = ['Doh', 'Laz', 'Geb', 'Oth', 'Ans']           # RuneSlotType 1..5: weapon x3, armor, secondary gear
 COLORS = ['', 'Red', 'Blue', 'Yellow', 'Green']        # RuneColorType
 CLASS_GROUPS = [['Knight', 'Warrior'], ['Assassin', 'Mechanic', 'Archer'], ['Wizard', 'Priest']]
-PCT = re.compile(r'^Add\w+R$|CriticalPower$')          # stats in tenths of a percent
+PCT = re.compile(r'^Add\w+R$|CriticalPower$|CriticalChance$')  # stats in tenths of a percent (Crit: StatUtility.IsPercentageStat)
 
 
 def h(s):

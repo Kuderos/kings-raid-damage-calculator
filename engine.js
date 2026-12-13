@@ -52,8 +52,8 @@
   const sheetExample = () => ({
     // Laudia S3 at Lv100 5★ from the game tables: 30 hits of 34.7% ATK + 12,645. Books give skill power. mod/base/books are the sheet's form, legacy only.
     skill: { name: 'Laudia S3 Dance of the Desert', ratio: 10.41, flat: 379350, mod: 10.41, base: 377408, books: 2.5 },
-    hit: { type: 'skill', crit: true, ignoresDef: false, stacks: 1, skillPower: 0, bookPower: .5, skillPowerFlat: 0 },
-    target: { atkLv: 80, defLv: 80, defBuff: 0, pctPen: 0, weakness: 0, tough: 0, critTaken: 0, dmgRed: 0, race: '' },
+    hit: { type: 'skill', crit: true, critAvg: 0, critStat: 0, ignoresDef: false, stacks: 1, skillPower: 0, bookPower: .5, skillPowerFlat: 0 },
+    target: { atkLv: 80, defLv: 80, defBuff: 0, pctPen: 0, weakness: 0, tough: 0, critTaken: 0, critRes: 0, dmgRed: 0, race: '' },
     atk: { base: 24688, uw: 140520, sw: 190422, wRune: .75, a1Line: .32, a1Ench: .04, a1Rune: .11, a2Line: .32, a2Ench: .04, a2Rune: .11,
       ut1: .14, ut2: .14, ut3: .14, ut4: .14, accAtk: 46659, accLine: .32, accEnch: .08, orbLine: .32, orbEnch: .04 },
     crit: { base: .3, wRune: 0, a1Line: 0, a1Ench: .04, a1Rune: 0, a2Line: 0, a2Ench: .04, a2Rune: 0,
@@ -114,6 +114,12 @@
   const soften = m => m >= -.5 ? m : (-1000 + 1e9 / (2 * (m * 1000) ** 2 - 1000 * (m * 1000) + 1e6)) / 1000;
   const atkOf = (petAtk, pct, flat) => fl(petAtk * Math.max(1 + soften(pct), 0)) + flat;
   const penCap = x => Math.min(penCurve(Math.max(x, 0)), .9);
+  // Crit chance (StatController.GiveDamage, faber's decode): Curve(Crit) − Curve(target Crit Resistance), 0–100%. Curves from
+  // StatAttenuationTable, in tenths of a percent: Crit (StatType 5) linear to 150%, then x/2 + 75% to 175% at 200%, then
+  // 200% − 200%·10⁶/(x² + 1500x + 10⁶); Crit Resistance (StatType 15) linear to 50%, then x/2 + 25%, then 100% − 100%·10⁶/(3x² + 10⁶).
+  const critCurve = x => x <= 1500 ? x : x <= 2000 ? x / 2 + 750 : 2000 - 2000 * 1e6 / (x * x + 1500 * x + 1e6);
+  const critResCurve = x => x <= 500 ? x : x <= 1000 ? x / 2 + 250 : 1000 - 1000 * 1e6 / (3 * x * x + 1e6);
+  const critChance = (crit, res) => Math.min(Math.max((critCurve(Math.max(crit, 0)) - critResCurve(Math.max(res, 0))) / 1000, 0), 1);
 
   // One hit through the pipeline. Every step truncates, as the game's permille integer maths does.
   function hitDamage(p) {
@@ -374,6 +380,11 @@
     Object.assign(r, { steps: h.steps, totalDmg: h.total, raw: h.raw, netDef: h.defPct, finalDef: h.tgtDef, penTotal: h.penPts, pen: h.pen,
       effDef: h.effDef, K: h.K, defMult: h.defMult, reduc: 1 - h.defMult, afterDef: h.total, dmgMult: base.dmg });
     r.noCrit = hitDamage({ ...base, atk: r.totalAtk, cdmg: r.cdmg, crit: false }).total;
+    // Crit chance from the sheet's Crit (without runes) + rune Crit, against the target's Crit Resistance. With "Average by crit
+    // chance" the result is chance × crit + (1 − chance) × non-crit; otherwise Crits Yes/No decides, as before.
+    r.critPts = (+H.critStat || 0) * 1000 + r.runes.crit; r.critChance = critChance(r.critPts, (+G.critRes || 0) * 1000);
+    if (H.crit && H.critAvg && H.type !== 'dot') { r.critHit = r.totalDmg; r.totalDmg = fl(r.critChance * r.totalDmg + (1 - r.critChance) * r.noCrit);
+      r.steps = [...r.steps, ['Average by crit chance', +(r.critChance * 100).toFixed(1) + '%', r.totalDmg]]; }
 
     const P = S.pet, A = S.atk, flatGear = A.base + A.uw + A.sw + A.accAtk;
     // ATK or CDMG: move some gear lines between %ATK and %CDMG. "Alone" counts the hero's own buffs (This hero column,
@@ -407,12 +418,12 @@
 
   // Runehenge (StatCalculator, live client): every rune on the hero's applied rune page adds its stats to the hero's,
   // before the gear options; so rune %ATK joins the gear %ATK pool and rune Crit DMG the gear Crit DMG, as the old
-  // weapon/armor rune lines did, and rune Penetration adds to the sheet's Penetration points. A Rune of Blasphemy rolls one main option value, used for each of its stats.
+  // weapon/armor rune lines did; rune Penetration adds to the sheet's Penetration points and rune Crit to the sheet's Crit. A Rune of Blasphemy rolls one main option value, used for each of its stats.
   // Units (runes.js): %-stats in tenths of a percent (250 = +25%), the rest in stat points. A rune in a slot it does
   // not fit counts nothing and is reported in bad.
   const runeIndex = new WeakMap();
   function runeTotals(rh, data) {
-    const t = { stats: {}, atk: 0, cdmg: 0, pen: 0, used: [], bad: [] };
+    const t = { stats: {}, atk: 0, cdmg: 0, pen: 0, crit: 0, used: [], bad: [] };
     if (!data || !rh) return t;
     let byId = runeIndex.get(data); if (!byId) runeIndex.set(data, byId = new Map(data.runes.map(x => [x.id, x])));
     rh.id.forEach((id, i) => { const x = byId.get(+id); if (!x) return;
@@ -420,7 +431,7 @@
       const st = x.stats || Object.fromEntries(Object.entries(x.roll).map(([k, [lo, hi]]) => [k, Math.min(hi, Math.max(lo, Math.round((+rh.roll[i] || 0) * (data.pct.includes(k) ? 10 : 1)) || hi))]));
       for (const k in st) t.stats[k] = (t.stats[k] || 0) + st[k];
       t.used.push({ slot: i, rune: x, stats: st }); });
-    t.atk = (t.stats.AddAttackR || 0) / 1000; t.cdmg = (t.stats.CriticalPower || 0) / 1000; t.pen = t.stats.PiercePower || 0;  // pen in points, like the sheet's
+    t.atk = (t.stats.AddAttackR || 0) / 1000; t.cdmg = (t.stats.CriticalPower || 0) / 1000; t.pen = t.stats.PiercePower || 0; t.crit = t.stats.CriticalChance || 0;  // pen in points, crit in tenths of a percent
     return t;
   }
 
@@ -662,6 +673,6 @@
     return sets.map(x => ({ ...x, gain: times.map(t => tmScore(S, r, x.counts, t) - 1) }));
   }
 
-  const api = { runeTotals, RAIDER_DMG, XFER, transfer, compute, defaults, sheetExample, stackInfo, scaleMod, hitDamage, heroSkill, gearPart, partHits, raceOK, modTotals, stackCap, defK, soften, FORMULA, TEAM_COLS, TEAM_ROWS, AA_BUFFS, LAVRIL_OPTS, GALG_TIMES, GALG_MIXES, BOSSES, QUIRKS, TM_LINES, tmScore, tmRank, tmSetup, tmCurve, penCurve, shredCurve, aspdCurve };
+  const api = { runeTotals, RAIDER_DMG, XFER, transfer, compute, defaults, sheetExample, stackInfo, scaleMod, hitDamage, heroSkill, gearPart, partHits, raceOK, modTotals, stackCap, defK, soften, FORMULA, TEAM_COLS, TEAM_ROWS, AA_BUFFS, LAVRIL_OPTS, GALG_TIMES, GALG_MIXES, BOSSES, QUIRKS, TM_LINES, tmScore, tmRank, tmSetup, tmCurve, penCurve, critCurve, critResCurve, critChance, shredCurve, aspdCurve };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.KR = api;
 })(this);

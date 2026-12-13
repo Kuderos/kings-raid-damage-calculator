@@ -92,13 +92,13 @@ Runes of Blasphemy, Velkazar runes, legendary runes and the lower grades. A Rune
 rolls its main option (ATK 25–30%, Crit DMG 50–60%, Penetration 250–300 …): type the roll the
 game shows.
 
-- Rune **ATK** adds to Gear %ATK, rune **Crit DMG** to Hero CDMG and rune **Penetration** to
-  the pen points. In the game's stat code (`StatCalculator`) every rune on the hero's applied
+- Rune **ATK** adds to Gear %ATK, rune **Crit DMG** to Hero CDMG, rune **Penetration** to
+  the pen points and rune **Crit** to the crit chance. In the game's stat code (`StatCalculator`) every rune on the hero's applied
   rune page adds its stats to the hero's, before the gear options, as the old gear runes did.
-- "Penetration on sheet, without runes" (DEF card) is the rest of the hero's Penetration. A
-  number copied from the hero's stat page already has the runes in it: take their share off, or
-  it counts twice.
-- Crit and the other stats are listed, not counted.
+- "Penetration on sheet, without runes" (DEF card) and "Crit on sheet, without runes" (Hero
+  CDMG card) are the rest of the hero's stat. A number copied from the hero's stat page already
+  has the runes in it: take their share off, or it counts twice.
+- The other stats are listed, not counted.
 - A Rune of Blasphemy's **Additional Skill** depends on the hero's class (Knight/Warrior,
   Assassin/Mechanic/Archer, Wizard/Priest). The card lists the ones for the picked hero, with the
   roll range; they are not counted.
@@ -114,12 +114,33 @@ Additional Skill texts and numbers match the in-game tooltips.
 
 **Open questions**
 
-- Which stats the game shows as a percent. ATK, DEF, HP, Crit DMG and mana recovery are shown as
-  tenths of a percent (250 = +25%) and the rest as points; ATK and Penetration are confirmed by
-  the in-game screen, the others (Crit, ACC, Lifesteal, …) are not. The game's `StatType` enum
-  flags Penetration as a percent although the screen shows it as points, so that flag is not the
-  display rule.
+- Which stats the game shows as a percent. ATK, DEF, HP, Crit, Crit DMG and mana recovery are
+  shown as tenths of a percent (250 = +25%) and the rest as points. ATK and Penetration are
+  confirmed by the in-game screen and Crit by the client (`StatUtility.IsPercentageStat`); the
+  others (ACC, Lifesteal, …) are not. The game's `StatType` enum flags Penetration as a percent
+  although the screen shows it as points, so that flag is not the display rule.
 - The rolled Additional Skill value is not entered: the card shows the range.
+
+## Crit chance
+
+The Hero CDMG card has **Crit on sheet, without runes**, and the DEF card **Target Crit
+Resistance**. The result shows the crit chance, as the game rolls it (`StatController.GiveDamage`,
+faber's decode):
+
+```text
+Chance = clamp(Curve(Crit) − Curve(Crit Resistance), 0, 100%)
+```
+
+with the curves from the game's `StatAttenuationTable`: Crit is linear to 150%, 175% at 200%,
+capped at 200%; Crit Resistance is linear to 50%, 75% at 100%, capped at 100%. **Crits** Yes/No
+still decides a single hit. Set **Average by crit chance** to Yes for chance × crit + (1 − chance)
+× non-crit.
+
+Open questions: skill effects that add Crit chance to one hit (`OperationFieldType.CriticalChance`)
+and team Crit buffs are not counted; the bosses' own Crit Resistance is not read from the tables
+yet (enter it by hand); the game also keeps a running "accumulated dodge" adjustment on the roll
+(`GetAccumulatedDodgeRatio`), which the average ignores; the TM lines tab still counts a crit on
+every hit when Crits is Yes.
 
 ## How damage works
 

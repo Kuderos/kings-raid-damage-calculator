@@ -330,12 +330,12 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
 <div class="toast" id="toast" role="status"></div>
 
 <!-- ?v= makes browsers fetch new scripts after an update (GitHub Pages caches them 10 min): change it whenever a .js file changes -->
-<script src="heroes.js?v=2026-12-14b"></script>
-<script src="icons/index.js?v=2026-12-14b"></script>
-<script src="bosses.js?v=2026-12-14b"></script>
-<script src="runes.js?v=2026-12-14b"></script>
-<script src="engine.js?v=2026-12-14b"></script>
-<script src="ocr/read.js?v=2026-12-14b"></script>
+<script src="heroes.js?v=2026-12-14c"></script>
+<script src="icons/index.js?v=2026-12-14c"></script>
+<script src="bosses.js?v=2026-12-14c"></script>
+<script src="runes.js?v=2026-12-14c"></script>
+<script src="engine.js?v=2026-12-14c"></script>
+<script src="ocr/read.js?v=2026-12-14c"></script>
 <script>
 {
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -605,7 +605,7 @@ function runeCard() {
   }).join('');
   const typed = ['atk', 'crit'].some(c => ['wRune', 'a1Rune', 'a2Rune'].some(k => +S[c][k]));
   return card('Runehenge', `<div class="rh">${slots}</div><div class="out" id="oRune"></div><ul class="note flags" id="rhWarn"></ul>`
-    + `<p class="note">Rune ATK adds to Gear %ATK, rune Crit DMG to Hero CDMG and rune Penetration to the pen points, as in the game, where runes add to the hero's stats before the gear options. If you copy Penetration from the hero's stat page, take the runes' share off “Penetration on sheet, without runes”, or it counts twice. Crit and the other stats are listed but not counted. Additional Skills are listed for this hero's class and not counted.</p>`
+    + `<p class="note">Rune ATK adds to Gear %ATK, rune Crit DMG to Hero CDMG, rune Penetration to the pen points and rune Crit to the crit chance, as in the game, where runes add to the hero's stats before the gear options. If you copy Penetration or Crit from the hero's stat page, take the runes' share off the “… without runes” field, or it counts twice. The other stats are listed but not counted. Additional Skills are listed for this hero's class and not counted.</p>`
     + `<details ${typed ? 'open' : ''} style="margin-top:10px"><summary class="lbl">Typed rune values (older saves, screenshot reader)</summary>`
     + flds(f('atk.wRune', 'Rune %ATK, weapon', 'pct'), f('atk.a1Rune', 'Rune %ATK, armor 1', 'pct'), f('atk.a2Rune', 'Rune %ATK, armor 2', 'pct'),
         f('crit.wRune', 'Rune CDMG, weapon', 'pct'), f('crit.a1Rune', 'Rune CDMG, armor 1', 'pct'), f('crit.a2Rune', 'Rune CDMG, armor 2', 'pct'))
@@ -613,7 +613,7 @@ function runeCard() {
 }
 function runeOut() {
   const o = $('#oRune'); if (!o || !R.runes) return; const T = R.runes, cls = heroClass();
-  o.innerHTML = T.used.length ? outs(Object.entries(T.stats).map(([k, v]) => [RUNE_STAT[k] || k, '+' + runeVal(k, v), k === 'AddAttackR' || k === 'CriticalPower' || k === 'PiercePower'])) : '<div>No rune in any slot.</div>';
+  o.innerHTML = T.used.length ? outs(Object.entries(T.stats).map(([k, v]) => [RUNE_STAT[k] || k, '+' + runeVal(k, v), ['AddAttackR', 'CriticalPower', 'PiercePower', 'CriticalChance'].includes(k)])) : '<div>No rune in any slot.</div>';
   const sk = T.used.filter(u => u.rune.kind === 'blasphemy').flatMap(u => u.rune.skills.filter(([g]) => !cls || g.includes(cls)).map(([g, t]) => `<li><b>${RD.slots[u.slot]}</b>${cls ? '' : ` (${g.join('/')})`}: ${esc(t)}</li>`));
   const W = [];
   if (T.bad.length) W.push(`${T.bad.map(i => RD.slots[i]).join(', ')}: that rune does not fit this slot, so it counts nothing.`);
@@ -625,7 +625,7 @@ function buildDamage() {
   const T = KR.TEAM_COLS, cols = teamCols(), team = `<div class="scroll"><table class="team"><thead><tr><th></th>${cols.map(i => `<th>${T[i]}</th>`).join('')}<th>Total</th></tr></thead><tbody>${KR.TEAM_ROWS.map(([k, l, kind]) => `<tr><td>${l}</td>${cols.map(i => `<td>${f(`team.${k}.${i}`, '', kind).replace(/<label class="fld">|<\/label>/g, '')}</td>`).join('')}<td class="num ttot" id="tt-${k}"></td></tr>`).join('')}</tbody></table></div>`
     + `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px"><button data-allies>${cols.includes(4) ? 'Hide allies 4–7' : 'Show allies 4–7 (8-hero World Boss team)'}</button><button data-example>Load Rezin’s sheet example</button></div><ul class="note flags" id="teamWarn"></ul>`;
   $('#dmgIn').innerHTML =
-    card('Skill', pickCard() + `<h3>This hit</h3>` + flds(opt('hit.type', 'Hit type', [['skill', 'Skill'], ['aa', 'Normal attack'], ['dot', 'DoT tick']]), yn('hit.crit', 'Crits'), yn('hit.ignoresDef', 'Ignores DEF'), f('hit.stacks', 'Copies (× the whole hit)'))
+    card('Skill', pickCard() + `<h3>This hit</h3>` + flds(opt('hit.type', 'Hit type', [['skill', 'Skill'], ['aa', 'Normal attack'], ['dot', 'DoT tick']]), yn('hit.crit', 'Crits'), yn('hit.critAvg', 'Average by crit chance'), yn('hit.ignoresDef', 'Ignores DEF'), f('hit.stacks', 'Copies (× the whole hit)'))
       + (S.hit.type !== 'aa' && S.aa.some(v => +v) ? `<p class="note">${S.aa.filter(v => +v).length} normal attack buff(s) set. They count on normal attacks here and in the TM tab; set Hit type to Normal attack to change them.</p>` : '')
       + `<details id="fine" ${fineOpen || !HD ? 'open' : ''} style="margin-top:10px"><summary class="lbl">Fine-tune values (soul weapon, transcendence, custom skills)</summary>`
       + flds(`<label class="fld">Skill<input id="i-skill-name" data-p="skill.name" data-k="text" value="${esc(S.skill.name)}"></label>`, f('skill.ratio', 'Skill ratio, % ATK', 'pct'), f('skill.flat', 'Flat damage'),
@@ -635,7 +635,7 @@ function buildDamage() {
   + card('Hero ATK', `<div class="acts"><button id="scanOpen" type="button">Read from screenshot</button><span class="note" style="margin:0">fills this card and Hero CDMG from a gear screenshot</span></div><h3>Weapon</h3>` + flds(...g('atk', [['base', 'Base ATK'], ['uw', 'Unique weapon ATK'], ['sw', 'Soul weapon ATK']]))
       + `<h3>Armor</h3>` + flds(...g('atk', [['a1Line', 'Primary line', 'pct'], ['a1Ench', 'Primary enchant', 'pct'], ['a2Line', 'Secondary line', 'pct'], ['a2Ench', 'Secondary enchant', 'pct']]))
       + `<h3>Unique treasures, accessory, orb</h3>` + flds(...g('atk', [['ut1', 'UT 1', 'pct'], ['ut2', 'UT 2', 'pct'], ['ut3', 'UT 3', 'pct'], ['ut4', 'UT 4', 'pct'], ['accAtk', 'Accessory ATK'], ['accLine', 'Accessory line', 'pct'], ['accEnch', 'Accessory enchant', 'pct'], ['orbLine', 'Orb line', 'pct'], ['orbEnch', 'Orb enchant', 'pct']])), `<div class="out" id="oAtk"></div>`)
-  + card('Hero CDMG', flds(...g('crit', [['base', 'Base CDMG', 'pct'], ['a1Line', 'Primary line', 'pct'], ['a1Ench', 'Primary enchant', 'pct'], ['a2Line', 'Secondary line', 'pct'], ['a2Ench', 'Secondary enchant', 'pct'], ['ut1', 'UT 1', 'pct'], ['ut2', 'UT 2', 'pct'], ['ut3', 'UT 3', 'pct'], ['ut4', 'UT 4', 'pct'], ['accLine', 'Accessory line', 'pct'], ['accEnch', 'Accessory enchant', 'pct'], ['orbLine', 'Orb line', 'pct'], ['orbEnch', 'Orb enchant', 'pct']])))
+  + card('Hero CDMG', flds(f('hit.critStat', 'Crit on sheet, without runes', 'pct'), ...g('crit', [['base', 'Base CDMG', 'pct'], ['a1Line', 'Primary line', 'pct'], ['a1Ench', 'Primary enchant', 'pct'], ['a2Line', 'Secondary line', 'pct'], ['a2Ench', 'Secondary enchant', 'pct'], ['ut1', 'UT 1', 'pct'], ['ut2', 'UT 2', 'pct'], ['ut3', 'UT 3', 'pct'], ['ut4', 'UT 4', 'pct'], ['accLine', 'Accessory line', 'pct'], ['accEnch', 'Accessory enchant', 'pct'], ['orbLine', 'Orb line', 'pct'], ['orbEnch', 'Orb enchant', 'pct']])))
   + runeCard()
   + card('Pet, class and guild', flds(f('pet.atk', 'Pet %ATK', 'pct'), f('pet.flat', 'Pet flat ATK'), f('pet.pen', 'Pet penetration'), f('pet.aspd', 'Pet ATK speed'), f('classAtk', 'Class buff %ATK (max 52%)', 'pct'), f('guildAtk', 'Guild buff %ATK', 'pct'))
       + `<h3>Raider Growth Buff (team level)</h3>` + flds(f('raider.atk', '%ATK (max 8%)', 'pct'), f('raider.flat', 'Flat ATK (max 600)'), f('raider.pen', 'Penetration (max 80)'), f('raider.aspd', 'ATK speed (max 80)'),
@@ -644,7 +644,7 @@ function buildDamage() {
   + card('Team buffs', team, flds(f('bossAmp', 'Other AMP', 'pct')) + `<p class="note">Each column is one hero’s buffs on this hero; leave a cell at 0 (×1 for × rows) if it gives none. Flat ATK, %ATK, %CDMG and AMP add up. Boss and non-hero (×) multiply. %DMG multiplies across heroes and adds within one cell. Ignore DEF counts only on hits that ignore DEF, Continuous DMG only on DoT ticks, Normal AA only on normal attacks.</p>`)
   + card('Target', flds(f('target.atkLv', 'Your level'), f('target.defLv', 'Target level'), f('def.target', 'Target DEF'), f('target.defBuff', 'Target DEF buffs', 'pct'),
       ...S.def.shred.map((_, i) => f('def.shred.' + i, '%DEF shred ' + (i + 1), 'pct')), f('def.flat', 'Flat DEF shred'), f('def.pen', 'Penetration on sheet, without runes'), f('target.pctPen', '%Pen (share of target DEF)', 'pct'),
-      f('target.weakness', 'Target weakness', 'pct'), f('target.tough', 'Target tough', 'pct'), f('target.critTaken', 'Target CDMG taken', 'pct'), f('target.dmgRed', 'Target DMG reduction (Def Power)', 'pct'), opt('target.race', 'Target race', [['', 'Other'], ['Dragon', 'Dragon'], ['Draconian', 'Draconian']])),
+      f('target.weakness', 'Target weakness', 'pct'), f('target.tough', 'Target tough', 'pct'), f('target.critTaken', 'Target CDMG taken', 'pct'), f('target.critRes', 'Target Crit Resistance', 'pct'), f('target.dmgRed', 'Target DMG reduction (Def Power)', 'pct'), opt('target.race', 'Target race', [['', 'Other'], ['Dragon', 'Dragon'], ['Draconian', 'Draconian']])),
     `<div class="chips">${KR.BOSSES.flatMap(b => b[2]).map(([n, def, red, w], i) => `<button data-boss="${i}" ${red < 0 ? 'title="DMG taken from Rezin’s v1.3 sheet (entered as negative DMG reduction). The game files have no such value: see Open questions."' : ''}>${n}: DEF ${def.toLocaleString('en-US')}${red < 0 ? ', takes +' + pc(-red, 0) + ' DMG (sheet)' : red ? ', DMG red. ' + pc(red, 0) : ''}${w ? ', weakness +' + pc(w, 0) : ''}</button>`).join('')}</div><p class="note">Raids, Challenge Raid, Shakmeh and more: pick one on the <a href="#bosses">Bosses</a> tab.</p><div class="out" id="oDef"></div>`)
   + (S.hit.type === 'aa' ? card('Normal attack buffs', flds(...KR.AA_BUFFS.map(([n, o], i) => sel('aa.' + i, n, o)))) : '')
   + card('Attack speed', flds(f('aspd.sheet', 'ATK speed on sheet'), ...S.aspd.buffs.map((_, i) => f('aspd.buffs.' + i, 'ATK speed buff ' + (i + 1)))), `<div class="out" id="oSpd"></div><p class="note">Pet and Raider Growth ATK speed add to the sheet value before battle; skill buffs are a % of that total (1000 = ×1.0): (sheet + pet + Raider Growth) × (1 + buffs).</p>`)
@@ -689,7 +689,7 @@ function render() {
   $('#rTotal').textContent = fmt(R.totalDmg); $('#rTotal').title = full(R.totalDmg);
   $('#rAfter').textContent = S.hit.crit ? fmt(R.noCrit) : '';
   $('#rAfterL').textContent = S.hit.crit ? 'without a crit:' : 'not a crit';
-  $('#rKv').innerHTML = [['Total ATK', fmt(R.totalAtk)], ['%CDMG', pc(R.cdmg)], ['AMP', pc(R.amp)], ['Damage kept after DEF', pc(R.defMult, 1)]].map(([l, v]) => `<div class="lbl">${l}<b style="color:var(--ink)">${v}</b></div>`).join('');
+  $('#rKv').innerHTML = [['Total ATK', fmt(R.totalAtk)], ['%CDMG', pc(R.cdmg)], ['Crit chance', pc(R.critChance, 1)], ['AMP', pc(R.amp)], ['Damage kept after DEF', pc(R.defMult, 1)]].map(([l, v]) => `<div class="lbl">${l}<b style="color:var(--ink)">${v}</b></div>`).join('');
   const top = Math.log10(Math.max(R.totalDmg, 10)), rows = [['Total ATK', '', R.totalAtk], ...R.steps].map(([l, m, v]) => [l + (m ? ' ' + m : ''), m, v]);
   $('#ladder').innerHTML = rows.map(([l, m, v]) => `<div class="lad"><span>${l}</span><span title="${full(v)}">${fmt(v)}</span><div class="bar"><i style="width:${Math.max(2, Math.log10(Math.max(v, 1)) / top * 100).toFixed(1)}%"></i></div></div>`).join('');
   runeOut();
