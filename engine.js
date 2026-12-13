@@ -60,7 +60,7 @@
       ut1: .28, ut2: .28, ut3: 0, ut4: 0, accLine: 0, accEnch: 0, orbLine: 0, orbEnch: 0 },
     pet: { id: 0, star: 5, atk: .125, flat: 1200, pen: 95, aspd: 0 },  // id: the avatar pet (pets.js), 0 = the typed values
     classAtk: .24, guildAtk: .1, bossAmp: 0,
-    raider: { on: 1, atk: .125, flat: 1200, pen: 95, aspd: 95, content: '' },  // Raider Growth Buff, every option at max (see RAIDER_DMG); content: what you fight, for content-only DMG
+    raider: { atk: .125, flat: 1200, pen: 95, aspd: 95, content: '' },  // Raider Growth Buff, every option at max (see RAIDER_DMG); content: what you fight, for content-only DMG
     team: {
       flat: [75000, 1595899, 0, 170976, 7322345, 3763671, 75000, 0, 0, 0],
       atk: [1.05, .8, .25, .15, .5, .4, .8, .45, 1.55, .2],
@@ -350,9 +350,8 @@
   // +95 and ATK Spd +95 (5 each), as the game's "Total Applied Buffs" popup shows (checked in game 2026-12-14), and "DMG
   // dealt" (ModAttackPower, counted as AMP) +3.5% in each kind of content (one node each; each World Boss its own), Guild
   // Conquest +1.5%. Not counted: the Arena-only ATK +8% nodes. The fields hold the popup's totals.
-  // Open question: no decoded battle setup adds these. The client sums only the avatar pet's extra stats
-  // (CampaignContext.GetMyBuffStatInfo), the SPRK server sends the avatar pet's for Guild Conquest and none for Eclipse; the
-  // team-level list is read only by its popup. raider.on (default on) decides whether they count.
+  // The game's text: "The option effect will be applied instantly upon unlock". A node counts everywhere unless its text
+  // names a content (the DMG dealt and Arena nodes).
   const RAIDER_DMG = { tm: .035, dragon: .035, field: .035, shakmeh: .035, eclipse: .035, wb1: .035, wb2: .035, wb3: .035, wb: .035, guild: .015 };  // wb: older saves
 
   // The avatar pet (Lil' Raider): one option from pets.js at the pet's star (only Legendary values grow with stars).
@@ -377,8 +376,8 @@
     const r = computeSheet(S, opt);
     if (opt.legacy) return r;
     r.pet = Pt;
-    const on = Ra.on == null || +Ra.on ? 1 : 0, raAmp = on * (RAIDER_DMG[Ra.content] || 0);
-    r.raider = { on, atk: on * (+Ra.atk || 0), flat: on * (+Ra.flat || 0), pen: on * (+Ra.pen || 0), aspd: on * (+Ra.aspd || 0), amp: raAmp };
+    const raAmp = RAIDER_DMG[Ra.content] || 0;
+    r.raider = { atk: +Ra.atk || 0, flat: +Ra.flat || 0, pen: +Ra.pen || 0, aspd: +Ra.aspd || 0, amp: raAmp };
     // ATK speed (StatController, faber's decode): pet and Raider Growth are ModAttackSpeed, a flat add to the stat before battle;
     // skill buffs are ModAttackSpeedR, a % of that: (sheet + pet + raider) x (1 + buffs). The legacy sheet multiplied the pet in.
     r.aspdTotal = (S.aspd.sheet + S.pet.aspd + r.raider.aspd) * (1 + r.aspdBuffs); r.aspd = aspdCurve(r.aspdTotal);

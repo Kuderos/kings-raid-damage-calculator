@@ -330,13 +330,13 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
 <div class="toast" id="toast" role="status"></div>
 
 <!-- ?v= makes browsers fetch new scripts after an update (GitHub Pages caches them 10 min): change it whenever a .js file changes -->
-<script src="heroes.js?v=2026-12-14g"></script>
-<script src="icons/index.js?v=2026-12-14g"></script>
-<script src="bosses.js?v=2026-12-14g"></script>
-<script src="runes.js?v=2026-12-14g"></script>
-<script src="pets.js?v=2026-12-14g"></script>
-<script src="engine.js?v=2026-12-14g"></script>
-<script src="ocr/read.js?v=2026-12-14g"></script>
+<script src="heroes.js?v=2026-12-14h"></script>
+<script src="icons/index.js?v=2026-12-14h"></script>
+<script src="bosses.js?v=2026-12-14h"></script>
+<script src="runes.js?v=2026-12-14h"></script>
+<script src="pets.js?v=2026-12-14h"></script>
+<script src="engine.js?v=2026-12-14h"></script>
+<script src="ocr/read.js?v=2026-12-14h"></script>
 <script>
 {
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -666,8 +666,8 @@ function buildDamage() {
   + card('Hero CDMG', flds(f('hit.critStat', 'Crit on sheet, without runes', 'pct'), ...g('crit', [['base', 'Base CDMG', 'pct'], ['a1Line', 'Primary line', 'pct'], ['a1Ench', 'Primary enchant', 'pct'], ['a2Line', 'Secondary line', 'pct'], ['a2Ench', 'Secondary enchant', 'pct'], ['ut1', 'UT 1', 'pct'], ['ut2', 'UT 2', 'pct'], ['ut3', 'UT 3', 'pct'], ['ut4', 'UT 4', 'pct'], ['accLine', 'Accessory line', 'pct'], ['accEnch', 'Accessory enchant', 'pct'], ['orbLine', 'Orb line', 'pct'], ['orbEnch', 'Orb enchant', 'pct']])))
   + runeCard()
   + card('Pet, Raider Growth, class and guild', petCard()
-      + `<h3>Raider Growth Buff (team level)</h3>` + flds(yn('raider.on', 'Count Raider Growth'), f('raider.atk', '%ATK (max 12.5%)', 'pct'), f('raider.flat', 'Flat ATK (max 1,200)'), f('raider.pen', 'Penetration (max 95)'), f('raider.aspd', 'ATK speed (max 95)'))
-      + '<p class="note">Copy these from the game’s Raider Growth “Total Applied Buffs” popup; the max is team level 200 with every node reinforced (they start at 2.7%, 280, 20 and 20 when only unlocked). The DMG dealt node of the content picked above counts as AMP: +3.5% (+1.5% in Guild Conquest) when fully reinforced. Picking a boss on the Bosses tab sets the content. <b>Open question:</b> no decoded battle code adds Raider Growth to a hero’s stats (only the avatar pet’s), so “Count Raider Growth” lets you leave it out.</p>'
+      + `<h3>Raider Growth Buff (team level)</h3>` + flds(f('raider.atk', '%ATK (max 12.5%)', 'pct'), f('raider.flat', 'Flat ATK (max 1,200)'), f('raider.pen', 'Penetration (max 95)'), f('raider.aspd', 'ATK speed (max 95)'))
+      + '<p class="note">Copy these from the game’s Raider Growth “Total Applied Buffs” popup; the max is team level 200 with every node reinforced (they start at 2.7%, 280, 20 and 20 when only unlocked). The DMG dealt node of the content picked above counts as AMP: +3.5% (+1.5% in Guild Conquest) when fully reinforced. Picking a boss on the Bosses tab sets the content. As the game says, a node applies as soon as it unlocks, everywhere unless its text names a content.</p>'
       + `<h3>Class and guild</h3>` + flds(f('classAtk', 'Class buff %ATK (max 52%)', 'pct'), f('guildAtk', 'Guild buff %ATK (max 10%)', 'pct')))
   + card('Team buffs', team, flds(f('bossAmp', 'Other AMP', 'pct')) + `<p class="note">Each column is one hero’s buffs on this hero; leave a cell at 0 (×1 for × rows) if it gives none. Flat ATK, %ATK, %CDMG and AMP add up. Boss and non-hero (×) multiply. %DMG multiplies across heroes and adds within one cell. Ignore DEF counts only on hits that ignore DEF, Continuous DMG only on DoT ticks, Normal AA only on normal attacks.</p>`)
   + card('Target', flds(f('target.atkLv', 'Your level'), f('target.defLv', 'Target level'), f('def.target', 'Target DEF'), f('target.defBuff', 'Target DEF buffs', 'pct'),
