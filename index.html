@@ -100,6 +100,8 @@ table.xfer td,table.xfer th{white-space:normal;text-align:left;vertical-align:to
 ul.ex{margin:6px 0 4px;padding-left:18px;font-size:14px;color:var(--mute)}ul.ex li{margin:3px 0}ul.ex b{color:var(--ink)}
 h2.withface{display:flex;align-items:center;gap:10px}.hface{width:36px;height:36px;border-radius:8px;flex:none;border:1px solid var(--line);background:var(--field)}
 .flags { margin: 8px 0 0; padding-left: 18px; } .flags li { margin: 2px 0; }
+.rh{display:grid;grid-template-columns:minmax(0,1fr) 130px;gap:8px 12px;align-items:end}.rh select{width:100%}
+.rhs{margin:8px 0 0;padding-left:18px;font-size:13px}.rhs li{margin:4px 0}
 .pickhead{display:grid;grid-template-columns:150px minmax(0,1fr);gap:14px;align-items:start}
 .pfull{width:100%;max-height:260px;object-fit:contain;filter:drop-shadow(0 6px 10px rgba(0,0,0,.35))}
 .hgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(66px,1fr));gap:6px;margin-top:8px}
@@ -210,7 +212,7 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
 
   <div class="steps">
     <div class="card step"><span class="sn">1</span><div><h3>ATK</h3>
-      <p>Three layers, each multiplying the one before:</p><ol class="q"><li><b>Sheet ATK:</b> hero, gear, UW, soul weapon and runes, with their %ATK lines.</li><li><b>Pet:</b> × (1 + pet %ATK) + pet flat ATK.</li><li><b>Battle buffs:</b> × (1 + all %ATK buffs and debuffs added together) + flat ATK buffs.</li></ol><p class="note">Inside the battle layer, +40% and −30% make +10%, not 1.4 × 0.7. A net debuff past −50% is softened (see below).</p></div></div>
+      <p>Three layers, each multiplying the one before:</p><ol class="q"><li><b>Sheet ATK:</b> hero, gear, UW, soul weapon and Runehenge runes, with their %ATK lines.</li><li><b>Pet:</b> × (1 + pet %ATK) + pet flat ATK.</li><li><b>Battle buffs:</b> × (1 + all %ATK buffs and debuffs added together) + flat ATK buffs.</li></ol><p class="note">Inside the battle layer, +40% and −30% make +10%, not 1.4 × 0.7. A net debuff past −50% is softened (see below).</p></div></div>
     <div class="card step"><span class="sn">2</span><div><h3>Raw amount</h3>
       <p>ATK × the skill's % + its flat damage. Skill books, perks, transcendence and UW changes all edit the skill's % directly.</p></div></div>
     <div class="card step"><span class="sn">3</span><div><h3>DEF and penetration</h3>
@@ -328,11 +330,12 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
 <div class="toast" id="toast" role="status"></div>
 
 <!-- ?v= makes browsers fetch new scripts after an update (GitHub Pages caches them 10 min): change it whenever a .js file changes -->
-<script src="heroes.js?v=2026-12-13d"></script>
-<script src="icons/index.js?v=2026-12-13d"></script>
-<script src="bosses.js?v=2026-12-13d"></script>
-<script src="engine.js?v=2026-12-13d"></script>
-<script src="ocr/read.js?v=2026-12-13d"></script>
+<script src="heroes.js?v=2026-12-14a"></script>
+<script src="icons/index.js?v=2026-12-14a"></script>
+<script src="bosses.js?v=2026-12-14a"></script>
+<script src="runes.js?v=2026-12-14a"></script>
+<script src="engine.js?v=2026-12-14a"></script>
+<script src="ocr/read.js?v=2026-12-14a"></script>
 <script>
 {
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -576,6 +579,47 @@ function teamExtras() {
   if (R.mods && S.team.atk[0] && R.mods.atk) W.push(`"This hero (extra)" has +${pc(S.team.atk[0], 0)} ATK and Hero modifiers counts +${pc(R.mods.atk, 0)}: make sure they aren’t the same buffs, or they count twice.`);
   const w = $('#teamWarn'); if (w) w.innerHTML = W.map(x => `<li>${esc(x)}</li>`).join('');
 }
+/* Runehenge: 5 rune slots, totals from the game's rune tables (runes.js, see tools/extract_runes.py) */
+const RD = window.KR_RUNES;
+const RUNE_SLOT = ['Doh (weapon)', 'Laz (weapon)', 'Geb (weapon)', 'Oth (armor)', 'Ans (secondary gear)'];
+const RUNE_KIND = [['blasphemy', 'Rune of Blasphemy'], ['velkazar', 'Velkazar'], ['legend', 'Legendary'], ['', 'Other grades']];
+const RUNE_STAT = { AddAttackR: 'ATK', CriticalPower: 'Crit DMG', CriticalChance: 'Crit', PiercePower: 'Penetration', HitChance: 'ACC', AttackSpeed: 'ATK Spd',
+  AddMaxHpR: 'HP', AddDefenseR: 'DEF', 'P:AddDefenseR': 'P.DEF', 'M:AddDefenseR': 'M.DEF', Toughness: 'Tough', 'P:Toughness': 'P.Tough', 'M:Toughness': 'M.Tough',
+  DodgeChance: 'Dodge', 'P:DodgeChance': 'P.Dodge', 'M:DodgeChance': 'M.Dodge', BlockChance: 'Block', 'P:BlockChance': 'P.Block', 'M:BlockChance': 'M.Block',
+  'P:BlockPower': 'P.Block DEF', 'M:BlockPower': 'M.Block DEF', CriticalDodgeChance: 'Crit Resist', HpStealPower: 'Lifesteal', AntiCcChance: 'CC Resist',
+  HitCcChance: 'CC ACC', RecoverPower: 'Recovery', AddMpOnAttackR: 'Mana on attack', AddMpOnDamageR: 'Mana on hit taken', AddMpOnTimeR: 'Mana per sec' };
+const runePct = k => RD.pct.includes(k);
+const runeVal = (k, v) => runePct(k) ? +(v / 10).toFixed(1) + '%' : full(v);
+const runeStats = st => Object.entries(st).map(([k, v]) => `${RUNE_STAT[k] || k} +${Array.isArray(v) ? runeVal(k, v[0]).replace('%', '') + '–' + runeVal(k, v[1]) : runeVal(k, v)}`).join(', ');
+const runeLabel = x => x.name.replace(/^Rune of (the )?/, '').replace(/ [–-] (Doh|Laz|Geb|Oth|Ans)$/, '') + ' · ' + runeStats(x.stats || x.roll);
+const heroClass = () => HD && (HD.heroes.find(x => x.name === S.pick.hero) || {}).class;
+function runeCard() {
+  if (!RD) return '';
+  const slots = RD.slots.map((_, i) => {
+    const cur = +S.rh.id[i], x = RD.runes.find(r => r.id === cur), fit = RD.runes.filter(r => r.slots.includes(i + 1));
+    const groups = RUNE_KIND.map(([k, l]) => { const rs = fit.filter(r => r.kind === k); return rs.length ? `<optgroup label="${l}">${rs.map(r => `<option value="${r.id}" ${r.id === cur ? 'selected' : ''}>${esc(runeLabel(r))}</option>`).join('')}</optgroup>` : ''; }).join('');
+    const pick = `<label class="fld">${RUNE_SLOT[i]}<select id="i-rh-id-${i}" data-p="rh.id.${i}" data-k="str"><option value="0">Empty</option>${groups}</select></label>`;
+    if (!x || x.kind !== 'blasphemy') return pick + '<span></span>';
+    const [k, [lo, hi]] = Object.entries(x.roll)[0], pct = runePct(k), u = pct ? 10 : 1, shown = +S.rh.roll[i] || hi / u;
+    return pick + `<label class="fld">${RUNE_STAT[k] || k} roll (${lo / u}–${hi / u})<span class="u" ${pct ? 'data-unit="%"' : ''}><input id="i-rh-roll-${i}" data-p="rh.roll.${i}" data-k="num" inputmode="decimal" value="${esc(shown)}"></span></label>`;
+  }).join('');
+  const typed = ['atk', 'crit'].some(c => ['wRune', 'a1Rune', 'a2Rune'].some(k => +S[c][k]));
+  return card('Runehenge', `<div class="rh">${slots}</div><div class="out" id="oRune"></div><ul class="note flags" id="rhWarn"></ul>`
+    + `<p class="note">Rune ATK adds to Gear %ATK and rune Crit DMG to Hero CDMG, as in the game, where runes add to the hero's stats before the gear options. Penetration, Crit and the other stats are listed but not counted: copy Penetration from the hero's stat page into “Penetration on sheet”. Additional Skills are listed for this hero's class and not counted.</p>`
+    + `<details ${typed ? 'open' : ''} style="margin-top:10px"><summary class="lbl">Typed rune values (older saves, screenshot reader)</summary>`
+    + flds(f('atk.wRune', 'Rune %ATK, weapon', 'pct'), f('atk.a1Rune', 'Rune %ATK, armor 1', 'pct'), f('atk.a2Rune', 'Rune %ATK, armor 2', 'pct'),
+        f('crit.wRune', 'Rune CDMG, weapon', 'pct'), f('crit.a1Rune', 'Rune CDMG, armor 1', 'pct'), f('crit.a2Rune', 'Rune CDMG, armor 2', 'pct'))
+    + `<p class="note">These add on top of the slots above. They hold rune values from before Runehenge and what the screenshot reader finds on a rune line.</p></details>`);
+}
+function runeOut() {
+  const o = $('#oRune'); if (!o || !R.runes) return; const T = R.runes, cls = heroClass();
+  o.innerHTML = T.used.length ? outs(Object.entries(T.stats).map(([k, v]) => [RUNE_STAT[k] || k, '+' + runeVal(k, v), k === 'AddAttackR' || k === 'CriticalPower'])) : '<div>No rune in any slot.</div>';
+  const sk = T.used.filter(u => u.rune.kind === 'blasphemy').flatMap(u => u.rune.skills.filter(([g]) => !cls || g.includes(cls)).map(([g, t]) => `<li><b>${RD.slots[u.slot]}</b>${cls ? '' : ` (${g.join('/')})`}: ${esc(t)}</li>`));
+  const W = [];
+  if (T.bad.length) W.push(`${T.bad.map(i => RD.slots[i]).join(', ')}: that rune does not fit this slot, so it counts nothing.`);
+  if (['atk', 'crit'].some(c => ['wRune', 'a1Rune', 'a2Rune'].some(k => +S[c][k])) && T.used.length) W.push('Typed rune values are also set and add on top: clear them if they are these same runes.');
+  $('#rhWarn').innerHTML = (sk.length ? `<li>Additional Skills${cls ? ` (${cls})` : ''} (not counted):<ul class="rhs">${sk.join('')}</ul></li>` : '') + W.map(x => `<li>${esc(x)}</li>`).join('');
+}
 function buildDamage() {
   const g = (pfx, rows) => rows.map(([k, l, kind]) => f(pfx + '.' + k, l, kind));
   const T = KR.TEAM_COLS, cols = teamCols(), team = `<div class="scroll"><table class="team"><thead><tr><th></th>${cols.map(i => `<th>${T[i]}</th>`).join('')}<th>Total</th></tr></thead><tbody>${KR.TEAM_ROWS.map(([k, l, kind]) => `<tr><td>${l}</td>${cols.map(i => `<td>${f(`team.${k}.${i}`, '', kind).replace(/<label class="fld">|<\/label>/g, '')}</td>`).join('')}<td class="num ttot" id="tt-${k}"></td></tr>`).join('')}</tbody></table></div>`
@@ -588,10 +632,11 @@ function buildDamage() {
       f('hit.bookPower', 'Skill power from books', 'pct'), ...(S.hit.type === 'aa' ? [] : [f('hit.skillPower', 'Other skill power', 'pct'), f('hit.skillPowerFlat', 'Skill power flat')]))
       + `<p class="note">The picker fills these in; changing a picker field writes over them. Ratio and flat cover all hits. Books are skill-specific power (+10% / +15% / +25% for II / III / IV) and, unlike the Skill power stat, also count on normal attacks.</p></details>`)
   + modsCard()
-  + card('Hero ATK', `<div class="acts"><button id="scanOpen" type="button">Read from screenshot</button><span class="note" style="margin:0">fills this card and Hero CDMG from a gear screenshot</span></div><h3>Weapon</h3>` + flds(...g('atk', [['base', 'Base ATK'], ['uw', 'Unique weapon ATK'], ['sw', 'Soul weapon ATK'], ['wRune', 'Weapon rune', 'pct']]))
-      + `<h3>Armor</h3>` + flds(...g('atk', [['a1Line', 'Primary line', 'pct'], ['a1Ench', 'Primary enchant', 'pct'], ['a1Rune', 'Primary rune', 'pct'], ['a2Line', 'Secondary line', 'pct'], ['a2Ench', 'Secondary enchant', 'pct'], ['a2Rune', 'Secondary rune', 'pct']]))
+  + card('Hero ATK', `<div class="acts"><button id="scanOpen" type="button">Read from screenshot</button><span class="note" style="margin:0">fills this card and Hero CDMG from a gear screenshot</span></div><h3>Weapon</h3>` + flds(...g('atk', [['base', 'Base ATK'], ['uw', 'Unique weapon ATK'], ['sw', 'Soul weapon ATK']]))
+      + `<h3>Armor</h3>` + flds(...g('atk', [['a1Line', 'Primary line', 'pct'], ['a1Ench', 'Primary enchant', 'pct'], ['a2Line', 'Secondary line', 'pct'], ['a2Ench', 'Secondary enchant', 'pct']]))
       + `<h3>Unique treasures, accessory, orb</h3>` + flds(...g('atk', [['ut1', 'UT 1', 'pct'], ['ut2', 'UT 2', 'pct'], ['ut3', 'UT 3', 'pct'], ['ut4', 'UT 4', 'pct'], ['accAtk', 'Accessory ATK'], ['accLine', 'Accessory line', 'pct'], ['accEnch', 'Accessory enchant', 'pct'], ['orbLine', 'Orb line', 'pct'], ['orbEnch', 'Orb enchant', 'pct']])), `<div class="out" id="oAtk"></div>`)
-  + card('Hero CDMG', flds(...g('crit', [['base', 'Base CDMG', 'pct'], ['wRune', 'Weapon rune', 'pct'], ['a1Line', 'Primary line', 'pct'], ['a1Ench', 'Primary enchant', 'pct'], ['a1Rune', 'Primary rune', 'pct'], ['a2Line', 'Secondary line', 'pct'], ['a2Ench', 'Secondary enchant', 'pct'], ['a2Rune', 'Secondary rune', 'pct'], ['ut1', 'UT 1', 'pct'], ['ut2', 'UT 2', 'pct'], ['ut3', 'UT 3', 'pct'], ['ut4', 'UT 4', 'pct'], ['accLine', 'Accessory line', 'pct'], ['accEnch', 'Accessory enchant', 'pct'], ['orbLine', 'Orb line', 'pct'], ['orbEnch', 'Orb enchant', 'pct']])))
+  + card('Hero CDMG', flds(...g('crit', [['base', 'Base CDMG', 'pct'], ['a1Line', 'Primary line', 'pct'], ['a1Ench', 'Primary enchant', 'pct'], ['a2Line', 'Secondary line', 'pct'], ['a2Ench', 'Secondary enchant', 'pct'], ['ut1', 'UT 1', 'pct'], ['ut2', 'UT 2', 'pct'], ['ut3', 'UT 3', 'pct'], ['ut4', 'UT 4', 'pct'], ['accLine', 'Accessory line', 'pct'], ['accEnch', 'Accessory enchant', 'pct'], ['orbLine', 'Orb line', 'pct'], ['orbEnch', 'Orb enchant', 'pct']])))
+  + runeCard()
   + card('Pet, class and guild', flds(f('pet.atk', 'Pet %ATK', 'pct'), f('pet.flat', 'Pet flat ATK'), f('pet.pen', 'Pet penetration'), f('pet.aspd', 'Pet ATK speed'), f('classAtk', 'Class buff %ATK (max 52%)', 'pct'), f('guildAtk', 'Guild buff %ATK', 'pct'))
       + `<h3>Raider Growth Buff (team level)</h3>` + flds(f('raider.atk', '%ATK (max 8%)', 'pct'), f('raider.flat', 'Flat ATK (max 600)'), f('raider.pen', 'Penetration (max 80)'), f('raider.aspd', 'ATK speed (max 80)'),
         opt('raider.content', 'DMG dealt in this content', [['', 'None (other content)'], ['tm', 'Technomagic Kingdom Raids +3.5%'], ['dragon', 'Dragon Raids +3.5%'], ['field', 'Field Raids +3.5%'], ['shakmeh', 'Shakmeh +3.5%'], ['eclipse', 'Eclipse +3.5%'], ['wb', 'World Boss +3.5%'], ['guild', 'Guild Conquest +1.5%']]))
@@ -647,6 +692,7 @@ function render() {
   $('#rKv').innerHTML = [['Total ATK', fmt(R.totalAtk)], ['%CDMG', pc(R.cdmg)], ['AMP', pc(R.amp)], ['Damage kept after DEF', pc(R.defMult, 1)]].map(([l, v]) => `<div class="lbl">${l}<b style="color:var(--ink)">${v}</b></div>`).join('');
   const top = Math.log10(Math.max(R.totalDmg, 10)), rows = [['Total ATK', '', R.totalAtk], ...R.steps].map(([l, m, v]) => [l + (m ? ' ' + m : ''), m, v]);
   $('#ladder').innerHTML = rows.map(([l, m, v]) => `<div class="lad"><span>${l}</span><span title="${full(v)}">${fmt(v)}</span><div class="bar"><i style="width:${Math.max(2, Math.log10(Math.max(v, 1)) / top * 100).toFixed(1)}%"></i></div></div>`).join('');
+  runeOut();
   $('#oAtk').innerHTML = outs([['Gear %ATK', pc(R.gearAtkPct)], ['Sheet ATK', full(R.sheetAtk)], ['With pet', full(R.petAtk)], ['Team %ATK', pc(R.atkBuffPct)], ['Total ATK', full(R.totalAtk), 1]]);
   $('#oDef').innerHTML = outs([['Net DEF change', pc(R.netDef)], ['Target DEF after shred', full(R.finalDef)], ['Pen points', full(R.penTotal)], ['Pen', pc(R.pen, 1)],
     ['Effective DEF', full(R.effDef)], ['Level constant K', full(R.K)], ['Damage kept', pc(R.defMult, 1), 1]]);
@@ -680,7 +726,7 @@ document.addEventListener('input', e => {
   if (el.dataset?.ws != null) { S.pick.parts = { ...(S.pick.parts || {}), [el.dataset.ws]: el.checked }; save(); render(); return; }
   if (!p) { if (el.id === 'bSearch' || el.id === 'bGroup') buildBosses(); return; }
   const k = el.dataset.k;
-  if (k === 'text' || k === 'str') { set(p, el.value); if (p === 'pick.hero' || p === 'pick.slot') newSkill(p === 'pick.hero'); if (p === 'pick.op') partChanged(); if (p.startsWith('pick.')) applyPick(); if (k === 'str') { snap(); save(); buildDamage(); render(); return; } }
+  if (k === 'text' || k === 'str') { if (p.startsWith('rh.id.')) { set(p, +el.value); S.rh.roll[+p.slice(6)] = 0; } else set(p, el.value); if (p === 'pick.hero' || p === 'pick.slot') newSkill(p === 'pick.hero'); if (p === 'pick.op') partChanged(); if (p.startsWith('pick.')) applyPick(); if (k === 'str') { snap(); save(); buildDamage(); render(); return; } }
   else { const n = parseFloat(String(el.value).replace(',', '.')); if (!isFinite(n)) return; if (!typing) snap(); clearTimeout(typing); typing = setTimeout(() => typing = null, 800); set(p, k === 'pct' ? n / 100 : n); if (p.startsWith('pick.') || /^mods\.(pdef|mdef|hp)$/.test(p)) applyPick(); if (k === 'sel' && /^mods\.[ngk]\./.test(p)) { applyPick(); save(); buildDamage(); render(); return; } }  // a gear star can change the part (UW/UT hits, Chase UT2, Cleo UW)
   save(); render();
 });

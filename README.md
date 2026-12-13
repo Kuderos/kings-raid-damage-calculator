@@ -83,6 +83,42 @@ numbers from an older version of the game: Guild Raid DEF was about 4-5x lower.
 Each monster has a small per-star stat bonus that is not decoded yet, so treat DEF as
 about ±2%. HP and ATK have not been checked against in-game numbers.
 
+## Runehenge
+
+Runes no longer sit on the weapon and armor: each hero has a **Runehenge** with 5 slots, three
+weapon slots (Doh, Laz, Geb), one armor slot (Oth) and one secondary-gear slot (Ans). The
+**Runehenge** card on the Damage tab has a picker per slot with only the runes that fit it:
+Runes of Blasphemy, Velkazar runes, legendary runes and the lower grades. A Rune of Blasphemy
+rolls its main option (ATK 25–30%, Crit DMG 50–60%, Penetration 250–300 …): type the roll the
+game shows.
+
+- Rune **ATK** adds to Gear %ATK and rune **Crit DMG** to Hero CDMG. In the game's stat code
+  (`StatCalculator`) every rune on the hero's applied rune page adds its stats to the hero's,
+  before the gear options, as the old gear runes did.
+- Penetration, Crit and the other stats are listed, not counted. Copy Penetration from the
+  hero's stat page into "Penetration on sheet".
+- A Rune of Blasphemy's **Additional Skill** depends on the hero's class (Knight/Warrior,
+  Assassin/Mechanic/Archer, Wizard/Priest). The card lists the ones for the picked hero, with the
+  roll range; they are not counted.
+- The old weapon and armor rune fields are under "Typed rune values" in the same card. They keep
+  older saves and the screenshot reader working, and add on top of the slots.
+
+The data in `runes.js` comes from the SPRK game client's tables of 2026-12-12 (`RuneItemTable`,
+`PunishmentRuneTable`, `PunishmentRuneOptionTable`), rebuilt with
+`python tools/extract_runes.py <decoded client> runes.js --label "..."`. Checked against an
+in-game Runehenge: three Runes of Blasphemy: Fierce Attack (29.3%, 25.0%, 29.7%) and two Velkazar
+Fierce Attack + Sharpness runes give ATK +106% and Penetration +220, as the game shows, and the
+Additional Skill texts and numbers match the in-game tooltips.
+
+**Open questions**
+
+- Which stats the game shows as a percent. ATK, DEF, HP, Crit DMG and mana recovery are shown as
+  tenths of a percent (250 = +25%) and the rest as points; ATK and Penetration are confirmed by
+  the in-game screen, the others (Crit, ACC, Lifesteal, …) are not. The game's `StatType` enum
+  flags Penetration as a percent although the screen shows it as points, so that flag is not the
+  display rule.
+- The rolled Additional Skill value is not entered: the card shows the range.
+
 ## How damage works
 
 The **How damage works** tab explains the damage formula step by step, and how damage
