@@ -60,7 +60,7 @@
       ut1: .28, ut2: .28, ut3: 0, ut4: 0, accLine: 0, accEnch: 0, orbLine: 0, orbEnch: 0 },
     pet: { atk: .125, flat: 1200, pen: 95, aspd: 0 },
     classAtk: .24, guildAtk: .1, bossAmp: 0,
-    raider: { atk: .08, flat: 600, pen: 80, aspd: 80, content: '' },  // Raider Growth Buff, every option at max (see RAIDER_DMG)
+    raider: { atk: .125, flat: 1200, pen: 95, aspd: 95, content: '' },  // Raider Growth Buff, every option at max (see RAIDER_DMG)
     team: {
       flat: [75000, 1595899, 0, 170976, 7322345, 3763671, 75000, 0, 0, 0],
       atk: [1.05, .8, .25, .15, .5, .4, .8, .45, 1.55, .2],
@@ -343,8 +343,10 @@
     return T;
   }
 
-  // Raider Growth Buff (TeamLevelBuffOptionTable, unlocked by team level, enhanced up to 6 times). At team level 200 with
-  // every option at max: ATK +8% (0.5 + 1 + 1.5 + 5) and +600 (100 + 200 + 300), DEF Penetration +80, ATK Spd +80, and
+  // Raider Growth Buff (TeamLevelBuffOptionTable, enhanced up to 6 times). TeamLevelTable grants an option at many team
+  // levels and the same option comes back at several of them, so they add up. At team level 200 with every option at max:
+  // ATK +12.5% (8 levels) and +1,200 (6 levels), DEF Penetration +95, ATK Spd +95 (5 levels each), as the game's
+  // "Total Applied Buffs" screen shows (checked in game 2026-12-14: ATK +12.5%, +1,200, Max HP +12.5%, +12,000), and
   // "DMG dealt" (ModAttackPower, counted as AMP) in one kind of content each: +3.5%, Guild Conquest +1.5%. The content
   // comes from the option's BattleType condition, decoded from the table's own string pool in the client file.
   // The stats are "extra stats" (DefaultExtraStatData, TeamLevelBuffManager), the same kind as a pet's, which the battle
