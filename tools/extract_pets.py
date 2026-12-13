@@ -137,6 +137,7 @@ def main():
         if o.get('ConditionType'):
             ck = CONTENT[tpool[o['ContentsOptionDescKey']]]
             d = cont.setdefault(ck + ':' + k, {'k': k, 'content': ck, 'where': re.sub(r'^\{1\}\s*', '', tr(tpool[o['ContentsOptionDescKey']])), 'v': [0, 0], 'levels': []})
+            d['steps'] = [round(value(k, x), 4) for x in o['OptionValue']]  # unlocked, then each enhance (one node per content)
         else:
             d = tot.setdefault(k, {'k': k, 'v': [0, 0], 'levels': []})
         d['v'][0] += lo; d['v'][1] += hi; d['levels'].append(lv['Level'])

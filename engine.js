@@ -60,7 +60,7 @@
       ut1: .28, ut2: .28, ut3: 0, ut4: 0, accLine: 0, accEnch: 0, orbLine: 0, orbEnch: 0 },
     pet: { id: 0, star: 5, atk: .125, flat: 1200, pen: 95, aspd: 0 },  // id: the avatar pet (pets.js), 0 = the typed values
     classAtk: .24, guildAtk: .1, bossAmp: 0,
-    raider: { atk: .125, flat: 1200, pen: 95, aspd: 95, content: '' },  // Raider Growth Buff, every option at max (see RAIDER_DMG); content: what you fight, for content-only DMG
+    raider: { atk: .125, flat: 1200, pen: 95, aspd: 95, content: '', step: 6 },  // Raider Growth Buff, every option at max (see RAIDER_DMG); content: what you fight, for content-only DMG; step: its DMG dealt node, -1 locked, 0 unlocked, 1-6 enhanced
     team: {
       flat: [75000, 1595899, 0, 170976, 7322345, 3763671, 75000, 0, 0, 0],
       atk: [1.05, .8, .25, .15, .5, .4, .8, .45, 1.55, .2],
@@ -376,7 +376,10 @@
     const r = computeSheet(S, opt);
     if (opt.legacy) return r;
     r.pet = Pt;
-    const raAmp = RAIDER_DMG[Ra.content] || 0;
+    // the content's DMG dealt node at its enhance step (pets.js; 0.7% unlocked to 3.5% at +6, Guild Conquest 0.3% to 1.5%)
+    const node = (opt.pets || root.KR_PETS || { raider: { content: [] } }).raider.content.find(c => c.k === 'amp' && c.content === Ra.content);
+    const step = Ra.step == null || Ra.step === '' ? 6 : Math.round(+Ra.step);
+    const raAmp = step < 0 ? 0 : node && node.steps ? node.steps[Math.min(step, node.steps.length - 1)] : RAIDER_DMG[Ra.content] || 0;
     r.raider = { atk: +Ra.atk || 0, flat: +Ra.flat || 0, pen: +Ra.pen || 0, aspd: +Ra.aspd || 0, amp: raAmp };
     // ATK speed (StatController, faber's decode): pet and Raider Growth are ModAttackSpeed, a flat add to the stat before battle;
     // skill buffs are ModAttackSpeedR, a % of that: (sheet + pet + raider) x (1 + buffs). The legacy sheet multiplied the pet in.
