@@ -590,3 +590,29 @@ heroes.js and bosses.js are rebuilt from the live patch tables (client of 2026-1
 - **Esker S2** gives ATK and Crit DMG to random allies, so the stack count is what the picked hero holds, not always 10.
 - **State damage type:** the skill's own type (SkillTable AttrType) doesn't decode cleanly, so each hero's type is used for all its state parts. No hero's other hits disagree with it.
 - **Requina UT4** (`$ByOwnRequinaPoisonAmp`) changed to (35, 4-8) from (35, 5-9); it is still not modelled.
+
+## Stacking sweep (2026-12-13)
+
+After the Erze stacking fixes, every hero was checked for the same bug: an effect that stacks in the game but was counted once. The check took each row's effects whose game state stacks (the state's MaxStack in StateTable), on rows the page only turns on or off, and compared each with the skill text. Perks have no stack control on the page, so a stacking perk now counts per stack of a counter typed under "Passives, marks and stacks" (e.g. "T5 dark stacks (0-5)"). It counts 0 until set, as Erze's T3 S1 dark already did.
+
+### Fixed
+- **Concentration (T2, 12 archers):** Crit DMG +4% every 5 s, 25 stacks. It counted +4%; it now counts per stack, up to +100%.
+- **T3/T5 perks counted once:** Gau T3 S1 dark (+15% S1 a use, 10), Selene T3 S4 dark (ATK +5% a battle, 10), Maria T3 S4 light (ATK +10% per cursed target, 5), Miruru T3 S4 light (ATK +0.5% a crit, 100), Reina T3 S4 light (+4% to non-Heroes a stack, 8) and T5 dark (Crit DMG +10% a skill, 10), Naila T5 dark (ATK +3% a crit, 10), Nyx T5 dark, Lorraine T5 dark, Rebel Clause T5 dark, Ripine T5 dark (each a battle, 5), Mitra T5 dark (Crit DMG +0.5% a crit, 120), Theo T5 dark (+1% to non-Heroes, 20), Viska T3 S3 dark (S3 +10% a use, 10), Seria T3 S3 dark (+15% a use, 10), Lilia T3 S1 dark (+20% a use, 15), Talisha T3 S1 dark (+20% a battle, 20) and T3 S3 dark (boss DMG +2% a use, 10), Cecilia T5 dark (ATK +0.5%, 200), Chase T5 dark (+1% to non-Heroes a second, 60), Xerah T5 dark (M.DMG taken +2%, 10), Dark Lord Kasel T5 dark (ATK and boss DMG +1% a normal attack, 30), Lucikiel T5 dark (DMG +5% every 6 s, 10), Hilda T3 S4 light (M.DMG taken +2% per [Void], 20 or 40 with UT3), Cain T3 S2 light (S2 +30% per [King of the Desert], 5).
+- **Rows that now take a stack count:** Cleo S4 Ember (12: T3 S4 light M.DEF -2.5% and UT4 M.DMG taken per stack), Pansirone S4 with T5 dark (ATK +5%, 20), Cain S4 [King of the Desert] (ATK and S4 DMG, 5), Dakaris S1 [Will of Resistance] (+25%, 2), Riheet [Black Moon Force] (DMG +5%, 3, 5 with SW Advancement 2), Tanya soul weapon (P.DEF -5%/7%, 10), Nicky soul weapon ([Grudge of Hartnon] P.DMG taken, 15), Hanus soul weapon (Crit DMG +30%, with Advancement 1 ATK +6% and 2 DMG +3%, 7 in Guild battles), Gladi UT3 (S3 +8-20% a use, 15).
+- **Effects added to an existing stack:** Selene UT4's non-Hero DMG and Isolet T3 S4 light's non-Hero DMG counted once on rows that already stacked; they now stack with them.
+- **Shared counters:** Veronica's [Top Financier's Knowledge] (Crit DMG +30% and her skills +10% a stack, 5) is one counter for her four S4 rows. Nyx's UW normal-attack bonus (+1% per Blade, 5) uses the Blade counter of her S4. Viska's SW Advancement 2 (+75% to S3 each soul weapon use, for good) has a counter of soul weapon uses.
+- **Skill power on identical copies of a hit** (one damage part that the tables list two or three times, e.g. once for bosses) was added once per copy: Kasel T3 S1 light and UT1 on S1 counted double, Cain T3 S2 light and UT2 on S2 triple (UT2 +150% instead of +50%). Each row now adds the largest of the copies, as for skill books.
+- **Skill power on a buff** (Veronica's "effects of all active skills +10%") now uses the stack count too.
+- **Cleo UT4** also switched on the same Ember debuff inside T5 dark's and S2's skills, which an older merge had hidden by accident. Those copies are dropped; the debuff counts once, on the S4 row.
+
+### Checked, no change
+- Warlike (T2) already counts per enemy. Gau T3 S4 dark, Yuria T3 S4 light, Zafir T3 S1 light, Esker T3 S2 dark and SW Advancement 1, Erze SW Advancement 1, Reina UT4, Gremory UT4 and Nia UT4 already count with the stacking row they switch on. Cleo's soul weapon DEF Pen already has its own 20-stack row (skill 93000311).
+- Extra hits per stack (Roi [Mortal Wound], Maya Bleed, Mitra Death Mark, Requina Tickle Tickle Potion, Cleo S3 per Ember) are not modelled as damage per stack, as before.
+
+### Open questions
+- **Pansirone T5 dark:** ATK +5% "for 15 sec every 10 sec", 20 stacks. If each stack keeps its own 15 s, only 2 are ever up at once; the calculator allows 20, as the text and the state's MaxStack say.
+- **Hanus soul weapon:** Crit DMG stacks only in Guild battles; elsewhere set it to 1.
+- **Selene T3 S4 dark** boss DMG +20% (at 10 stacks) and **Cain S4** boss DMG (at 4 stacks) count whenever ticked, whatever the counter says.
+- **Chase S2** ("Crit DMG and ATK Spd grow stronger over time": 7325, S2 normal attacks +10%/+8% a stack, 60 stacks) and **Shamilla S1** ("grows stronger up to max 600%": 5314, +50% a stack, 25) are not clear enough from the text to count per stack; they still count once.
+- **Gremory T3 S1 dark** (M.DEF -6% on [Pochi's Mark]; its state stacks 5) counts once: the text doesn't say the mark stacks.
+- **Counters start at 0**, so ticking a stacking perk counts nothing until its counter is set.
