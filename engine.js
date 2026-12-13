@@ -301,6 +301,7 @@
         spAt.set(k, (spAt.get(k) || 0) + (e.vs && gear ? (e.vs[n - 1] ?? e.v) : e.v)); });
       walk(m.fx); });
     const boost = e => e.at && e.k !== 'sp' && e.k !== 'on' && spAt.has(e.at) ? 1 + spAt.get(e.at) : 1;
+    T.boostAt = Object.fromEntries(spAt);  // for the modifier card: a buff shown at its boosted value
     // A gear that adds to another effect's value (ModSkill: Viska UT2 −20% more M.DEF, Seria UT4 +1.5% per stack) has
     // base = that effect. The amount joins the base effect wherever it counts: only while it is on, times its stacks.
     const addAt = new Map();

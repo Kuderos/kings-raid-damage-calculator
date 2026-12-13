@@ -328,11 +328,11 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
 <div class="toast" id="toast" role="status"></div>
 
 <!-- ?v= makes browsers fetch new scripts after an update (GitHub Pages caches them 10 min): change it whenever a .js file changes -->
-<script src="heroes.js?v=2026-12-11h"></script>
-<script src="icons/index.js?v=2026-12-11h"></script>
-<script src="bosses.js?v=2026-12-11h"></script>
-<script src="engine.js?v=2026-12-11h"></script>
-<script src="ocr/read.js?v=2026-12-11h"></script>
+<script src="heroes.js?v=2026-12-13a"></script>
+<script src="icons/index.js?v=2026-12-13a"></script>
+<script src="bosses.js?v=2026-12-13a"></script>
+<script src="engine.js?v=2026-12-13a"></script>
+<script src="ocr/read.js?v=2026-12-13a"></script>
 <script>
 {
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -428,9 +428,9 @@ function pickCard() {
 /* Hero modifiers card: perks, UW, UT and passives from the game's operations (tools/hero_mods.py). */
 // slot null: the skill is not one of S1–S4 (a normal attack or a hidden skill), so it never changes the picked part
 const where = e => e.slot === 'sw' ? 'the soul weapon' : e.slot == null ? `a normal attack or hidden skill (skill ${e.skill})` : `S${e.slot} part ${e.part}`;
-const fxText = (e, star) => {
+const fxText = (e, star, mult = 1) => {
   const mana = +(S.mods.mana ?? 120) || 0;
-  const v = e.perEnemy != null ? e.perEnemy : e.perMana != null ? e.perMana * mana : e.vs && star != null ? (e.vs[star] ?? e.v) : KR.scaleMod(HD, S.pick, e.v, e.vf), p = x => (x > 0 ? '+' : '') + +(x * 100).toFixed(1) + '%';
+  const v = mult * (e.perEnemy != null ? e.perEnemy : e.perMana != null ? e.perMana * mana : e.vs && star != null ? (e.vs[star] ?? e.v) : KR.scaleMod(HD, S.pick, e.v, e.vf)), p = x => (x > 0 ? '+' : '') + +(x * 100).toFixed(1) + '%';
   if (e.byStat) {  // a share of the hero's own stat, added as flat ATK
     const nm = { atk: 'ATK', pdef: 'P.DEF', mdef: 'M.DEF', hp: 'Max HP' }[e.byStat];  // the amount shows as Flat ATK in the summary above
     return `+${+(e.r * 100).toFixed(2)}% of own ${nm} as ATK`
@@ -438,7 +438,7 @@ const fxText = (e, star) => {
   }
   if (e.perStack != null) {  // per stack of the hero's own counter; the count is typed below
     const amt = x => e.k === 'pen' ? `+${Math.round(x * 1000)}` : `+${+(x * 100).toFixed(1)}%`, nm = { atk: 'ATK', cdmg: 'Crit DMG', pen: 'DEF penetration' }[e.k] || e.k;
-    return `${amt(e.perStack)} ${nm} per ${e.stack} stack` + (e.cap ? ` (max ${e.cap}: ${amt(e.perStack * e.cap)})` : '') + (e.dur ? ` · ${e.dur}s` : '');
+    return `${amt(e.perStack * mult)} ${nm} per ${e.stack} stack` + (e.cap ? ` (max ${e.cap}: ${amt(e.perStack * mult * e.cap)})` : '') + (mult !== 1 ? ` (×${+mult.toFixed(2)}: skill power)` : '') + (e.dur ? ` · ${e.dur}s` : '');
   }
   if (e.manaRatio != null || e.hpLost != null) {  // grows with how full the mana bar is, or with HP lost
     const x = e.manaRatio ?? e.hpLost, amt = e.k === 'pen' ? `+${Math.round(x * 1000)}` : `+${+(x * 100).toFixed(1)}%`, nm = { atk: 'ATK', cdmg: 'Crit DMG', pen: 'DEF penetration' }[e.k] || e.k;
@@ -458,7 +458,8 @@ const fxText = (e, star) => {
     disable: () => `turns off the row marked (skill ${e.skill}): its effects stop counting` }[e.k];
   const race = !e.race || e.k === 'race' ? '' : RACEN[e.race] ? ` · only vs ${RACEN[e.race]}` : e.race[0] === '!' ? ` · not vs ${RACEN[e.race.slice(1)] || e.race.slice(1)}` : ` · only vs ${e.race}`, base = e.base ? ` · adds to that effect (counts where it counts, ×its stacks)` : '';
   const one = e.onPart && e.k !== 'sp' ? ` · on ${where(e)} only` : '';
-  return t ? t() + ally + race + base + one + (e.cond && e.cond !== 'target race' ? ` · when: ${e.cond}` : '') + (e.dur ? ` · ${e.dur}s` : '') : '';
+  const boosted = mult !== 1 ? ` (×${+mult.toFixed(2)}: skill power from the perks, books and gear ticked)` : '';
+  return t ? t() + boosted + ally + race + base + one + (e.cond && e.cond !== 'target race' ? ` · when: ${e.cond}` : '') + (e.dur ? ` · ${e.dur}s` : '') : '';
 };
 const ASSETS = 'https://cdn.jsdelivr.net/gh/faberuser/kingsraid-data@main/assets/';
 const iconImg = (path, cls = '') => {  // one sheet of 64px icons per hero (icons/), faber's site if an icon is missing
@@ -480,8 +481,10 @@ function modsCard() {
   const hits = e => part && ['sp', 'ign', 'on'].includes(e.k) && e.skill === part.skill && e.part === part.op;
   const other = e => ['sp', 'ign'].includes(e.k) || (e.k === 'on' && !e.gives);
   const starOf = (e, star) => { if (!e.vsFrom) return star; const gi = h.mods.findIndex(x => x.src === e.vsFrom), g = +(S.mods.n[gi] || 0); return g ? g - 1 : star; };  // Reina S4 by her UT4
-  const fxList = (m, star) => [...m.fx.filter(e => fxText(e, starOf(e, star))).map(e => `<span class="${hits(e) ? 'fxhit' : other(e) ? 'fxoff' : ''}">${esc(fxText(e, starOf(e, star)))}</span>`),
-    m.stk && `<span>per stack, up to ${KR.stackCap(h, m, S.mods)}${m.dblAtMax ? ', doubled at max' : ''}${Object.keys(m.stk).length < new Set(m.fx.map(e => e.k)).size ? ' (the rest once)' : ''}</span>`,
+  const BA = KR.modTotals(HD, S.pick, S.mods).boostAt || {}, mult = e => !['sp', 'on', 'ign', 'extraHit', 'disable'].includes(e.k) && BA[e.at] ? 1 + BA[e.at] : 1;
+  const fxList = (m, star) => [...m.fx.filter(e => fxText(e, starOf(e, star))).map(e => `<span class="${hits(e) ? 'fxhit' : other(e) ? 'fxoff' : ''}">${esc(fxText(e, starOf(e, star), mult(e)))}</span>`),
+    m.stk && !KR.stackCap(h, m, S.mods) && m.capBy && `<span>stacks once you own the ${m.capBy.map(b => b.src.toUpperCase()).join(' or ')}</span>`,
+    m.stk && KR.stackCap(h, m, S.mods) > 0 && `<span>per stack, up to ${KR.stackCap(h, m, S.mods)}${m.dblAtMax ? ', doubled at max' : ''}${Object.keys(m.stk).length < new Set(m.fx.map(e => e.k)).size ? ' (the rest once)' : ''}</span>`,
     m.raisesCap && `<span>Raises a stack cap: set its star to count it</span>`].filter(Boolean).join(' · ');
   const label = m => esc(m.label.replace(/\{\d\}/g, '…').replace(/ \(skill \d+\)/, ''));
   const row = (ctl, m, star) => `<div class="mod">${ctl}<div><div class="mlab" title="${label(m)}">${label(m)}</div><div class="mfx">${fxList(m, star)}</div></div></div>`;

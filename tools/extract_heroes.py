@@ -346,9 +346,9 @@ STACKS = {
     'Theo': {4014: {'stk': {'cdmg': 30}}},
     'Lavril': {5434: {'stk': {'mweak': 10}, 'by': [{'src': 'ut3', 'add': 2}]}},
     'Seria': {5540: {'stk': {'cdmg': 15, 'nonHero': 15}}, 5545: {'stk': {'cdmg': 15, 'nonHero': 15}}},
-    'Erze': {5640: {'stk': {'atkFlat': 25, 'nonHero': 25}},
+    'Erze': {5640: {'stk': {'atkFlat': 25, 'nonHero': 25}, 'label': 'S4 [Life Drinker] per kill'},
              # UW: each Skill hit +0.5% ATK for 30 sec (skill 5649, switched on by the UW), up to {0} stacks: 80..200 by star
-             5649: {'stk': {'atk': 0}, 'by': [{'src': 'uw', 'set': [80, 90, 110, 130, 160, 200]}]}},
+             5649: {'stk': {'atk': 0}, 'by': [{'src': 'uw', 'set': [80, 90, 110, 130, 160, 200]}], 'label': 'UW: ATK per Skill hit'}},
     'Isolet': {8225: {'stk': {'atk': 15}, 'by': [{'src': 'ut4', 'set': [20, 21, 22, 23, 24, 25]}]}},  # UT4: max +5-10
     'Talisha': {9940: {'stk': {'atkFlat': 60, 'nonHero': 60}, 'by': [{'src': 'ut4', 'set': [72, 74, 77, 81, 85, 90]}]}},  # UT4: max 72-90
     # Hanus: S1/S3 use (9751), S2 use with UT2 (9752) and T3 S4 dark (every 10 s) all add to ONE counter
