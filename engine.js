@@ -87,6 +87,7 @@
     galg: { set: 0, wizSieg: 0, priAsc: 0, kniSieg: 0, archSieg: 0, pieces25: 0, atkAura: 0, cdmgAura: 0, time: 210, kind: 'phys' },
     tm: { time: 180, enemies: 1, hp95: 1, mana: .3, skillStacks: 10, battles: 1, pieces: 4, hero: 1, team: 1, skill: 1, aa: 0, dot: 0, ign: 0 },
     pick: { hero: 'Laudia', slot: 3, op: 0, level: 100, stars: 5, book: 3, hits: 30, stacks: 0, grow: '', parts: {} },
+    rh: { id: [0, 0, 0, 0, 0], roll: [0, 0, 0, 0, 0] },  // Runehenge: rune item id per slot (Doh, Laz, Geb, Oth, Ans), Rune of Blasphemy roll as shown in game (29.3 for +29.3%; 0 = top roll)
     mods: { hero: '', n: {}, g: {}, k: {}, c: {}, t1: [], t2: [], enemies: 1, mana: 120, pdef: 0, mdef: 0, hp: 0, manaOrbs: 0, hpLost: 0, stk: {} }  // ticked hero modifiers, see modTotals
   });
 
@@ -404,12 +405,32 @@
     return r;
   }
 
+  // Runehenge (StatCalculator, live client): every rune on the hero's applied rune page adds its stats to the hero's,
+  // before the gear options; so rune %ATK joins the gear %ATK pool and rune Crit DMG the gear Crit DMG, as the old
+  // weapon/armor rune lines did. A Rune of Blasphemy rolls one main option value, used for each of its stats.
+  // Units (runes.js): %-stats in tenths of a percent (250 = +25%), the rest in stat points. A rune in a slot it does
+  // not fit counts nothing and is reported in bad.
+  const runeIndex = new WeakMap();
+  function runeTotals(rh, data) {
+    const t = { stats: {}, atk: 0, cdmg: 0, used: [], bad: [] };
+    if (!data || !rh) return t;
+    let byId = runeIndex.get(data); if (!byId) runeIndex.set(data, byId = new Map(data.runes.map(x => [x.id, x])));
+    rh.id.forEach((id, i) => { const x = byId.get(+id); if (!x) return;
+      if (!x.slots.includes(i + 1)) { t.bad.push(i); return; }
+      const st = x.stats || Object.fromEntries(Object.entries(x.roll).map(([k, [lo, hi]]) => [k, Math.min(hi, Math.max(lo, Math.round((+rh.roll[i] || 0) * (data.pct.includes(k) ? 10 : 1)) || hi))]));
+      for (const k in st) t.stats[k] = (t.stats[k] || 0) + st[k];
+      t.used.push({ slot: i, rune: x, stats: st }); });
+    t.atk = (t.stats.AddAttackR || 0) / 1000; t.cdmg = (t.stats.CriticalPower || 0) / 1000;
+    return t;
+  }
+
   // The v1.3 sheet's own maths, kept so tests can prove the port; compute(S, {legacy:true}) returns it.
   function computeSheet(S, opt = {}) {
     const legacy = !!opt.legacy, A = S.atk, C = S.crit, T = S.team, P = S.pet, r = {};
     const flatGear = A.base + A.uw + A.sw + A.accAtk;
     r.gearAtkPct = A.wRune + A.a1Line + A.a1Ench + A.a1Rune + A.a2Line + A.a2Ench + A.a2Rune + A.ut1 + A.ut2 + A.ut3 + A.ut4 + A.accLine + A.accEnch + A.orbLine + A.orbEnch;
     r.gearCdmg = C.base + C.wRune + C.a1Line + C.a1Ench + C.a1Rune + C.a2Line + C.a2Ench + C.a2Rune + C.ut1 + C.ut2 + C.ut3 + C.ut4 + C.accLine + C.accEnch + C.orbLine + C.orbEnch;
+    if (!legacy) { r.runes = runeTotals(S.rh, opt.runes || root.KR_RUNES); r.gearAtkPct += r.runes.atk; r.gearCdmg += r.runes.cdmg; }  // Runehenge, on top of typed rune fields
     r.sheetAtk = fl(flatGear * (1 + r.gearAtkPct));
     r.petAtk = r.sheetAtk * (1 + P.atk) + P.flat;
     r.atkBuffPct = sum(T.atk) + S.classAtk + S.guildAtk;
@@ -641,6 +662,6 @@
     return sets.map(x => ({ ...x, gain: times.map(t => tmScore(S, r, x.counts, t) - 1) }));
   }
 
-  const api = { RAIDER_DMG, XFER, transfer, compute, defaults, sheetExample, stackInfo, scaleMod, hitDamage, heroSkill, gearPart, partHits, raceOK, modTotals, stackCap, defK, soften, FORMULA, TEAM_COLS, TEAM_ROWS, AA_BUFFS, LAVRIL_OPTS, GALG_TIMES, GALG_MIXES, BOSSES, QUIRKS, TM_LINES, tmScore, tmRank, tmSetup, tmCurve, penCurve, shredCurve, aspdCurve };
+  const api = { runeTotals, RAIDER_DMG, XFER, transfer, compute, defaults, sheetExample, stackInfo, scaleMod, hitDamage, heroSkill, gearPart, partHits, raceOK, modTotals, stackCap, defK, soften, FORMULA, TEAM_COLS, TEAM_ROWS, AA_BUFFS, LAVRIL_OPTS, GALG_TIMES, GALG_MIXES, BOSSES, QUIRKS, TM_LINES, tmScore, tmRank, tmSetup, tmCurve, penCurve, shredCurve, aspdCurve };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.KR = api;
 })(this);
