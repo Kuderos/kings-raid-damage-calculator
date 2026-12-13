@@ -256,6 +256,7 @@
     const orbs = Math.max(0, Math.min(6, +sel.manaOrbs || 0)) / 6;  // the mana bar holds 6 orbs (seen in game)
     const stk = e => Math.max(0, Math.min(e.cap || 99, +((sel.stk || {})[e.stack]) || 0));  // a hero's own counter (Soul, Blade...)
     const val = (e, star) => e.perStack != null ? e.perStack * stk(e) : e.byStat ? fl(e.r * stat(e.byStat)) : e.manaRatio != null ? e.manaRatio * orbs : e.hpLost != null ? e.hpLost * pct('hpLost') : e.perEnemy != null ? e.perEnemy * enemies : e.perMana != null ? e.perMana * mana : e.vs && star != null ? (e.vs[star] ?? e.v) : scaled(e.v, e.vf);
+    let rowSp = new Map();
     const apply = (e, n, star, why) => {
       if (e.who === 'other' || e.base) return;  // another ally's (OTHER_ALLY in tools/hero_mods.py); an add-on (counted with its base)
       if (e.race && e.k !== 'race' && !raceOK(e, ctx.race)) return;
@@ -269,7 +270,8 @@
         case 'weak': T.weak += v; break; case 'pweak': if (!magic) T.weak += v; break; case 'mweak': if (magic) T.weak += v; break;
         case 'defDown': if (e.type === 'def' || (e.type === 'mdef') === magic) T.shred += v; break;
         case 'defFlat': if (e.type === 'def' || (e.type === 'mdef') === magic) T.flatShred += v; break;  // flat DEF off the target
-        case 'sp': if (e.skill === part.skill && isPart(e)) T.sp += v; break;
+        // skill power is summed per copy of the part: identical copies (same) take the largest, as only one of them hits
+        case 'sp': if (e.skill === part.skill && isPart(e)) rowSp.set(e.part, (rowSp.get(e.part) || 0) + v); break;
         case 'ign': if (e.skill === part.skill && isPart(e)) T.ign = true; break;
         case 'on': if (e.skill === part.skill && isPart(e)) T.partOn = true;
           (e.gives || []).forEach(g => { if (e.set || !setAt.has(g.at + '|' + g.k)) apply(g, n, star); }); break;
@@ -299,8 +301,8 @@
     const spAt = new Map();
     h.mods.forEach((m, i) => { const n = count(m, i); if (!n) return; const gear = m.src === 'uw' || /^ut\d/.test(m.src);
       const walk = fx => fx.forEach(e => { if (e.k === 'on') { if (enabled.has(e.skill + ':' + e.part) || !e.off) walk(e.gives || []); return; }
-        if (e.k !== 'sp' || e.off || e.v == null) return; const k = e.skill + ':' + e.part;
-        spAt.set(k, (spAt.get(k) || 0) + (e.vs && gear ? (e.vs[n - 1] ?? e.v) : e.v)); });
+        if (e.k !== 'sp' || e.off || (e.v == null && e.perStack == null)) return; const k = e.skill + ':' + e.part;
+        spAt.set(k, (spAt.get(k) || 0) + (e.perStack != null ? val(e) : e.vs && gear ? (e.vs[n - 1] ?? e.v) : e.v)); });
       walk(m.fx); });
     const boost = e => e.at && e.k !== 'sp' && e.k !== 'on' && spAt.has(e.at) ? 1 + spAt.get(e.at) : 1;
     T.boostAt = Object.fromEntries(spAt);  // for the modifier card: a buff shown at its boosted value
@@ -325,8 +327,10 @@
       const chosen = e => !pick || !m.choices.some(c => c.skills.includes(+e.at.split(':')[0])) || pick.skills.includes(+e.at.split(':')[0]);
       // a value another ticked mod sets (SetSkill: Kasel SW Advancement 1 makes the cast's ATK +30% into +50%) counts at the
       // set value, where the effect lives (so with its stacks); the setter's own copy then counts nothing
+      rowSp = new Map();
       m.fx.forEach(e0 => { const sx = e0.k !== 'on' && setV.get(e0.at + '|' + e0.k), e = sx ? { ...e0, v: val(sx.g, sx.star), vs: null, vf: null } : e0;
         if ((e.off && !enabled.has(e.at)) || gone(e) || !chosen(e)) return; if (e.k === 'on' && inMods.has(e.skill + ':' + e.part)) return apply({ ...e, gives: null }, each(e), starOf(e)); apply(e, each(e), starOf(e)); });
+      if (rowSp.size) T.sp += Math.max(...rowSp.values());
       T.lines.push(m.label.split(':')[0] + (gear ? ` ${n - 1}★` : '') + (pick ? ` (${pick.name.split(':')[0]})` : '') + (times > 1 && (!pick || m.fx.some(e => m.stk && e.k in m.stk && chosen(e))) ? ` ×${times}` : ''));
     });
     return T;
