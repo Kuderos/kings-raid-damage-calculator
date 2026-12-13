@@ -247,7 +247,7 @@
     const T = { atk: 0, atkFlat: 0, cdmg: 0, pen: 0, amp: 0, boss: 0, nonHero: 0, race: 0, weak: 0, shred: 0, flatShred: 0, sp: 0, ign: false, lines: [], partOn: false };
     const h = D && D.heroes.find(x => x.name === pick.hero), s = h && h.skills.find(x => x.slot === +pick.slot);
     if (!h || !s || !sel || sel.hero !== h.name) return T;
-    const part = s.ops[Math.min(+pick.op || 0, s.ops.length - 1)], magic = part.kind === 'magic', enemies = Math.max(1, +sel.enemies || 1);
+    const part = s.ops[Math.min(+pick.op || 0, s.ops.length - 1)], magic = part.kind === 'magic' || (part.kind === 'state' && h.dmg === 'magic'), enemies = Math.max(1, +sel.enemies || 1);
     const isPart = e => e.part === part.op || (part.same || []).includes(e.part);  // same = identical copies merged into this part
     const scaled = (v, vf) => scaleMod(D, pick, v, vf);
     const mana = Math.max(0, sel.mana == null || sel.mana === '' ? 120 : +sel.mana || 0);  // Mana Recovery/Sec, for $ByTargetMpOnTime
