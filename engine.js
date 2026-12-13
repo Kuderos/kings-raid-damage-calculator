@@ -39,14 +39,15 @@
 
   // World boss reference values from the sheet. "Def Power" is the boss's DMG reduction: −700‰ is the sheet's "M.DMG ×1.7".
   // Quick-fills: [label, DEF, DMG reduction]
-  // [label, DEF, DMG reduction ("Def Power"), weakness]. DEF from the game tables (Lv80, tier ×50); Def Power from the sheet, not yet verified.
+  // [label, DEF, DMG reduction ("Def Power"), weakness, toughness (500 = .5)]. DEF from the game tables (Lv80, tier ×50); Def Power from the sheet, not yet verified (WB1).
+  // WB3 from the game files: the SPRK server only records the score, and faber's in-game ×1.10 / ×0.63 match these values.
   const BOSSES = [
     ['WB1 Mountain Fortress', 'M.DEF 75,050 · P.DEF 102,000 · Defensive Mode +20,000 DEF for 15 sec · Knocked down: DEF 725 (sheet) · Def Power −700 vs magic (sheet) → M.DMG ×1.7',
       [['WB1 magic', 75050, -.7, 0], ['WB1 Defensive Mode', 95050, -.7, 0], ['WB1 knocked down', 725, -.7, 0], ['WB1 physical', 102000, 0, 0]]],
     ['WB2 Protianus', 'P.DEF 144,350 · M.DEF 157,800 · After knock-down: +100% Weakness and +140% P.Weakness (Skin of Protianus) · Def Power unknown',
       [['WB2 physical', 144350, 0, 0], ['WB2 knocked down, physical', 144350, 0, 2.4], ['WB2 magic', 157800, 0, 0], ['WB2 knocked down, magic', 157800, 0, 1]]],
-    ['WB3 Xanadus', 'DEF fixed at 300,000 P / 280,000 M (Resistance of Ancient Species) · Crit Resistance 300 · Stones M.DEF 275,000 / P.DEF 297,000 (game tables; the sheet says 270,000 / 298,845) · takes +640% M.DMG / +850% P.DMG (Rezin’s sheet; not in the game client, which gives only Weakness +10% and DMG reduction 2.4% per S4 heal, permanent and stacking, 0.3% on the global server; Heal Rate Reduction stops it; during [Abyssal Nightmare] Xanadus takes 50% less DMG from +500 Toughness) · Crystal DMG transfer 3%',
-      [['WB3 magic', 280000, -6.4, 0], ['WB3 physical', 300000, -8.5, 0]]]];
+    ['WB3 Xanadus', 'DEF fixed at 300,000 P / 280,000 M (Resistance of Ancient Species) · Crit Resistance 300 · Stones M.DEF 275,000 / P.DEF 297,000 (game tables; the sheet says 270,000 / 298,845) · Weakness +10% (P and M) · DMG reduction +2.4% per S4 heal, permanent and stacking (0.3% on the global server; 42 stacks = no damage; Heal Rate Reduction stops it; enter any you let through as DMG reduction) · [Abyssal Nightmare]: Toughness +500 for 15 sec, so ×0.63 instead of ×1.10 (faber measured both in game) · Rezin’s sheet’s +640% M.DMG / +850% P.DMG taken has no source in the game or the server · Crystal DMG transfer 3%',
+      [['WB3 magic', 280000, 0, .1], ['WB3 physical', 300000, 0, .1], ['WB3 Abyssal Nightmare, magic', 280000, 0, .1, .5], ['WB3 Abyssal Nightmare, physical', 300000, 0, .1, .5]]]];
 
   // Rezin's v1.3 sheet example: a full World Boss team. The tests check the sheet port against it; "Load sheet example" loads it.
   const sheetExample = () => ({
