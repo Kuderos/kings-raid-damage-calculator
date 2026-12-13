@@ -1130,7 +1130,8 @@ for h in heroes:
 if A.order_from:
     _t = open(A.order_from, encoding='utf-8').read(); _old = json.loads(_t[_t.index('{'):_t.rindex('}') + 1])
     # a row whose label names its skill ("... (skill 5650)") is matched by that skill, so renaming it keeps its place
-    _key = lambda m: (m['src'], (re.search(r'\(skill (\d+)\)$', m['label']) or [None, m['label']])[1])
+    # '(skill N)' at the end, or before an empty row's ': why' (so a rebuild keeps the empty row's wording)
+    _key = lambda m: (m['src'], (re.search(r'\(skill (\d+)\)(?:: [^:]*)?$', m['label']) or [None, m['label']])[1])
     _pos = {h['name']: {_key(m): i for i, m in enumerate(h['mods'])} for h in _old['heroes']}
     for h in heroes:
         p = _pos.get(h['name'])

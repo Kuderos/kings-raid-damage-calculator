@@ -113,6 +113,18 @@ class Mods:
             return ('byStat', (stat, int(m.group(2)) / (10000 if m.group(1) == 'MaxHp2' else 1000)))
         return None
 
+    # Op types that never read a ModSkillPowerR aimed at them. The game reads skill power only in damage and heal
+    # resolution (StatController, DoT and HoT ticks included), SetStatBase stat ops and CreateShieldR; ModAttackByBoss
+    # takes its raw value (Veronica S4 on S2's boss DMG: no effect, as players measured 2026-12-14).
+    SP_UNREAD = {'ModAttackByBoss', 'DashToTarget', 'GetManaR'}
+
+    def sp_unread(self, sv):
+        """True when a ModSkillPowerR's target part does nothing with it: a type above, or a part that does not exist."""
+        sk, part = int(num(sv[0]) or 0), int(num(sv[1]) or 0)
+        if not part: return False  # part 0: the whole skill
+        t = [o for o in self.ops(sk) if o['OperationNo'] == part]
+        return not t or self.OPN.get(t[0]['Type'], '') in self.SP_UNREAD
+
     def effects(self, skill, slot_of, only=None, seen=None, override=None):
         """Engine effects of one skill's operations. slot_of(skillIndex) -> skill slot 1-4, 'sw', or None.
         only: an operation number, to read just that part (what a ModSkillEnabled switches on)."""
@@ -132,7 +144,7 @@ class Mods:
             who = 'team' if on_target and who_skill in ALLY else 'enemy' if on_target else 'self'
             who = WHO_FROM_TEXT.get((skill, o['OperationNo']), who)
             e = None
-            if t == 'ModSkillPowerR' and len(sv) > 2 and self.value(vals[2]) is not None:
+            if t == 'ModSkillPowerR' and len(sv) > 2 and self.value(vals[2]) is not None and not self.sp_unread(sv):
                 v = self.value(vals[2])  # a number, or ('perEnemy', n) for $AddByEnemyCount(n)
                 e = {'k': 'sp', 'slot': slot_of(int(num(sv[0]) or 0)), 'skill': int(num(sv[0]) or 0), 'part': int(num(sv[1]) or 0),
                      **({'v': v / 1000} if not isinstance(v, tuple) else {'perEnemy': v[1] / 1000})}
