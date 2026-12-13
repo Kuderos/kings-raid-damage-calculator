@@ -97,6 +97,9 @@ STAT_HITS = {('Jane', 2546): 5}
 # which the text doesn't describe (open question).
 # Block hits that belong to another form of the skill: picked on their own, left out of the whole-skill total.
 FORM_SKILLS = {('Kasel', 116), ('Kasel', 149)}
+# Parts the tables gate on a condition that always holds: Erze S2's first hit needs 1 [Soaking Blood] stack, which S2 itself
+# inflicts (the 2nd and 3rd hits need 3 and 6 stacks, and stay conditional)
+ALWAYS_PARTS = {('Erze', 5627, 2)}
 COND_PARTS = {('Viska', 4314, 4), ('Viska', 4315, 4), ('Viska', 4316, 4), ('Dimael', 1720, 3)}  # Jane S4 coffin: 5% of Max HP every sec for 5 sec
 FIXED_DMG = {8: 'phys', 9: 'magic'}  # Get*Damage: one fixed amount, here only when it's a stat share
 def damage_ops(skill):
@@ -348,7 +351,16 @@ STACKS = {
     'Seria': {5540: {'stk': {'cdmg': 15, 'nonHero': 15}}, 5545: {'stk': {'cdmg': 15, 'nonHero': 15}}},
     'Erze': {5640: {'stk': {'atkFlat': 25, 'nonHero': 25}, 'label': 'S4 [Life Drinker] per kill'},
              # UW: each Skill hit +0.5% ATK for 30 sec (skill 5649, switched on by the UW), up to {0} stacks: 80..200 by star
-             5649: {'stk': {'atk': 0}, 'by': [{'src': 'uw', 'set': [80, 90, 110, 130, 160, 200]}], 'label': 'UW: ATK per Skill hit'}},
+             5649: {'stk': {'atk': 0}, 'by': [{'src': 'uw', 'set': [80, 90, 110, 130, 160, 200]}], 'label': 'UW: ATK per Skill hit'},
+             # S2's [Eternal Thirst]: one 15 s state (DMG +25%, S3's non-Hero hits on), not a [Soaking Blood] stack
+             5650: {'label': 'S2 [Eternal Thirst] state, 15 s', 'nomax': 1},
+             # T3 S1 dark: each S1 use +10% DMG on both S1 hits (5610_5/6, state ErzeSkill1_Dark1), up to 30 stacks
+             't3s1d': {'fx': [{'k': 'sp', 'slot': 1, 'skill': 5610, 'part': p, 'perStack': .1, 'stack': 'S1 uses (T3 S1 dark)', 'cap': 30,
+                               'at': f'5610:{p + 4}'} for p in (1, 2)]},
+             # soul weapon: +2% DMG per Essence of Greed stack (93005611_1, 4% with Advancement 1), 15 stacks, 30 with Advancement 2
+             'sw': {'stk': {'sp': 15}, 'by': [{'src': 'sw2', 'set': 30}]},
+             # Advancement 2's +200% at max stacks (93005612_5, switched on by it): counts with that row, no tick of its own
+             93005612: {'label': 'Max-stack bonus (Advancement 2): DMG +200%', 'with': 'sw2'}},
     'Isolet': {8225: {'stk': {'atk': 15}, 'by': [{'src': 'ut4', 'set': [20, 21, 22, 23, 24, 25]}]}},  # UT4: max +5-10
     'Talisha': {9940: {'stk': {'atkFlat': 60, 'nonHero': 60}, 'by': [{'src': 'ut4', 'set': [72, 74, 77, 81, 85, 90]}]}},  # UT4: max 72-90
     # Hanus: S1/S3 use (9751), S2 use with UT2 (9752) and T3 S4 dark (every 10 s) all add to ONE counter
@@ -525,6 +537,7 @@ def apply_stacks(name, mods, tf, idx=None):
                     for g in (e.get('gives') or []) if e['k'] == 'on' else []: tm.setdefault(g['at'], dict(g))
                 m['fx'] = [{k: v for k, v in e.items() if k != 'off'} for e in tm.values()]
             if rule.get('nomax'): m.pop('max', None); m.pop('stack', None)
+            if rule.get('with'): m['with'] = rule['with']  # on whenever that row is: no control of its own
             if rule.get('choices'): m['choices'] = rule['choices']; m['choice'] = rule.get('choice', 0)  # pick one
         if rule.get('drop'):
             mods[:] = [m for m in mods if m not in hit]; continue
@@ -969,6 +982,7 @@ for idx, c in sorted(rb.creatures_by_index.items()):
                         o['perk'] = f'T3 S{slot} {side}'; o['cond'] = 1
             if o.get('stat') and (name, o['skill']) in STAT_HITS: o['n'] = STAT_HITS[(name, o['skill'])]
             if (name, o['skill'], o['op']) in COND_PARTS: o['cond'] = 1
+            if (name, o['skill'], o['op']) in ALWAYS_PARTS: o.pop('cond', None)
         for o in dmg:
             o.pop('_blk', None)
             if o.pop('_variant', None): o['variant'] = 1
@@ -1032,12 +1046,14 @@ for h in heroes:
         m['fx'] = [e for e in m['fx'] if not (e.get('base') and f"{e['base']}|{e['k']}" not in held and sibling(e['base'], e['k']))]
 if A.order_from:
     _t = open(A.order_from, encoding='utf-8').read(); _old = json.loads(_t[_t.index('{'):_t.rindex('}') + 1])
-    _pos = {h['name']: {(m['src'], m['label']): i for i, m in enumerate(h['mods'])} for h in _old['heroes']}
+    # a row whose label names its skill ("... (skill 5650)") is matched by that skill, so renaming it keeps its place
+    _key = lambda m: (m['src'], (re.search(r'\(skill (\d+)\)$', m['label']) or [None, m['label']])[1])
+    _pos = {h['name']: {_key(m): i for i, m in enumerate(h['mods'])} for h in _old['heroes']}
     for h in heroes:
         p = _pos.get(h['name'])
         if not p: continue
-        keep = sorted([m for m in h['mods'] if (m['src'], m['label']) in p], key=lambda m: p[(m['src'], m['label'])])
-        h['mods'] = keep + [m for m in h['mods'] if (m['src'], m['label']) not in p]
+        keep = sorted([m for m in h['mods'] if _key(m) in p], key=lambda m: p[_key(m)])
+        h['mods'] = keep + [m for m in h['mods'] if _key(m) not in p]
 
 # (Yanne's Dragon rows, added 2026-12-09, were kept last by hand; --order-from now keeps every hero's rows in place.)
 

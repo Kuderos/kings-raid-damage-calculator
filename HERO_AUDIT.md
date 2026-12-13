@@ -546,3 +546,21 @@ Compared every shown hero's S1-S4 text (ratios, flats, hit counts) with the part
 ### Open questions
 - **Seria S3 vs bosses.** The text says S3 adds 436.8% + 734 that ignores DEF against non-Heroes (and 456.9% + 773 in Moonlight). The tables fire it from S3 (skills 5552/5553, on S3's hit, S3's level). The calculator lists it under Extra hits, off by default, so S3's whole-skill total vs a boss leaves it out. Should it move into S3?
 - **Requina S1 and S2: "5% of ATK per Tickle Tickle Potion stack".** The tables write it as `$ByOwnRequinaPoison(50)`, a formula that isn't in the client code. It isn't counted. The cap is S4's poison MaxStack, which her UT raises (60-110).
+
+## Erze recheck (2026-12-13)
+
+Every Erze skill, book, perk, UT, UW and soul weapon effect was checked against the text and the tables (5610-5653, 600056xx, 910056x5, 930056xx).
+
+### Fixed
+- **T3 S1 dark** ("each use +10% DMG, up to 30"): counted once, on S1's first hit only. It now stacks with an "S1 uses (T3 S1 dark)" counter, up to +300%, on both S1 hits (5610_5/6).
+- **S2 [Eternal Thirst]** (5650: DMG +25% for 15 s; switches on S3's non-Hero hits): it was the "[Soaking Blood] per stack" row, up to 6 (+150%). It is now one on/off state. An older save holding more than 1 counts once.
+- **S2's first hit** needs 1 [Soaking Blood] stack, which S2 itself inflicts, so it now counts by default. The 2nd and 3rd hits (3 and 6 stacks) stay conditional.
+- **Soul weapon:** +2% DMG per Essence of Greed stack (4% with Advancement 1) was counted as one stack. The row now takes stacks, 15 or 30 with Advancement 2. Advancement 2's +200% at max stacks counts with that row; it used to need a separate passive row ticked.
+- **S4 [Life Drinker] and the UW stacks** (done earlier that day): shown at their boosted value and named.
+
+### Checked, no change
+- S1/S2/S3 books (+10/15/25% each), S4 books (ATK boost), T3 S3 dark (+100%), T3 S4 dark (+200% ATK boost), UT1 (P.DMG taken 1-2.5% a stack, 10), UT2 (S2 +50%), UT3 (S3 +20-50%), UT4 (ATK boost +20-50%), T5 light, T5 dark (+10% ATK per [Sweet Blood]).
+
+### Open questions
+- **S1's extra hit at 5 [Sweet Blood]** and **S2's 2nd/3rd hits** are conditional (tick them). During [Eternal Thirst] S1 keeps its 5 stacks, so its extra hit fires on every cast.
+- **Advancement 2's +200%** fires at 29+ stacks (93005612_5: Erze_SoulWeapon_Buff MoreOrEqual 29). The calculator counts it whenever Advancement 2 is on.

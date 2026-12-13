@@ -328,11 +328,11 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
 <div class="toast" id="toast" role="status"></div>
 
 <!-- ?v= makes browsers fetch new scripts after an update (GitHub Pages caches them 10 min): change it whenever a .js file changes -->
-<script src="heroes.js?v=2026-12-13a"></script>
-<script src="icons/index.js?v=2026-12-13a"></script>
-<script src="bosses.js?v=2026-12-13a"></script>
-<script src="engine.js?v=2026-12-13a"></script>
-<script src="ocr/read.js?v=2026-12-13a"></script>
+<script src="heroes.js?v=2026-12-13b"></script>
+<script src="icons/index.js?v=2026-12-13b"></script>
+<script src="bosses.js?v=2026-12-13b"></script>
+<script src="engine.js?v=2026-12-13b"></script>
+<script src="ocr/read.js?v=2026-12-13b"></script>
 <script>
 {
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -437,7 +437,7 @@ const fxText = (e, star, mult = 1) => {
       + (e.who === 'other' ? ' (another ally only; not counted for this hero)' : e.who === 'team' ? ' (all allies)' : '') + (e.cond ? ` · when: ${e.cond}` : '') + (e.dur ? ` · ${e.dur}s` : '');
   }
   if (e.perStack != null) {  // per stack of the hero's own counter; the count is typed below
-    const amt = x => e.k === 'pen' ? `+${Math.round(x * 1000)}` : `+${+(x * 100).toFixed(1)}%`, nm = { atk: 'ATK', cdmg: 'Crit DMG', pen: 'DEF penetration' }[e.k] || e.k;
+    const amt = x => e.k === 'pen' ? `+${Math.round(x * 1000)}` : `+${+(x * 100).toFixed(1)}%`, nm = { atk: 'ATK', cdmg: 'Crit DMG', pen: 'DEF penetration', sp: `DMG (skill power) on ${where(e)}` }[e.k] || e.k;
     return `${amt(e.perStack * mult)} ${nm} per ${e.stack} stack` + (e.cap ? ` (max ${e.cap}: ${amt(e.perStack * mult * e.cap)})` : '') + (mult !== 1 ? ` (×${+mult.toFixed(2)}: skill power)` : '') + (e.dur ? ` · ${e.dur}s` : '');
   }
   if (e.manaRatio != null || e.hpLost != null) {  // grows with how full the mana bar is, or with HP lost
@@ -528,8 +528,8 @@ function modsCard() {
         x.m, (+S.mods.n[x.i] || 6) - 1)).join('') : '')
     + (skr.length ? `<h3>Skill buffs and debuffs</h3><p class="note" style="margin:0 0 6px">What this hero's own skills give: turn one on while its effect is up (its duration is on each effect). Don't also type these into Team buffs, or they count twice.</p>` + skr.map(x => row(x.m.stk ? numSel(x.i, cnt(x), v => v) : numSel(x.i, [0, 1], v => v ? 'On' : 'Off'), x.m)).join('') : '')
     + (bkr.length ? `<h3>Skill books</h3><p class="note" style="margin:0 0 6px">Counted as if every book is learned. Book effects that raise a buff or a stack count only while that row is on.</p>` + bkr.map(x => row('<span class="note" style="min-width:52px">Learned</span>', x.m)).join('') : '')
-    + (swr.length ? `<h3>Soul weapon</h3><p class="note" style="margin:0 0 6px">On while the soul weapon is active (its duration is on each effect). Advancements need the cast on too.</p>` + swr.map(x => row(numSel(x.i, [0, 1], v => v ? 'On' : 'Off'), x.m)).join('') : '')
-    + (pas.length ? `<h3>Passives, marks and stacks</h3><p class="note" style="margin:0 0 6px">Set how many are active: 0 is off, 1 is on, higher is stacks.</p>` + pas.map(x => row(numSel(x.i, cnt(x), v => v), x.m)).join('') : '')
+    + (swr.length ? `<h3>Soul weapon</h3><p class="note" style="margin:0 0 6px">On while the soul weapon is active (its duration is on each effect). Advancements need the cast on too.</p>` + swr.map(x => row(x.m.stk ? numSel(x.i, cnt(x), v => v ? `On ×${v}` : 'Off') : numSel(x.i, [0, 1], v => v ? 'On' : 'Off'), x.m)).join('') : '')
+    + (pas.length ? `<h3>Passives, marks and stacks</h3><p class="note" style="margin:0 0 6px">Set how many are active: 0 is off, 1 is on, higher is stacks.</p>` + pas.map(x => row(x.m.with ? `<span class="note" style="min-width:52px">With ${esc((M.find(y => y.m.src === x.m.with) || { m: { label: x.m.with } }).m.label.split(':')[0])}</span>` : numSel(x.i, cnt(x), v => v), x.m)).join('') : '')
     + flds(f('mods.enemies', 'Enemies (for per-enemy effects)'), ...(usesMana ? [f('mods.mana', 'Mana Recovery/Sec')] : []),
         ...statsUsed.map(k => f('mods.' + k, { pdef: 'P.DEF (stat page)', mdef: 'M.DEF (stat page)', hp: 'Max HP (stat page)' }[k])),
         ...(usesManaPct ? [f('mods.manaOrbs', 'Mana orbs held (0–6)')] : []), ...(usesHpLost ? [f('mods.hpLost', 'HP lost, %')] : []),

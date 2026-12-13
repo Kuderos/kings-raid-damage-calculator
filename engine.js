@@ -282,7 +282,9 @@
     const count0 = (m, i) => m.src === 'book' ? 1 : m.group ? (picked(m, i) ? 1 : 0) : /^t[12]$/.test(m.src) ? Math.max(perk(m), +(sel.n || {})[i] || 0) : +(sel.n || {})[i] || 0;
     // soul weapon advancements (sw1, sw2) change the cast: they count only while the cast row (sw) is on
     const swOn = h.mods.some((m, i) => m.src === 'sw' && count0(m, i));
-    const count = (m, i) => /^sw\d$/.test(m.src) && !swOn ? 0 : count0(m, i);
+    // a row 'with' another counts exactly when that row does (Erze: Advancement 2's max-stack bonus)
+    const count = (m, i) => { if (m.with) { const j = h.mods.findIndex(x => x.src === m.with); return j >= 0 && count(h.mods[j], j) ? 1 : 0; }
+      return /^sw\d$/.test(m.src) && !swOn ? 0 : count0(m, i); };
     const enabled = new Set(), inMods = new Set();
     // A ticked mod can also switch another skill off (Hilda [Void Frenzy] turns off her mana penetration), or set a
     // part to 0 (Hilda T3 S4 dark: "the DEF Penetration Boost no longer applies"): those parts then count nowhere.
@@ -313,7 +315,7 @@
       const gear = m.src === 'uw' || /^ut\d/.test(m.src), star = gear ? n - 1 : null;
       // m.stk: only these effect kinds stack, each up to its cap (gear can raise it); the mod's other effects count once
       const cap = m.stk ? stackCap(h, m, sel) : m.max;
-      const times = gear ? (cap ? Math.min(+((sel.k || {})[i] ?? cap), cap) : 1) : (m.stk ? Math.min(n, cap) : n);  // stacking UT: its own stack count
+      const times = gear ? (cap ? Math.min(+((sel.k || {})[i] ?? cap), cap) : 1) : (m.stk ? Math.min(n, cap) : m.max || m.stack ? n : Math.min(n, 1));  // stacking UT: its own stack count; an on/off row counts once (an older save may hold more)
       const each = e => { if (!m.stk) return times; if (!(e.k in m.stk)) return Math.min(times, 1);
         const c = stackCap(h, m, sel, e.k), t = Math.min(times, c); return m.dblAtMax && t >= c ? t * 2 : t; };  // Glenwys UW: doubled at max
       // vsFrom: a passive's value picked by another item's star (Reina S4 Crit DMG by her UT4)
