@@ -330,12 +330,12 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
 <div class="toast" id="toast" role="status"></div>
 
 <!-- ?v= makes browsers fetch new scripts after an update (GitHub Pages caches them 10 min): change it whenever a .js file changes -->
-<script src="heroes.js?v=2026-12-14d"></script>
-<script src="icons/index.js?v=2026-12-14d"></script>
-<script src="bosses.js?v=2026-12-14d"></script>
-<script src="runes.js?v=2026-12-14d"></script>
-<script src="engine.js?v=2026-12-14d"></script>
-<script src="ocr/read.js?v=2026-12-14d"></script>
+<script src="heroes.js?v=2026-12-14e"></script>
+<script src="icons/index.js?v=2026-12-14e"></script>
+<script src="bosses.js?v=2026-12-14e"></script>
+<script src="runes.js?v=2026-12-14e"></script>
+<script src="engine.js?v=2026-12-14e"></script>
+<script src="ocr/read.js?v=2026-12-14e"></script>
 <script>
 {
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -637,7 +637,7 @@ function buildDamage() {
       + `<h3>Unique treasures, accessory, orb</h3>` + flds(...g('atk', [['ut1', 'UT 1', 'pct'], ['ut2', 'UT 2', 'pct'], ['ut3', 'UT 3', 'pct'], ['ut4', 'UT 4', 'pct'], ['accAtk', 'Accessory ATK'], ['accLine', 'Accessory line', 'pct'], ['accEnch', 'Accessory enchant', 'pct'], ['orbLine', 'Orb line', 'pct'], ['orbEnch', 'Orb enchant', 'pct']])), `<div class="out" id="oAtk"></div>`)
   + card('Hero CDMG', flds(f('hit.critStat', 'Crit on sheet, without runes', 'pct'), ...g('crit', [['base', 'Base CDMG', 'pct'], ['a1Line', 'Primary line', 'pct'], ['a1Ench', 'Primary enchant', 'pct'], ['a2Line', 'Secondary line', 'pct'], ['a2Ench', 'Secondary enchant', 'pct'], ['ut1', 'UT 1', 'pct'], ['ut2', 'UT 2', 'pct'], ['ut3', 'UT 3', 'pct'], ['ut4', 'UT 4', 'pct'], ['accLine', 'Accessory line', 'pct'], ['accEnch', 'Accessory enchant', 'pct'], ['orbLine', 'Orb line', 'pct'], ['orbEnch', 'Orb enchant', 'pct']])))
   + runeCard()
-  + card('Pet, class and guild', flds(f('pet.atk', 'Pet %ATK (max 5%)', 'pct'), f('pet.flat', 'Pet flat ATK (no pet has it now)'), f('pet.pen', 'Pet penetration (max 50)'), f('pet.aspd', 'Pet ATK speed (max 50)'), f('classAtk', 'Class buff %ATK (max 52%)', 'pct'), f('guildAtk', 'Guild buff %ATK (max 10%)', 'pct'))
+  + card('Pet, class and guild', flds(f('pet.atk', 'Pet %ATK (max 5%)', 'pct'), f('pet.flat', 'Pet flat ATK (max 300)'), f('pet.pen', 'Pet penetration (max 50)'), f('pet.aspd', 'Pet ATK speed (max 50)'), f('classAtk', 'Class buff %ATK (max 52%)', 'pct'), f('guildAtk', 'Guild buff %ATK (max 10%)', 'pct'))
       + `<h3>Raider Growth Buff (team level)</h3>` + flds(f('raider.atk', '%ATK (max 12.5%)', 'pct'), f('raider.flat', 'Flat ATK (max 1,200)'), f('raider.pen', 'Penetration (max 95)'), f('raider.aspd', 'ATK speed (max 95)'),
         opt('raider.content', 'DMG dealt in this content', [['', 'None (other content)'], ['tm', 'Technomagic Kingdom Raids +3.5%'], ['dragon', 'Dragon Raids +3.5%'], ['field', 'Field Raids +3.5%'], ['shakmeh', 'Shakmeh +3.5%'], ['eclipse', 'Eclipse +3.5%'], ['wb', 'World Boss +3.5%'], ['guild', 'Guild Conquest +1.5%']]))
       + '<p class="note">Account buffs from the game tables, filled in at max (team level 200, every option fully enhanced); lower them to match your Buff screen. The DMG bonus counts as AMP and is set when you pick a World Boss, Shakmeh, Dragon Raid or Technomagic Kingdom Raid on the Bosses tab. The +80 ATK Spd is not counted yet.</p>')

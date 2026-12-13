@@ -351,6 +351,8 @@
   // comes from the option's BattleType condition, decoded from the table's own string pool in the client file.
   // The stats are "extra stats" (DefaultExtraStatData, TeamLevelBuffManager), the same kind as a pet's, which the battle
   // setup sums by option type (CampaignContext.SumExtraStatData): so %ATK adds to the pet's %ATK and flat ATK to its flat.
+  // Open question: the decoded client's battle setup only sums the avatar pet's stats there; the team-level buff list is
+  // used by its popup only. Counted here because the game shows it as applied.
   const RAIDER_DMG = { tm: .035, dragon: .035, field: .035, shakmeh: .035, eclipse: .035, wb: .035, guild: .015 };
 
   function compute(S, opt = {}) {
