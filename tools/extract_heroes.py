@@ -335,7 +335,13 @@ def hero_board(c, tf, cls):
 #   debuff (M.DMG taken +30%, 10 s, on the S3 skill row) becomes all DMG taken; the P.DMG half is added here.
 HAND_FX = {('Veronica', 't3s3d'): [{'k': 'pweak', 'v': 0.3, 'dur': 10, 'at': '60009231:1'}]}
 # Skill rows (a skill's own buffs) that stack, from the skill text: Talisha S3 "ATK by 5% ... stacked up to max 10 times"
-SKILL_STK = {('Talisha', 3): {'atk': 10}}
+SKILL_STK = {('Talisha', 3): {'atk': 10},
+             # Morrah S1 (patch 2026-12-11): each Flame stack +0.5% M.DMG taken (state MorrahBurn_3, max 120), from S1, its auto
+             # attacks (2314) and S4 (2340): one count, kept on the S1 row; the 2314/2340 copies are dropped (STACKS)
+             ('Morrah', 1): {'mweak': 120},
+             # Esker S2: ATK and Crit DMG "stacked up to max 10 times"; the DMG/DEF Pen part (10+ S4 stacks) also up to 10
+             ('Esker', 2): {'atkFlat': 10, 'cdmg': 10, 'pen': 10}}
+SKILL_LABEL = {('Morrah', 1): 'S1 Flame stacks on the target: M.DMG taken +0.5% each (S1, its auto attacks and S4 add them)'}
 _V = [0.02, 0.024, 0.029, 0.035, 0.042, 0.05]
 STACKS = {
     'Laudia': {5840: {'stk': {'pen': 10}, 'by': [{'src': 'uw', 'set': [14, 15, 16, 17, 18, 20]}]}},
@@ -373,7 +379,13 @@ STACKS = {
               'ut2': {'stk': {'atk': 50}, 'fx': [{'k': 'atk', 'who': 'self', 'v': .04, 'at': '9720:7', 'vs': [.016, .02, .024, .028, .034, .04]}]}},
     'May': {9014: {'stk': {'atkFlat': 8, 'pen': 8, 'nonHero': 10}}, 9015: {'stk': {'atkFlat': 8}}},
     'Valance': {k: {'stk': {'weak': 7}, 'by': [{'src': 'ut3', 'set': 10}]} for k in [*range(11134, 11140), *range(11155, 11159)]},
-    'Esker': {6940: {'stk': {'atkFlat': 13, 'nonHero': 13}}, 6939: {'stk': {'sp': 10}, 'by': [{'src': 't3s3d', 'set': 4}]}},  # T3 S3 dark: max 4
+    # Esker (patch 2026-12-11): S4 max 7 stacks, 13 with T3 S4 dark; S3's DMG stacks max 10, 5 with T3 S3 dark, whose
+    # kill-reset stack (6935) is the same stack, so its own copy is stripped; SW ATK +12% (and Crit DMG +20% with
+    # Advancement 1) per stack, max 5, 7 with Advancement 1
+    'Esker': {6940: {'stk': {'atkFlat': 7, 'nonHero': 7}, 'by': [{'src': 't3s4d', 'set': 13}]},
+              6939: {'stk': {'sp': 10}, 'by': [{'src': 't3s3d', 'set': 5}]}, 't3s3d': {'strip': ['sp']}, 6935: {'drop': 1},
+              'sw': {'stk': {'atk': 5, 'cdmg': 5}, 'by': [{'src': 'sw1', 'set': 7}]}},
+    'Morrah': {2314: {'drop': 1}, 2340: {'drop': 1}},
     'Bernheim': {7840: {'stk': {'atkFlat': 50}, 'by': [{'src': 'ut4', 'set': [70, 74, 79, 85, 92, 100]}]},  # UT4: max +20-50
                  93007812: {'stk': {'amp': 15}, 'by': [{'src': 'sw2', 'set': 30}]}},  # soul weapon DMG +2%: SW Advancement 2 max 30
     'Yuria': {4744: {'stk': {'mweak': 15}, 'by': [{'src': 'ut4', 'add': 10}]}},
@@ -495,7 +507,9 @@ def apply_stacks(name, mods, tf, idx=None):
             if not any(m['src'] == b['src'] for m in mods):
                 info = (tf.get('uw') if b['src'] == 'uw' else (tf.get('uts') or {}).get(b['src'][2:])) or {}
                 desc = re.sub(r'\[[0-9a-fA-F]{6}\]|\[-\]', '', info.get('description', ''))
-                mods.append({'src': b['src'], 'fx': [], 'label': f"{b['src'].upper()} {info.get('name', '')}: {desc}", 'raisesCap': 1})
+                t3 = re.match(r't3s(\d)([ld])$', b['src'])  # a T3 perk: named as the perk board names it
+                mods.append({'src': b['src'], 'fx': [], 'raisesCap': 1, **({'label': f"T3 S{t3[1]} {'light' if t3[2] == 'l' else 'dark'}", 'group': f't3s{t3[1]}'} if t3 else
+                             {'label': f"{b['src'].upper()} {info.get('name', '')}: {desc}"})})
     # 'disable' (a skill switching another passive off): a skill switching itself off after it fires means nothing for one
     # hit, and an 'on' that only switches something off has no value; a passive row left with nothing else is dropped
     own = lambda e: int(e['at'].split(':')[0])
@@ -862,7 +876,7 @@ def hero_mods(idx, c, tf, skills):
         # still off: something else switches it on (a UW, UT, perk or the soul weapon), and that row counts it
         fx = [e for e in fx if not e.get('off')]
         if fx:
-            row = {'src': 'skill', 'fx': fx, 'label': f"S{slot} {tnames.get(slot, '')}: skill effects"}
+            row = {'src': 'skill', 'fx': fx, 'label': SKILL_LABEL.get((name, slot)) or f"S{slot} {tnames.get(slot, '')}: skill effects"}
             st = SKILL_STK.get((name, slot))
             if st: row['stk'] = dict(st); row['max'] = max(st.values()); row['stack'] = 1
             out.append(row)
@@ -1026,7 +1040,9 @@ for idx, c in sorted(rb.creatures_by_index.items()):
             skills.append({'slot': 6, 'name': 'Soul Weapon', 'hits': 1, 'books': [], 'ops': swd, 'desc': desc[:900]})
     if skills:
         cls = rb.get_hero_class_name(c.get('TagType', 0))
-        heroes.append({'id': idx, 'name': name, 'class': cls, 'pos': POS.get(c.get('PositionType')), 'stars': stars, 'skills': skills,
+        heroes.append({'id': idx, 'name': name, 'class': cls, 'pos': POS.get(c.get('PositionType')),
+                       # damage type (CreatureTable AttrType 1/2): what a GetStateDamageR part deals (StatController.GetDefaultDamageFlag)
+                       'dmg': {1: 'phys', 2: 'magic'}.get((c.get('AttrType') or [0])[0]), 'stars': stars, 'skills': skills,
                        'mods': apply_stacks(name, hero_mods(idx, c, text_files.get(name) or hj, skills), text_files.get(name) or hj, idx),
                        'perks': hero_board(c, text_files.get(name) or hj, cls)})
 
@@ -1052,8 +1068,26 @@ if A.order_from:
     for h in heroes:
         p = _pos.get(h['name'])
         if not p: continue
+        # a row whose text changed in a patch: if it is the only unmatched row of its source on both sides, it takes the old row's place
+        got = {_key(m) for m in h['mods']}
+        for src in {m['src'] for m in h['mods']}:
+            olds = [k for k in p if k[0] == src and k not in got]
+            news = [m for m in h['mods'] if m['src'] == src and _key(m) not in p]
+            if len(olds) == 1 and len(news) == 1:
+                print(f"order-from: {h['name']} {src} row {p[olds[0]]} matched by source (text changed)")
+                p = dict(p); p[_key(news[0])] = p.pop(olds[0])
         keep = sorted([m for m in h['mods'] if _key(m) in p], key=lambda m: p[_key(m)])
-        h['mods'] = keep + [m for m in h['mods'] if _key(m) not in p]
+        # a row the new tables no longer make keeps its slot as an empty row, so later rows keep their positions
+        at = {p[_key(m)]: m for m in keep}
+        olds = {i: k for k, i in p.items()}
+        for i in range(max(at, default=-1) + 1):
+            if i not in at:
+                src, lab = olds[i]
+                print(f"order-from: {h['name']} row {i} ({src}) no longer in the tables: kept as an empty row")
+                g = re.match(r't3s\d|t5', src)  # a perk keeps its place on the perk board
+                at[i] = {'src': src, 'label': (lab if not lab.isdigit() else f'{src} (skill {lab})').split(':')[0] + ': no damage effect since a game patch',
+                         'fx': [], **({'group': g[0]} if g else {})}
+        h['mods'] = [at[i] for i in sorted(at)] + [m for m in h['mods'] if _key(m) not in p]
 
 # (Yanne's Dragon rows, added 2026-12-09, were kept last by hand; --order-from now keeps every hero's rows in place.)
 

@@ -6,9 +6,12 @@ Hero data now comes from **SPRK** (faber's server emulator):
 - since 2026-12-09, the tables come from the SPRK game client itself (`King's Raid_Data/Documents/Patch/StandaloneWindows/TableJit`,
   patched 2026-12-06), decoded with the same tools. They are newer than the repo's overrides: Viska's S1 and S3 book IV
   are +25% DMG (the older tables had S3 book IV empty), Aisha S3 has 2 damage parts, Theo S3 has 3, and Lucikiel S2 hits twice.
+- since 2026-12-13, the tables are the live patch of 2026-12-11/12 (Morrah, Esker, Shea, Isolet, Lewisia, Requina, Gladi,
+  Kara, Tyrfas and others; see HERO_AUDIT.md, "Live patch of 2026-12-11/12"). That patch also changed the state table, so
+  `--states` must point at the StateTable.jit of the same build as the tables.
 
 Rebuild with:
-`python -I tools/extract_heroes.py <merged tables> heroes.js --text <kingsraid-data>/table-data/sprk/en/heroes --scaling <kingsraid-data>/table-data/sprk/formula-scaling.json --label "SPRK game client tables of 2026-12-06"`
+`python -I tools/extract_heroes.py <merged tables> heroes.js --text <kingsraid-data>/table-data/sprk/en/heroes --scaling <kingsraid-data>/table-data/sprk/formula-scaling.json --label "SPRK game client tables of 2026-12-12" --order-from heroes.js --states <decoded client>/data/TableJit/StateTable.jit`
 (`<merged tables>` is the decoded client folder: `output/TableJit`, `output/TableData` and `output/heroes`.)
 
 ## What's new in the data
