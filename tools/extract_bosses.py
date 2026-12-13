@@ -69,7 +69,7 @@ def stats(cid, st, level, tier):
 UNLISTED = {11301: [1130163], **{c: [342963] for c in (3409, 3419, 3429, 3439, 3449)},
             5501: [550180], 5502: [550280], 7703: [770390], 7707: [770760], 8801: [880170]}
 # Plain-words timing for effects whose trigger the op itself doesn't show.
-WHEN = {1130163: 'when knocked down: stop Avalanche with enough M.DMG hits', 880370: 'when knocked down: drain its Rage to 0',
+WHEN = {1130163: 'when knocked down: Block its attacks 100 times during Avalanche (40 more each later Avalanche)', 880370: 'when knocked down: drain its Rage to 0',
         341870: 'when knocked down: drain its Rage to 0',
         342963: 'when knocked down: stop Avalanche with enough M.DMG hits',
         550180: 'when its Core is exposed: hit it with M.DMG during Defensive Mode',
@@ -78,6 +78,9 @@ WHEN = {1130163: 'when knocked down: stop Avalanche with enough M.DMG hits', 880
         770760: 'when knocked down: break its shield during Avalanche Blast',
         880170: "when neutralized: destroy the Executioner's Casket before it disappears",
         770742: 'while its Avalanche Blast shield is up'}
+# Timing that replaces the op's own (it lasts all fight, but only works while a stack count holds)
+WHEN_ONLY = {1130140: 'after each Avalanche, while [Frozen Shell] stacks last: 15 from the first Avalanche, 4 more from each later one; '
+                       'each M.DMG DoT tick removes 1'}  # 1130144; patch of 2026-12-11
 # The skill rows (field_1 0; rows with field_1 are trigger lists). TriggerType 1 = OnStart: the game keeps an OnStart
 # skill's ops for the whole fight with no duration (OperationInfo.IsInfinitePassiveOperation).
 SKILLS = [r for r in json.load(open(TJ / 'SkillTable.json', encoding='utf-8')) if not r.get('field_1')]
@@ -103,6 +106,10 @@ def describe(name, vals):
         if not vals or not re.search(r'Defense|Critical|Tough|Weak', vals[0]): return None
         return f"{vals[0]} fixed at {int(vals[2]):,}" if len(vals) > 2 and vals[1] == 'Custom' else None
     if name == 'SetDamage' and vals: return f"takes only {vals[0]} DMG per hit (while active)"
+    if name == 'ModDamage' and len(vals) > 1:  # [hits it lasts, DMG taken in permille]: amount += amount * v / 1000 (ModDamage.cs)
+        try: n, m = int(vals[0]), float(vals[1])
+        except ValueError: return None
+        return f"DMG taken {pct(m)} (\u00d7{1 + m / 1000:g} on each hit)" + (f", for {n} hits" if n < 1000000 else '')
     if v is None: return None  # e.g. ModToughness with no value: CC immunity, not the Tough stat
     label = {'ModWeakness': 'Weakness', 'ModPhysicalWeakness': 'P.Weakness', 'ModMagicalWeakness': 'M.Weakness',
              'ModToughness': 'Tough', 'ModPhysicalToughness': 'P.Tough', 'ModMagicalToughness': 'M.Tough',
@@ -137,6 +144,7 @@ def effects(c, extra):
             if op.get('ConditionType') and not (op.get('ConditionType') == 11 and op.get('ConditionValue') == [op.get('State')]):
                 when += ', on a condition'
             if s in WHEN: when = f"{when}, {WHEN[s]}"
+            if s in WHEN_ONLY: when = WHEN_ONLY[s]
             e = {'skill': sname, 'text': d, 'when': when}
             if defmod: e['def'] = defmod; e['when'] += ' (included in the DEF above)'
             m2 = re.fullmatch(r'Mod(Physical|Magical)?(DefensePower|Weakness)', nm)

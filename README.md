@@ -75,7 +75,7 @@ Challenge Raids are listed the way the game shows them: **Multi** (3 players) an
 **Single** Season, each at **Easy, Normal, Hard and Hell**. The original version from
 before the Challenge Raid rework is left out, since it is no longer in the game.
 
-The data in `bosses.js` comes from the SPRK game client's tables of 2026-12-06 (the same
+The data in `bosses.js` comes from the SPRK game client's tables of 2026-12-12 (the same
 client as the hero data), decoded with faber's tools, and is rebuilt with
 `python tools/extract_bosses.py <decoded client> bosses.js --enum <kingsraid-table-data> --label "..."`.
 The earlier copy (faber's older table dump) had Guild Raid, Challenge Raid and Dragon Raid
