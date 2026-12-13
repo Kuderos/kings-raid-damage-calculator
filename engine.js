@@ -58,9 +58,9 @@
       ut1: .14, ut2: .14, ut3: .14, ut4: .14, accAtk: 46659, accLine: .32, accEnch: .08, orbLine: .32, orbEnch: .04 },
     crit: { base: .3, wRune: 0, a1Line: 0, a1Ench: .04, a1Rune: 0, a2Line: 0, a2Ench: .04, a2Rune: 0,
       ut1: .28, ut2: .28, ut3: 0, ut4: 0, accLine: 0, accEnch: 0, orbLine: 0, orbEnch: 0 },
-    pet: { atk: .125, flat: 1200, pen: 95, aspd: 0 },
+    pet: { id: 0, star: 5, atk: .125, flat: 1200, pen: 95, aspd: 0 },  // id: the avatar pet (pets.js), 0 = the typed values
     classAtk: .24, guildAtk: .1, bossAmp: 0,
-    raider: { atk: .125, flat: 1200, pen: 95, aspd: 95, content: '' },  // Raider Growth Buff, every option at max (see RAIDER_DMG)
+    raider: { on: 1, atk: .125, flat: 1200, pen: 95, aspd: 95, content: '' },  // Raider Growth Buff, every option at max (see RAIDER_DMG); content: what you fight, for content-only DMG
     team: {
       flat: [75000, 1595899, 0, 170976, 7322345, 3763671, 75000, 0, 0, 0],
       atk: [1.05, .8, .25, .15, .5, .4, .8, .45, 1.55, .2],
@@ -97,7 +97,7 @@
   const defaults = () => {
     const S = sheetExample(), zero = o => { for (const k in o) {
       if (Array.isArray(o[k])) o[k] = o[k].map(() => 0); else if (typeof o[k] === 'number') o[k] = 0; else if (o[k] && typeof o[k] === 'object') zero(o[k]); } };
-    zero(S.atk); zero(S.crit); zero(S.pet); zero(S.def); zero(S.aspd); zero(S.art4);
+    zero(S.atk); zero(S.crit); zero(S.pet); zero(S.def); zero(S.aspd); zero(S.art4); S.pet.star = 5;
     ['pris', 'vero', 'annette', 'lavril', 'mediana', 'may'].forEach(k => zero(S[k]));
     S.classAtk = 0; S.guildAtk = 0; S.bossAmp = 0;
     TEAM_ROWS.forEach(([k, , kind]) => { S.team[k] = S.team[k].map(() => kind === 'mult' ? 1 : 0); });
@@ -345,27 +345,46 @@
 
   // Raider Growth Buff (TeamLevelBuffOptionTable, enhanced up to 6 times). TeamLevelTable grants an option at many team
   // levels and the same option comes back at several of them, so they add up. At team level 200 with every option at max:
-  // ATK +12.5% (8 levels) and +1,200 (6 levels), DEF Penetration +95, ATK Spd +95 (5 levels each), as the game's
-  // "Total Applied Buffs" screen shows (checked in game 2026-12-14: ATK +12.5%, +1,200, Max HP +12.5%, +12,000), and
-  // "DMG dealt" (ModAttackPower, counted as AMP) in one kind of content each: +3.5%, Guild Conquest +1.5%. The content
-  // comes from the option's BattleType condition, decoded from the table's own string pool in the client file.
-  // The stats are "extra stats" (DefaultExtraStatData, TeamLevelBuffManager), the same kind as a pet's, which the battle
-  // setup sums by option type (CampaignContext.SumExtraStatData): so %ATK adds to the pet's %ATK and flat ATK to its flat.
-  // Open question: the decoded client's battle setup only sums the avatar pet's stats there; the team-level buff list is
-  // used by its popup only. Counted here because the game shows it as applied.
-  const RAIDER_DMG = { tm: .035, dragon: .035, field: .035, shakmeh: .035, eclipse: .035, wb: .035, guild: .015 };
+  // Raider Growth (team level buff, TeamLevelBuffOptionTable): nodes open at team levels and are reinforced with gold from a
+  // start value to a max. Fully reinforced at team level 200 they sum to ATK +12.5% (8 nodes), +1,200 (6), DEF Penetration
+  // +95 and ATK Spd +95 (5 each), as the game's "Total Applied Buffs" popup shows (checked in game 2026-12-14), and "DMG
+  // dealt" (ModAttackPower, counted as AMP) +3.5% in each kind of content (one node each; each World Boss its own), Guild
+  // Conquest +1.5%. Not counted: the Arena-only ATK +8% nodes. The fields hold the popup's totals.
+  // Open question: no decoded battle setup adds these. The client sums only the avatar pet's extra stats
+  // (CampaignContext.GetMyBuffStatInfo), the SPRK server sends the avatar pet's for Guild Conquest and none for Eclipse; the
+  // team-level list is read only by its popup. raider.on (default on) decides whether they count.
+  const RAIDER_DMG = { tm: .035, dragon: .035, field: .035, shakmeh: .035, eclipse: .035, wb1: .035, wb2: .035, wb3: .035, wb: .035, guild: .015 };  // wb: older saves
+
+  // The avatar pet (Lil' Raider): one option from pets.js at the pet's star (only Legendary values grow with stars).
+  // Only this one pet counts in battle (PetManager reads the pet at AvatarPetIndex). A content-only option ("DMG dealt +3.5%
+  // in all Dragon Raids") counts when the fight's content matches; Arena ones never do here. Options that are not damage
+  // stats (HP, DEF, toughness) count nothing. id 0: the typed values (older saves; the sheet's "pet" row).
+  function petTotals(pet, data, content) {
+    const t = { atk: 0, flat: 0, pen: 0, aspd: 0, amp: 0, typed: true, pet: null, v: 0, counted: false };
+    pet = pet || {};
+    if (!+pet.id) return { ...t, atk: +pet.atk || 0, flat: +pet.flat || 0, pen: +pet.pen || 0, aspd: +pet.aspd || 0 };
+    const p = data && data.pets.find(x => x.id === +pet.id);
+    if (!p) return { ...t, typed: false };
+    const v = p.v[Math.max(0, Math.min(5, Math.round(+pet.star || 0)))];
+    const counted = ['atk', 'flat', 'pen', 'aspd', 'amp'].includes(p.k) && (!p.content || p.content === content);
+    if (counted) t[p.k] = v;
+    return { ...t, typed: false, pet: p, v, counted };
+  }
 
   function compute(S, opt = {}) {
+    const Ra = S.raider || {}, Pt = opt.legacy ? null : petTotals(S.pet, opt.pets || root.KR_PETS, Ra.content);
+    if (Pt) S = { ...S, pet: { ...S.pet, atk: Pt.atk, flat: Pt.flat, pen: Pt.pen, aspd: Pt.aspd } };  // the picked pet, for the support-hero tabs too
     const r = computeSheet(S, opt);
     if (opt.legacy) return r;
-    const Ra = S.raider || {}, raAmp = RAIDER_DMG[Ra.content] || 0;
-    r.raider = { atk: +Ra.atk || 0, flat: +Ra.flat || 0, pen: +Ra.pen || 0, aspd: +Ra.aspd || 0, amp: raAmp };
+    r.pet = Pt;
+    const on = Ra.on == null || +Ra.on ? 1 : 0, raAmp = on * (RAIDER_DMG[Ra.content] || 0);
+    r.raider = { on, atk: on * (+Ra.atk || 0), flat: on * (+Ra.flat || 0), pen: on * (+Ra.pen || 0), aspd: on * (+Ra.aspd || 0), amp: raAmp };
     // ATK speed (StatController, faber's decode): pet and Raider Growth are ModAttackSpeed, a flat add to the stat before battle;
     // skill buffs are ModAttackSpeedR, a % of that: (sheet + pet + raider) x (1 + buffs). The legacy sheet multiplied the pet in.
     r.aspdTotal = (S.aspd.sheet + S.pet.aspd + r.raider.aspd) * (1 + r.aspdBuffs); r.aspd = aspdCurve(r.aspdTotal);
     r.petAtk = r.sheetAtk * (1 + S.pet.atk + r.raider.atk) + S.pet.flat + r.raider.flat;  // pet and Raider Growth: one pool of extra stats
     r.buffedAtk = fl(r.petAtk * (1 + r.atkBuffPct));
-    r.amp += raAmp;
+    r.amp += raAmp + Pt.amp;
     const M = opt.heroes && S.mods ? modTotals(opt.heroes, S.pick, S.mods, { atk: r.petAtk, race: S.target.race || '' }) : null;  // ticked hero modifiers
     if (M) { r.atkBuffPct += M.atk; r.flatBuff += M.atkFlat; r.cdmg += M.cdmg; r.amp += M.amp; r.boss *= 1 + M.boss; r.nonHero *= 1 + M.nonHero; r.mods = M; }
     const T = S.team, H = S.hit, G = S.target, D = S.def;
@@ -677,6 +696,6 @@
     return sets.map(x => ({ ...x, gain: times.map(t => tmScore(S, r, x.counts, t) - 1) }));
   }
 
-  const api = { runeTotals, RAIDER_DMG, XFER, transfer, compute, defaults, sheetExample, stackInfo, scaleMod, hitDamage, heroSkill, gearPart, partHits, raceOK, modTotals, stackCap, defK, soften, FORMULA, TEAM_COLS, TEAM_ROWS, AA_BUFFS, LAVRIL_OPTS, GALG_TIMES, GALG_MIXES, BOSSES, QUIRKS, TM_LINES, tmScore, tmRank, tmSetup, tmCurve, penCurve, critCurve, critResCurve, critChance, shredCurve, aspdCurve };
+  const api = { runeTotals, petTotals, RAIDER_DMG, XFER, transfer, compute, defaults, sheetExample, stackInfo, scaleMod, hitDamage, heroSkill, gearPart, partHits, raceOK, modTotals, stackCap, defK, soften, FORMULA, TEAM_COLS, TEAM_ROWS, AA_BUFFS, LAVRIL_OPTS, GALG_TIMES, GALG_MIXES, BOSSES, QUIRKS, TM_LINES, tmScore, tmRank, tmSetup, tmCurve, penCurve, critCurve, critResCurve, critChance, shredCurve, aspdCurve };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.KR = api;
 })(this);
