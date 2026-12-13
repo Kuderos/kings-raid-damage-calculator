@@ -92,11 +92,13 @@ Runes of Blasphemy, Velkazar runes, legendary runes and the lower grades. A Rune
 rolls its main option (ATK 25–30%, Crit DMG 50–60%, Penetration 250–300 …): type the roll the
 game shows.
 
-- Rune **ATK** adds to Gear %ATK and rune **Crit DMG** to Hero CDMG. In the game's stat code
-  (`StatCalculator`) every rune on the hero's applied rune page adds its stats to the hero's,
-  before the gear options, as the old gear runes did.
-- Penetration, Crit and the other stats are listed, not counted. Copy Penetration from the
-  hero's stat page into "Penetration on sheet".
+- Rune **ATK** adds to Gear %ATK, rune **Crit DMG** to Hero CDMG and rune **Penetration** to
+  the pen points. In the game's stat code (`StatCalculator`) every rune on the hero's applied
+  rune page adds its stats to the hero's, before the gear options, as the old gear runes did.
+- "Penetration on sheet, without runes" (DEF card) is the rest of the hero's Penetration. A
+  number copied from the hero's stat page already has the runes in it: take their share off, or
+  it counts twice.
+- Crit and the other stats are listed, not counted.
 - A Rune of Blasphemy's **Additional Skill** depends on the hero's class (Knight/Warrior,
   Assassin/Mechanic/Archer, Wizard/Priest). The card lists the ones for the picked hero, with the
   roll range; they are not counted.

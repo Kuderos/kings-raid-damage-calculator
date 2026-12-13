@@ -330,12 +330,12 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
 <div class="toast" id="toast" role="status"></div>
 
 <!-- ?v= makes browsers fetch new scripts after an update (GitHub Pages caches them 10 min): change it whenever a .js file changes -->
-<script src="heroes.js?v=2026-12-14a"></script>
-<script src="icons/index.js?v=2026-12-14a"></script>
-<script src="bosses.js?v=2026-12-14a"></script>
-<script src="runes.js?v=2026-12-14a"></script>
-<script src="engine.js?v=2026-12-14a"></script>
-<script src="ocr/read.js?v=2026-12-14a"></script>
+<script src="heroes.js?v=2026-12-14b"></script>
+<script src="icons/index.js?v=2026-12-14b"></script>
+<script src="bosses.js?v=2026-12-14b"></script>
+<script src="runes.js?v=2026-12-14b"></script>
+<script src="engine.js?v=2026-12-14b"></script>
+<script src="ocr/read.js?v=2026-12-14b"></script>
 <script>
 {
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -605,7 +605,7 @@ function runeCard() {
   }).join('');
   const typed = ['atk', 'crit'].some(c => ['wRune', 'a1Rune', 'a2Rune'].some(k => +S[c][k]));
   return card('Runehenge', `<div class="rh">${slots}</div><div class="out" id="oRune"></div><ul class="note flags" id="rhWarn"></ul>`
-    + `<p class="note">Rune ATK adds to Gear %ATK and rune Crit DMG to Hero CDMG, as in the game, where runes add to the hero's stats before the gear options. Penetration, Crit and the other stats are listed but not counted: copy Penetration from the hero's stat page into “Penetration on sheet”. Additional Skills are listed for this hero's class and not counted.</p>`
+    + `<p class="note">Rune ATK adds to Gear %ATK, rune Crit DMG to Hero CDMG and rune Penetration to the pen points, as in the game, where runes add to the hero's stats before the gear options. If you copy Penetration from the hero's stat page, take the runes' share off “Penetration on sheet, without runes”, or it counts twice. Crit and the other stats are listed but not counted. Additional Skills are listed for this hero's class and not counted.</p>`
     + `<details ${typed ? 'open' : ''} style="margin-top:10px"><summary class="lbl">Typed rune values (older saves, screenshot reader)</summary>`
     + flds(f('atk.wRune', 'Rune %ATK, weapon', 'pct'), f('atk.a1Rune', 'Rune %ATK, armor 1', 'pct'), f('atk.a2Rune', 'Rune %ATK, armor 2', 'pct'),
         f('crit.wRune', 'Rune CDMG, weapon', 'pct'), f('crit.a1Rune', 'Rune CDMG, armor 1', 'pct'), f('crit.a2Rune', 'Rune CDMG, armor 2', 'pct'))
@@ -613,7 +613,7 @@ function runeCard() {
 }
 function runeOut() {
   const o = $('#oRune'); if (!o || !R.runes) return; const T = R.runes, cls = heroClass();
-  o.innerHTML = T.used.length ? outs(Object.entries(T.stats).map(([k, v]) => [RUNE_STAT[k] || k, '+' + runeVal(k, v), k === 'AddAttackR' || k === 'CriticalPower'])) : '<div>No rune in any slot.</div>';
+  o.innerHTML = T.used.length ? outs(Object.entries(T.stats).map(([k, v]) => [RUNE_STAT[k] || k, '+' + runeVal(k, v), k === 'AddAttackR' || k === 'CriticalPower' || k === 'PiercePower'])) : '<div>No rune in any slot.</div>';
   const sk = T.used.filter(u => u.rune.kind === 'blasphemy').flatMap(u => u.rune.skills.filter(([g]) => !cls || g.includes(cls)).map(([g, t]) => `<li><b>${RD.slots[u.slot]}</b>${cls ? '' : ` (${g.join('/')})`}: ${esc(t)}</li>`));
   const W = [];
   if (T.bad.length) W.push(`${T.bad.map(i => RD.slots[i]).join(', ')}: that rune does not fit this slot, so it counts nothing.`);
@@ -643,7 +643,7 @@ function buildDamage() {
       + '<p class="note">Account buffs from the game tables, filled in at max (team level 200, every option fully enhanced); lower them to match your Buff screen. The DMG bonus counts as AMP and is set when you pick a World Boss, Shakmeh, Dragon Raid or Technomagic Kingdom Raid on the Bosses tab. The +80 ATK Spd is not counted yet.</p>')
   + card('Team buffs', team, flds(f('bossAmp', 'Other AMP', 'pct')) + `<p class="note">Each column is one hero’s buffs on this hero; leave a cell at 0 (×1 for × rows) if it gives none. Flat ATK, %ATK, %CDMG and AMP add up. Boss and non-hero (×) multiply. %DMG multiplies across heroes and adds within one cell. Ignore DEF counts only on hits that ignore DEF, Continuous DMG only on DoT ticks, Normal AA only on normal attacks.</p>`)
   + card('Target', flds(f('target.atkLv', 'Your level'), f('target.defLv', 'Target level'), f('def.target', 'Target DEF'), f('target.defBuff', 'Target DEF buffs', 'pct'),
-      ...S.def.shred.map((_, i) => f('def.shred.' + i, '%DEF shred ' + (i + 1), 'pct')), f('def.flat', 'Flat DEF shred'), f('def.pen', 'Penetration on sheet'), f('target.pctPen', '%Pen (share of target DEF)', 'pct'),
+      ...S.def.shred.map((_, i) => f('def.shred.' + i, '%DEF shred ' + (i + 1), 'pct')), f('def.flat', 'Flat DEF shred'), f('def.pen', 'Penetration on sheet, without runes'), f('target.pctPen', '%Pen (share of target DEF)', 'pct'),
       f('target.weakness', 'Target weakness', 'pct'), f('target.tough', 'Target tough', 'pct'), f('target.critTaken', 'Target CDMG taken', 'pct'), f('target.dmgRed', 'Target DMG reduction (Def Power)', 'pct'), opt('target.race', 'Target race', [['', 'Other'], ['Dragon', 'Dragon'], ['Draconian', 'Draconian']])),
     `<div class="chips">${KR.BOSSES.flatMap(b => b[2]).map(([n, def, red, w], i) => `<button data-boss="${i}" ${red < 0 ? 'title="DMG taken from Rezin’s v1.3 sheet (entered as negative DMG reduction). The game files have no such value: see Open questions."' : ''}>${n}: DEF ${def.toLocaleString('en-US')}${red < 0 ? ', takes +' + pc(-red, 0) + ' DMG (sheet)' : red ? ', DMG red. ' + pc(red, 0) : ''}${w ? ', weakness +' + pc(w, 0) : ''}</button>`).join('')}</div><p class="note">Raids, Challenge Raid, Shakmeh and more: pick one on the <a href="#bosses">Bosses</a> tab.</p><div class="out" id="oDef"></div>`)
   + (S.hit.type === 'aa' ? card('Normal attack buffs', flds(...KR.AA_BUFFS.map(([n, o], i) => sel('aa.' + i, n, o)))) : '')

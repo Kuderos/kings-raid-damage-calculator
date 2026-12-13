@@ -361,7 +361,7 @@
     const T = S.team, H = S.hit, G = S.target, D = S.def;
     const base = {
       ratio: S.skill.ratio, flat: S.skill.flat, targetDef: D.target, defBuff: G.defBuff, shred: r.shredSum + (M ? M.shred : 0), flatShred: D.flat + (M ? M.flatShred : 0),
-      pen: D.pen + S.pet.pen + r.raider.pen + (M ? M.pen : 0), pctPen: G.pctPen, ignoresDef: H.ignoresDef || !!(M && M.ign), atkLv: G.atkLv, defLv: G.defLv,
+      pen: D.pen + r.runes.pen + S.pet.pen + r.raider.pen + (M ? M.pen : 0), pctPen: G.pctPen, ignoresDef: H.ignoresDef || !!(M && M.ign), atkLv: G.atkLv, defLv: G.defLv,
       weakness: G.weakness + (M ? M.weak : 0), tough: G.tough, crit: H.crit, critTaken: G.critTaken, type: H.type,
       skillPower: H.skillPower, bookPower: H.bookPower + (M ? M.sp : 0), skillPowerFlat: H.skillPowerFlat, stacks: H.stacks,
       ignoreDefPow: r.ignoreDef, dotPow: r.cont, amp: r.amp, dmgRed: G.dmgRed, boss: r.boss, nonHero: r.nonHero, race: M ? 1 + M.race : 1, raceName: G.race,
@@ -407,12 +407,12 @@
 
   // Runehenge (StatCalculator, live client): every rune on the hero's applied rune page adds its stats to the hero's,
   // before the gear options; so rune %ATK joins the gear %ATK pool and rune Crit DMG the gear Crit DMG, as the old
-  // weapon/armor rune lines did. A Rune of Blasphemy rolls one main option value, used for each of its stats.
+  // weapon/armor rune lines did, and rune Penetration adds to the sheet's Penetration points. A Rune of Blasphemy rolls one main option value, used for each of its stats.
   // Units (runes.js): %-stats in tenths of a percent (250 = +25%), the rest in stat points. A rune in a slot it does
   // not fit counts nothing and is reported in bad.
   const runeIndex = new WeakMap();
   function runeTotals(rh, data) {
-    const t = { stats: {}, atk: 0, cdmg: 0, used: [], bad: [] };
+    const t = { stats: {}, atk: 0, cdmg: 0, pen: 0, used: [], bad: [] };
     if (!data || !rh) return t;
     let byId = runeIndex.get(data); if (!byId) runeIndex.set(data, byId = new Map(data.runes.map(x => [x.id, x])));
     rh.id.forEach((id, i) => { const x = byId.get(+id); if (!x) return;
@@ -420,7 +420,7 @@
       const st = x.stats || Object.fromEntries(Object.entries(x.roll).map(([k, [lo, hi]]) => [k, Math.min(hi, Math.max(lo, Math.round((+rh.roll[i] || 0) * (data.pct.includes(k) ? 10 : 1)) || hi))]));
       for (const k in st) t.stats[k] = (t.stats[k] || 0) + st[k];
       t.used.push({ slot: i, rune: x, stats: st }); });
-    t.atk = (t.stats.AddAttackR || 0) / 1000; t.cdmg = (t.stats.CriticalPower || 0) / 1000;
+    t.atk = (t.stats.AddAttackR || 0) / 1000; t.cdmg = (t.stats.CriticalPower || 0) / 1000; t.pen = t.stats.PiercePower || 0;  // pen in points, like the sheet's
     return t;
   }
 
