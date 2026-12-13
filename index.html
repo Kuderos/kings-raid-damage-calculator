@@ -330,13 +330,13 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
 <div class="toast" id="toast" role="status"></div>
 
 <!-- ?v= makes browsers fetch new scripts after an update (GitHub Pages caches them 10 min): change it whenever a .js file changes -->
-<script src="heroes.js?v=2026-12-14j"></script>
-<script src="icons/index.js?v=2026-12-14j"></script>
-<script src="bosses.js?v=2026-12-14j"></script>
-<script src="runes.js?v=2026-12-14j"></script>
-<script src="pets.js?v=2026-12-14j"></script>
-<script src="engine.js?v=2026-12-14j"></script>
-<script src="ocr/read.js?v=2026-12-14j"></script>
+<script src="heroes.js?v=2026-12-14k"></script>
+<script src="icons/index.js?v=2026-12-14k"></script>
+<script src="bosses.js?v=2026-12-14k"></script>
+<script src="runes.js?v=2026-12-14k"></script>
+<script src="pets.js?v=2026-12-14k"></script>
+<script src="engine.js?v=2026-12-14k"></script>
+<script src="ocr/read.js?v=2026-12-14k"></script>
 <script>
 {
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -620,18 +620,23 @@ const petVal = (k, v) => PET_PCT.includes(k) ? +(v * 100).toFixed(1) + '%' : ful
 const petOpt = p => `${PET_STAT[p.k]} +${p.v[0] === p.v[5] ? petVal(p.k, p.v[5]) : petVal(p.k, p.v[0]).replace('%', '') + '–' + petVal(p.k, p.v[5])}${p.where ? ' ' + p.where : ''}`;
 const CONTENTS = [['', 'Other content (no DMG dealt bonus)'], ['tm', 'Technomagic Kingdom Raids'], ['dragon', 'Dragon Raids'], ['field', 'Field Raids'], ['shakmeh', 'Shakmeh'],
   ['eclipse', 'Eclipse'], ['wb1', 'World Boss Mountain Fortress'], ['wb2', 'World Boss Protianus'], ['wb3', 'World Boss Xanadus'], ['guild', 'Guild Conquest']];
+let petsOpen = false;
+const ownMap = () => new Map(KR.petOwned(S.pet));
 function petCard() {
-  const cur = +S.pet.id, x = PD && PD.pets.find(q => q.id === cur);
-  const groups = PD ? PD.grades.map(g => { const ps = PD.pets.filter(q => q.grade === g); return `<optgroup label="${g}">${ps.map(q => `<option value="${q.id}" ${q.id === cur ? 'selected' : ''}>${esc(q.name + (q.title ? ' (' + q.title + ')' : '') + ' · ' + petOpt(q))}</option>`).join('')}</optgroup>`; }).join('') : '';
-  const pick = `<label class="fld" style="grid-column:1/-1">Avatar pet (Lil' Raider)<select id="i-pet-id" data-p="pet.id" data-k="str"><option value="0">None, or the typed values below</option>${groups}</select></label>`;
-  const star = x && x.v[0] !== x.v[5] ? sel('pet.star', 'Pet stars', [0, 1, 2, 3, 4, 5], v => v + '★') : '';
-  const typed = ['atk', 'flat', 'pen', 'aspd'].some(k => +S.pet[k]);
-  return flds(opt('raider.content', 'Content you are fighting', CONTENTS.concat(S.raider.content === 'wb' ? [['wb', 'World Boss (older save: pick the boss)']] : []))) + `<h3>Pet</h3>` + flds(pick, star)
+  const own = ownMap(), typed = ['atk', 'flat', 'pen', 'aspd'].some(k => +S.pet[k]);
+  const pick = q => { const grows = q.v[0] !== q.v[5], cur = own.has(q.id) ? (grows ? Math.max(0, Math.min(5, own.get(q.id) || 0)) : 0) : -1;
+    const opts = grows ? [-1, 0, 1, 2, 3, 4, 5] : [-1, 0], lab = v => v < 0 ? 'Not owned' : grows ? v + '★ (' + petVal(q.k, q.v[v]) + ')' : 'Owned';
+    return `<label class="fld">${esc(q.name + (q.title ? ' (' + q.title + ')' : ''))}<span class="note" style="margin:0">${esc(petOpt(q))}</span><select data-own="${q.id}">${opts.map(v => `<option value="${v}" ${v === cur ? 'selected' : ''}>${lab(v)}</option>`).join('')}</select></label>`; };
+  const list = PD ? PD.grades.map(g => `<h3>${g}</h3>` + flds(...PD.pets.filter(q => q.grade === g).map(pick))).join('') : '';
+  return flds(opt('raider.content', 'Content you are fighting', CONTENTS.concat(S.raider.content === 'wb' ? [['wb', 'World Boss (older save: pick the boss)']] : []))) + `<h3>Pets</h3>`
     + `<div class="out" id="oPet"></div>`
-    + `<details ${typed && !cur ? 'open' : ''} style="margin-top:10px"><summary class="lbl">Typed pet values (older saves, Rezin’s sheet)</summary>`
+    + `<details id="petList" ${petsOpen ? 'open' : ''} style="margin-top:10px"><summary class="lbl" id="petSum">Pets you own (${own.size} of ${PD ? PD.pets.length : 0})</summary>`
+    + `<div style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0"><button type="button" data-petall="5">Own all, Legendary at 5★</button><button type="button" data-petall="-1">Clear</button></div>${list}</details>`
+    + `<details ${typed && !own.size ? 'open' : ''} style="margin-top:10px"><summary class="lbl">Typed pet values (older saves, Rezin’s sheet)</summary>`
     + flds(f('pet.atk', 'Pet %ATK', 'pct'), f('pet.flat', 'Pet flat ATK'), f('pet.pen', 'Pet penetration'), f('pet.aspd', 'Pet ATK speed'))
-    + `<p class="note">Used only when no pet is picked above. Rezin’s sheet put the account buffs here (12.5%, 1,200, 95), which are the Raider Growth totals: if you keep those, set Raider Growth to 0 below, or they count twice.</p></details>`;
+    + `<p class="note">Used only when no pet is marked as owned above.</p></details>`;
 }
+function setOwned(m) { S.pet.owned = [...m].map(([id, st]) => id + ':' + st).join(','); S.pet.id = 0; }
 function raiderStep() {
   const n = PD && PD.raider.content.find(c => c.k === 'amp' && c.content === S.raider.content);
   if (!n || !n.steps) return '';
@@ -640,10 +645,11 @@ function raiderStep() {
 }
 function petOut() {
   const o = $('#oPet'); if (!o || !R.pet) return; const P = R.pet;
-  if (P.typed) { o.innerHTML = outs([['Pet', 'typed values'], ['Pet %ATK', pc(P.atk)], ['Pet flat ATK', full(P.flat)], ['Pet penetration', full(P.pen)]]); return; }
-  if (!P.pet) { o.innerHTML = '<div>That pet is not in the pet list.</div>'; return; }
-  const why = P.counted ? 'counted' : !['atk', 'flat', 'pen', 'aspd', 'amp'].includes(P.pet.k) ? 'not a damage stat' : /^(lov|loh|gw)$/.test(P.pet.content) ? 'Arena only, not counted' : 'other content, not counted';
-  o.innerHTML = outs([[P.pet.name + ', ' + P.pet.grade, PET_STAT[P.pet.k] + ' +' + petVal(P.pet.k, P.v) + (P.pet.where ? ' ' + P.pet.where : ''), P.counted], ['In this damage', why]]);
+  if (P.typed) { o.innerHTML = outs([['Pets', 'none owned: typed values'], ['Pet %ATK', pc(P.atk)], ['Pet flat ATK', full(P.flat)], ['Pet penetration', full(P.pen)]]); return; }
+  const off = P.items.filter(x => !x.counted).length;
+  o.innerHTML = outs([['Pets owned', String(P.items.length)], ['%ATK', pc(P.atk, 1), 1], ['Flat ATK', full(P.flat), 1], ['Penetration', full(P.pen), 1], ['ATK Spd', full(P.aspd), 1],
+    ['DMG dealt here', pc(P.amp, 1), 1], ['Not counted here', off + ' (HP, DEF, other content, Arena)']]);
+  const sm = $('#petSum'); if (sm) sm.textContent = `Pets you own (${P.items.length} of ${PD.pets.length})`;
 }
 function runeOut() {
   const o = $('#oRune'); if (!o || !R.runes) return; const T = R.runes, cls = heroClass();
@@ -755,13 +761,18 @@ function render() {
 const snap = () => { hist.push(JSON.stringify(S)); if (hist.length > 30) hist.shift(); };
 const save = () => store.set(KEY, S);
 let typing;
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-petall]'); if (!b || !PD) return;
+  const v = +b.dataset.petall; snap(); setOwned(v < 0 ? new Map() : new Map(PD.pets.map(q => [q.id, q.v[0] !== q.v[5] ? v : 0]))); save(); buildDamage(); render(); });
+document.addEventListener('change', e => { const el = e.target; if (!el.dataset || el.dataset.own == null) return;
+  const m = ownMap(), v = +el.value; snap(); if (v < 0) m.delete(+el.dataset.own); else m.set(+el.dataset.own, v); setOwned(m); save(); render(); });
+document.addEventListener('toggle', e => { if (e.target.id === 'petList') petsOpen = e.target.open; }, true);
 document.addEventListener('toggle', e => { const c = e.target.dataset && e.target.dataset.card; if (c) { e.target.open ? closedCards.delete(c) : closedCards.add(c); store.set(CLOSED_KEY, [...closedCards]); } if (e.target.id === 'fine') fineOpen = e.target.open; if (e.target.id === 'browse') browseOpen = e.target.open; }, true);
 document.addEventListener('input', e => {
   const el = e.target, p = el.dataset?.p;
   if (el.dataset?.ws != null) { S.pick.parts = { ...(S.pick.parts || {}), [el.dataset.ws]: el.checked }; save(); render(); return; }
   if (!p) { if (el.id === 'bSearch' || el.id === 'bGroup') buildBosses(); return; }
   const k = el.dataset.k;
-  if (k === 'text' || k === 'str') { if (p.startsWith('rh.id.')) { set(p, +el.value); S.rh.roll[+p.slice(6)] = 0; } else if (p === 'pet.id') set(p, +el.value); else set(p, el.value); if (p === 'pick.hero' || p === 'pick.slot') newSkill(p === 'pick.hero'); if (p === 'pick.op') partChanged(); if (p.startsWith('pick.')) applyPick(); if (k === 'str') { snap(); save(); buildDamage(); render(); return; } }
+  if (k === 'text' || k === 'str') { if (p.startsWith('rh.id.')) { set(p, +el.value); S.rh.roll[+p.slice(6)] = 0; } else set(p, el.value); if (p === 'pick.hero' || p === 'pick.slot') newSkill(p === 'pick.hero'); if (p === 'pick.op') partChanged(); if (p.startsWith('pick.')) applyPick(); if (k === 'str') { snap(); save(); buildDamage(); render(); return; } }
   else { const n = parseFloat(String(el.value).replace(',', '.')); if (!isFinite(n)) return; if (!typing) snap(); clearTimeout(typing); typing = setTimeout(() => typing = null, 800); set(p, k === 'pct' ? n / 100 : n); if (p.startsWith('pick.') || /^mods\.(pdef|mdef|hp)$/.test(p)) applyPick(); if (k === 'sel' && /^mods\.[ngk]\./.test(p)) { applyPick(); save(); buildDamage(); render(); return; } }  // a gear star can change the part (UW/UT hits, Chase UT2, Cleo UW)
   save(); render();
 });

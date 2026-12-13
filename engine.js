@@ -58,7 +58,7 @@
       ut1: .14, ut2: .14, ut3: .14, ut4: .14, accAtk: 46659, accLine: .32, accEnch: .08, orbLine: .32, orbEnch: .04 },
     crit: { base: .3, wRune: 0, a1Line: 0, a1Ench: .04, a1Rune: 0, a2Line: 0, a2Ench: .04, a2Rune: 0,
       ut1: .28, ut2: .28, ut3: 0, ut4: 0, accLine: 0, accEnch: 0, orbLine: 0, orbEnch: 0 },
-    pet: { id: 0, star: 5, atk: .125, flat: 1200, pen: 95, aspd: 0 },  // id: the avatar pet (pets.js), 0 = the typed values
+    pet: { owned: '', id: 0, star: 5, atk: .125, flat: 1200, pen: 95, aspd: 0 },  // owned: 'petId:star,...' (pets.js); id/star: one pet (older saves); typed values when none
     classAtk: .24, guildAtk: .1, bossAmp: 0,
     raider: { atk: .125, flat: 1200, pen: 95, aspd: 95, content: '', step: 6 },  // Raider Growth Buff, every option at max (see RAIDER_DMG); content: what you fight, for content-only DMG; step: its DMG dealt node, -1 locked, 0 unlocked, 1-6 enhanced
     team: {
@@ -354,20 +354,31 @@
   // names a content (the DMG dealt and Arena nodes).
   const RAIDER_DMG = { tm: .035, dragon: .035, field: .035, shakmeh: .035, eclipse: .035, wb1: .035, wb2: .035, wb3: .035, wb: .035, guild: .015 };  // wb: older saves
 
-  // The avatar pet (Lil' Raider): one option from pets.js at the pet's star (only Legendary values grow with stars).
-  // Only this one pet counts in battle (PetManager reads the pet at AvatarPetIndex). A content-only option ("DMG dealt +3.5%
-  // in all Dragon Raids") counts when the fight's content matches; Arena ones never do here. Options that are not damage
-  // stats (HP, DEF, toughness) count nothing. id 0: the typed values (older saves; the sheet's "pet" row).
+  // Pets (Lil' Raiders): every owned pet's option counts (the user's call, 2026-12-14: "as long as you have the pet it's
+  // active"; the decoded client code, PetManager.GetPetStatDataBaseList, reads only the main pet, MainPetAvatarIndex).
+  // Each pet has one option from pets.js at its star (only Legendary values grow with stars); the same options add up.
+  // A content-only option ("DMG dealt +3.5% in all Dragon Raids") counts when the fight's content matches; Arena ones never
+  // do here. Options that are not damage stats (HP, DEF, toughness) count nothing. No pet owned: the typed values (older
+  // saves; the sheet's "pet" row).
+  const petOwned = pet => {
+    const o = String((pet && pet.owned) || '').split(',').map(x => x.split(':').map(Number)).filter(([id]) => id > 0);
+    return o.length || !pet || !+pet.id ? o : [[+pet.id, +pet.star]];  // an older save's single pet
+  };
   function petTotals(pet, data, content) {
-    const t = { atk: 0, flat: 0, pen: 0, aspd: 0, amp: 0, typed: true, pet: null, v: 0, counted: false };
+    const t = { atk: 0, flat: 0, pen: 0, aspd: 0, amp: 0, typed: true, items: [] };
     pet = pet || {};
-    if (!+pet.id) return { ...t, atk: +pet.atk || 0, flat: +pet.flat || 0, pen: +pet.pen || 0, aspd: +pet.aspd || 0 };
-    const p = data && data.pets.find(x => x.id === +pet.id);
-    if (!p) return { ...t, typed: false };
-    const v = p.v[Math.max(0, Math.min(5, Math.round(+pet.star || 0)))];
-    const counted = ['atk', 'flat', 'pen', 'aspd', 'amp'].includes(p.k) && (!p.content || p.content === content);
-    if (counted) t[p.k] = v;
-    return { ...t, typed: false, pet: p, v, counted };
+    const own = petOwned(pet);
+    if (!own.length) return { ...t, atk: +pet.atk || 0, flat: +pet.flat || 0, pen: +pet.pen || 0, aspd: +pet.aspd || 0 };
+    for (const [id, star] of own) {
+      const p = data && data.pets.find(x => x.id === id);
+      if (!p) continue;
+      const v = p.v[Math.max(0, Math.min(5, Math.round(star || 0)))];
+      const counted = ['atk', 'flat', 'pen', 'aspd', 'amp'].includes(p.k) && (!p.content || p.content === content);
+      if (counted) t[p.k] += v;
+      t.items.push({ pet: p, star, v, counted });
+    }
+    for (const k of ['atk', 'amp']) t[k] = Math.round(t[k] * 1e6) / 1e6;
+    return { ...t, typed: false };
   }
 
   function compute(S, opt = {}) {
@@ -698,6 +709,6 @@
     return sets.map(x => ({ ...x, gain: times.map(t => tmScore(S, r, x.counts, t) - 1) }));
   }
 
-  const api = { runeTotals, petTotals, RAIDER_DMG, XFER, transfer, compute, defaults, sheetExample, stackInfo, scaleMod, hitDamage, heroSkill, gearPart, partHits, raceOK, modTotals, stackCap, defK, soften, FORMULA, TEAM_COLS, TEAM_ROWS, AA_BUFFS, LAVRIL_OPTS, GALG_TIMES, GALG_MIXES, BOSSES, QUIRKS, TM_LINES, tmScore, tmRank, tmSetup, tmCurve, penCurve, critCurve, critResCurve, critChance, shredCurve, aspdCurve };
+  const api = { runeTotals, petTotals, petOwned, RAIDER_DMG, XFER, transfer, compute, defaults, sheetExample, stackInfo, scaleMod, hitDamage, heroSkill, gearPart, partHits, raceOK, modTotals, stackCap, defK, soften, FORMULA, TEAM_COLS, TEAM_ROWS, AA_BUFFS, LAVRIL_OPTS, GALG_TIMES, GALG_MIXES, BOSSES, QUIRKS, TM_LINES, tmScore, tmRank, tmSetup, tmCurve, penCurve, critCurve, critResCurve, critChance, shredCurve, aspdCurve };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.KR = api;
 })(this);
