@@ -564,3 +564,29 @@ Every Erze skill, book, perk, UT, UW and soul weapon effect was checked against 
 ### Open questions
 - **S1's extra hit at 5 [Sweet Blood]** and **S2's 2nd/3rd hits** are conditional (tick them). During [Eternal Thirst] S1 keeps its 5 stacks, so its extra hit fires on every cast.
 - **Advancement 2's +200%** fires at 29+ stacks (93005612_5: Erze_SoulWeapon_Buff MoreOrEqual 29). The calculator counts it whenever Advancement 2 is on.
+
+## Live patch of 2026-12-11/12 (2026-12-13)
+
+heroes.js and bosses.js are rebuilt from the live patch tables (client of 2026-12-12). The patch changed about 400 game operations: Morrah, Esker, Shea, Isolet, Lewisia, Requina, Gladi, Kara, Viska, Theo, Reina, Cleo and the Guild Conquest Tyrfas. Every hero row keeps its position, so saved builds still tick the same rows.
+
+### Changed by the patch (now in the data)
+- **Morrah:** S1 Flame stacks now add M.DMG taken +0.5% each, up to 120 (+60%). This is one row of up to 120 stacks; S1, its auto attacks and S4 all add to the same count. T3 S4 dark is now M.DEF -30% (was M.DMG taken +40%). T5 dark is now ATK +10% of her M.DEF for one ally (was skill DMG +100%). The soul weapon is ATK +10% plus 5% of her M.DEF (was +60%). T3 S2 light/dark and T3 S3 light no longer do damage: their rows are kept, empty, so later rows don't move.
+- **Esker:** S4 stacks up to 7 (13 with T3 S4 dark). S3's DMG stacks go up to 10 (5 with T3 S3 dark, which now adds a stack per kill; the same stack, so it isn't counted twice). S2's ATK, Crit DMG and DEF Pen stack up to 10. T3 S2 dark doubles S2 for Esker alone. T3 S3 light is now +60%. T5 light is now Crit DMG +20%. UW is now M.DMG taken 25-60% on a crit. UT3 is now S3 DMG +20-50%. Soul weapon: ATK +12% a stack, up to 5 (7 with Advancement 1, which also adds Crit DMG +20% a stack); Advancement 2 now only cuts cooldowns, so its row is empty.
+- **Shea:** S3's "DMG to bosses +20% in [Trance]" is gone.
+- **Isolet:** T3 S2 dark is now +80%; T5 dark gives allies +10% DMG to bosses (was 5%).
+- **Lewisia** UT values (30-75%, were 20-50%), **Requina** UT1 (28-70%, was 34-70%), **Gladi** UW (6-15% by star, was 4-15%) and **Kara** S2 (3.1% a Focused Fire stack, was 2.9%).
+- **Viska:** the text now matches the tables the calculator already had (S1 ATK +180, no S3 extra hit on non-Heroes, S4 +10% to non-Heroes with 1 enemy).
+- **Theo** UT2 and **Reina** T3: chance and Mana Cost only, no damage change.
+- **Tyrfas (Guild Conquest):** HP 300T (was 100T). The knockdown window is now M.Weakness +180% only, and it opens after enemies Block 100 of his attacks during Avalanche (40 more each later Avalanche). New **[Frozen Shell]**: after each Avalanche he takes 60% less DMG from Heroes while its stacks last (15 from the first Avalanche, 4 more each later one; each M.DMG DoT tick removes 1). It is listed on his card; Use doesn't apply it, since it depends on the fight.
+
+### Fixed while checking (bugs from before the patch)
+- **Damage parts the game calls "state damage" (GetStateDamageR, 59 parts in 19 heroes) took their damage type from nothing:** the engine treated them as physical, so M.DMG-taken and M.DEF-reduction effects never applied to magical heroes' state parts. The game takes the type from the skill (StatController.GetDefaultDamageFlag); each hero now carries its damage type (CreatureTable AttrType) and those parts use it. Changed: Cleo, Pavel, Morrah, Jane, Lewisia, Kara, Riheet and Ripine. Physical heroes are unchanged (checked over all 855 parts).
+- **Rows that only raise a stack cap from a T3 perk** were named "T3S4L : " and the like (Selene, Naila, Esker). They now read "T3 S4 light".
+
+### Open questions
+- **Morrah's UW** ("doubled against 100+ Flame stacks") and **T3 S4 dark** (100+ Flame) count whenever ticked, as if the target always has 100+ Flame.
+- **Morrah's soul weapon Advancement 2** (M.DMG taken +25%, +80% against bosses) is not modelled, before or after the patch: its condition (ConditionType 21) isn't decoded.
+- **Esker S2's "DMG dealt +1.5% per stack"** (6926_1, ModAttackByRace 'None') is not modelled; its DEF Pen half is.
+- **Esker S2** gives ATK and Crit DMG to random allies, so the stack count is what the picked hero holds, not always 10.
+- **State damage type:** the skill's own type (SkillTable AttrType) doesn't decode cleanly, so each hero's type is used for all its state parts. No hero's other hits disagree with it.
+- **Requina UT4** (`$ByOwnRequinaPoisonAmp`) changed to (35, 4-8) from (35, 5-9); it is still not modelled.
