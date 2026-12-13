@@ -90,7 +90,8 @@
     tm: { time: 180, enemies: 1, hp95: 1, mana: .3, skillStacks: 10, battles: 1, pieces: 4, hero: 1, team: 1, skill: 1, aa: 0, dot: 0, ign: 0 },
     pick: { hero: 'Laudia', slot: 3, op: 0, level: 100, stars: 5, book: 3, hits: 30, stacks: 0, grow: '', parts: {} },
     rh: { id: [0, 0, 0, 0, 0], roll: [0, 0, 0, 0, 0] },  // Runehenge: rune item id per slot (Doh, Laz, Geb, Oth, Ans), Rune of Blasphemy roll as shown in game (29.3 for +29.3%; 0 = top roll)
-    mods: { hero: '', n: {}, g: {}, k: {}, c: {}, t1: [], t2: [], enemies: 1, mana: 120, pdef: 0, mdef: 0, hp: 0, manaOrbs: 0, hpLost: 0, stk: {} }  // ticked hero modifiers, see modTotals
+    mods: { hero: '', n: {}, g: {}, k: {}, c: {}, t1: [], t2: [], enemies: 1, mana: 120, pdef: 0, mdef: 0, hp: 0, manaOrbs: 0, hpLost: 0, stk: {} },  // ticked hero modifiers, see modTotals
+    sup: Array.from({ length: 7 }, () => ({ hero: '' })),  // support heroes picked for Ally 1-7, each with its own board (supTotals)
   });
 
   // A blank sheet for people to fill in: every stat, buff and support value is 0 (×1 for the multiplying rows).
@@ -252,13 +253,30 @@
       return b.set != null ? (Array.isArray(b.set) ? b.set[Math.min(n - 1, b.set.length - 1)] : b.set) : c + (b.add || 0);
     }, base);
   }
+  const TEAM_DEBUFF = new Set(['weak', 'mweak', 'pweak', 'defDown', 'defFlat']);
+  // Support heroes picked for the Team buffs ally columns (S.sup[0..6] = Ally 1..7): each one's board (same shape as S.mods)
+  // read from heroes.js. ATK-scaling buffs use that support's ATK: its own field, else the Support buffs tab's total.
+  const SUP_ATK = { Annette: o => o.annette.totAtk, Mediana: o => o.mediana.totAtk, May: o => o.may.totAtk, Priscilla: o => o.pris.totAtk };
+  function supTotals(D, S) {
+    const B = buffs(S), out = [];
+    (S.sup || []).forEach((sel, i) => {
+      if (!sel || !sel.hero || !D) return;
+      const atk = +sel.atk || (SUP_ATK[sel.hero] ? SUP_ATK[sel.hero](B) : 0);
+      const M = modTotals(D, S.pick, sel, { support: sel.hero, atk, race: (S.target || {}).race || '' });
+      out.push({ col: i + 1, hero: sel.hero, atkUsed: atk, M });
+    });
+    return out;
+  }
   function modTotals(D, pick, sel, ctx = {}) {
     const T = { atk: 0, atkFlat: 0, cdmg: 0, pen: 0, amp: 0, boss: 0, nonHero: 0, race: 0, weak: 0, shred: 0, flatShred: 0, sp: 0, ign: false, lines: [], partOn: false };
-    const h = D && D.heroes.find(x => x.name === pick.hero), s = h && h.skills.find(x => x.slot === +pick.slot);
+    // ctx.support: a support hero's board (sel) counted on the damage dealer's hit (pick): only its team buffs and its
+    // debuffs on the enemy, with magic/physical from the damage dealer's part.
+    const dd = D && D.heroes.find(x => x.name === pick.hero), s = dd && dd.skills.find(x => x.slot === +pick.slot);
+    const h = ctx.support ? D.heroes.find(x => x.name === ctx.support) : dd;
     if (!h || !s || !sel || sel.hero !== h.name) return T;
-    const part = s.ops[Math.min(+pick.op || 0, s.ops.length - 1)], magic = part.kind === 'magic' || (part.kind === 'state' && h.dmg === 'magic'), enemies = Math.max(1, +sel.enemies || 1);
+    const part = s.ops[Math.min(+pick.op || 0, s.ops.length - 1)], magic = part.kind === 'magic' || (part.kind === 'state' && dd.dmg === 'magic'), enemies = Math.max(1, +sel.enemies || 1);
     const isPart = e => e.part === part.op || (part.same || []).includes(e.part);  // same = identical copies merged into this part
-    const scaled = (v, vf) => scaleMod(D, pick, v, vf);
+    const scaled = (v, vf) => scaleMod(D, ctx.support ? { ...pick, hero: h.name } : pick, v, vf);  // a support: its own star table, at your hero's level and stars
     const mana = Math.max(0, sel.mana == null || sel.mana === '' ? 120 : +sel.mana || 0);  // Mana Recovery/Sec, for $ByTargetMpOnTime
     const stat = k => Math.max(0, k === 'atk' ? +ctx.atk || 0 : +sel[k] || 0);
     const pct = k => Math.max(0, Math.min(100, +sel[k] || 0)) / 100;  // HP lost, % typed on the card
@@ -268,6 +286,7 @@
     let rowSp = new Map();
     const apply = (e, n, star, why) => {
       if (e.who === 'other' || e.base) return;  // another ally's (OTHER_ALLY in tools/hero_mods.py); an add-on (counted with its base)
+      if (ctx.support && e.k !== 'on' && !(e.who === 'team' || (!e.who && TEAM_DEBUFF.has(e.k)))) return;  // a support: team buffs and enemy debuffs only
       if (e.race && e.k !== 'race' && !raceOK(e, ctx.race)) return;
       if (e.onPart && !(e.skill === part.skill && isPart(e))) return;  // one damage part only (Rodina S1 book IV: Crit DMG +50%)  // only against one race (Yanne SW: +60% vs Dragons; 'Hero' = PvP)
       const v = (val(e, star) + (addAt.get(e.at + '|' + e.k) || 0)) * n * boost(e);
@@ -386,8 +405,19 @@
   function compute(S, opt = {}) {
     const Ra = S.raider || {}, Pt = opt.legacy ? null : petTotals(S.pet, opt.pets || root.KR_PETS, Ra.content);
     if (Pt) S = { ...S, pet: { ...S.pet, atk: Pt.atk, flat: Pt.flat, pen: Pt.pen, aspd: Pt.aspd } };  // the picked pet, for the support-hero tabs too
+    // picked support heroes: their team buffs join their ally column (on top of anything typed there)
+    const SUP = !opt.legacy && opt.heroes ? supTotals(opt.heroes, S) : [];
+    if (SUP.length) {
+      const team = Object.fromEntries(Object.entries(S.team).map(([k, v]) => [k, v.slice()]));
+      SUP.forEach(({ col, M }) => { const add = (k, v) => { team[k][col] = (+team[k][col] || 0) + v; };
+        add('flat', M.atkFlat); add('atk', M.atk); add('cdmg', M.cdmg); add('amp', M.amp); add('boss', M.boss); add('nonHero', M.nonHero); });
+      S = { ...S, team };
+    }
     const r = computeSheet(S, opt);
     if (opt.legacy) return r;
+    r.sup = SUP; r.teamEff = S.team;
+    const SD = SUP.reduce((a, { M }) => ({ weak: a.weak + M.weak, shred: a.shred + M.shred, flatShred: a.flatShred + M.flatShred, pen: a.pen + M.pen, race: a.race + M.race }),
+      { weak: 0, shred: 0, flatShred: 0, pen: 0, race: 0 });  // their debuffs on the enemy, and team pen
     r.pet = Pt;
     // the content's DMG dealt node at its enhance step (pets.js; 0.7% unlocked to 3.5% at +6, Guild Conquest 0.3% to 1.5%)
     const node = (opt.pets || root.KR_PETS || { raider: { content: [] } }).raider.content.find(c => c.k === 'amp' && c.content === Ra.content);
@@ -404,11 +434,11 @@
     if (M) { r.atkBuffPct += M.atk; r.flatBuff += M.atkFlat; r.cdmg += M.cdmg; r.amp += M.amp; r.boss *= 1 + M.boss; r.nonHero *= 1 + M.nonHero; r.mods = M; }
     const T = S.team, H = S.hit, G = S.target, D = S.def;
     const base = {
-      ratio: S.skill.ratio, flat: S.skill.flat, targetDef: D.target, defBuff: G.defBuff, shred: r.shredSum + (M ? M.shred : 0), flatShred: D.flat + (M ? M.flatShred : 0),
-      pen: D.pen + r.runes.pen + S.pet.pen + r.raider.pen + (M ? M.pen : 0), pctPen: G.pctPen, ignoresDef: H.ignoresDef || !!(M && M.ign), atkLv: G.atkLv, defLv: G.defLv,
-      weakness: G.weakness + (M ? M.weak : 0), tough: G.tough, crit: H.crit, critTaken: G.critTaken, type: H.type,
+      ratio: S.skill.ratio, flat: S.skill.flat, targetDef: D.target, defBuff: G.defBuff, shred: r.shredSum + (M ? M.shred : 0) + SD.shred, flatShred: D.flat + (M ? M.flatShred : 0) + SD.flatShred,
+      pen: D.pen + r.runes.pen + S.pet.pen + r.raider.pen + (M ? M.pen : 0) + SD.pen, pctPen: G.pctPen, ignoresDef: H.ignoresDef || !!(M && M.ign), atkLv: G.atkLv, defLv: G.defLv,
+      weakness: G.weakness + (M ? M.weak : 0) + SD.weak, tough: G.tough, crit: H.crit, critTaken: G.critTaken, type: H.type,
       skillPower: H.skillPower, bookPower: H.bookPower + (M ? M.sp : 0), skillPowerFlat: H.skillPowerFlat, stacks: H.stacks,
-      ignoreDefPow: r.ignoreDef, dotPow: r.cont, amp: r.amp, dmgRed: G.dmgRed, boss: r.boss, nonHero: r.nonHero, race: M ? 1 + M.race : 1, raceName: G.race,
+      ignoreDefPow: r.ignoreDef, dotPow: r.cont, amp: r.amp, dmgRed: G.dmgRed, boss: r.boss, nonHero: r.nonHero, race: 1 + (M ? M.race : 0) + SD.race, raceName: G.race,
       aa: S.aa.reduce((m, v) => m * (1 + (+v || 0)), 1) * prod(T.aa), dmg: T.dmg.reduce((m, v) => m * (1 + (+v || 0)), 1) };
     // Battle ATK: base × max(1 + Σ%, 0) + Σflat, with the < −50% softening
     const atkOf = (petAtk, pct, flat) => fl(petAtk * Math.max(1 + soften(pct), 0)) + flat;
@@ -689,7 +719,7 @@
     const h = heroes && heroes.heroes && S.pick ? heroes.heroes.find(x => x.name === S.pick.hero) : null;
     S.galg = { ...(S.galg || {}), cls: h ? h.class : '', pos: h ? h.pos || '' : '' };
     TEAM_ROWS.forEach(([k, , kind]) => { S.team[k] = S.team[k].map((v, i) => keep(i) ? v : kind === 'mult' ? 1 : 0); });
-    if (!+S.tm.team) S.aa = S.aa.map(() => 0);
+    if (!+S.tm.team) { S.aa = S.aa.map(() => 0); S.sup = []; }  // picked supports are team buffs too
     if (!+S.tm.hero) S.mods = null;  // hero's own perks/UT/UW are hero buffs too
     return S;
   }
@@ -711,6 +741,6 @@
     return sets.map(x => ({ ...x, gain: times.map(t => tmScore(S, r, x.counts, t) - 1) }));
   }
 
-  const api = { runeTotals, petTotals, petOwned, RAIDER_DMG, XFER, transfer, compute, defaults, sheetExample, stackInfo, scaleMod, hitDamage, heroSkill, gearPart, partHits, raceOK, modTotals, stackCap, defK, soften, FORMULA, TEAM_COLS, TEAM_ROWS, AA_BUFFS, LAVRIL_OPTS, GALG_TIMES, GALG_MIXES, BOSSES, QUIRKS, TM_LINES, tmScore, tmRank, tmSetup, tmCurve, penCurve, critCurve, critResCurve, critChance, shredCurve, aspdCurve };
+  const api = { supTotals, SUP_ATK, runeTotals, petTotals, petOwned, RAIDER_DMG, XFER, transfer, compute, defaults, sheetExample, stackInfo, scaleMod, hitDamage, heroSkill, gearPart, partHits, raceOK, modTotals, stackCap, defK, soften, FORMULA, TEAM_COLS, TEAM_ROWS, AA_BUFFS, LAVRIL_OPTS, GALG_TIMES, GALG_MIXES, BOSSES, QUIRKS, TM_LINES, tmScore, tmRank, tmSetup, tmCurve, penCurve, critCurve, critResCurve, critChance, shredCurve, aspdCurve };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.KR = api;
 })(this);

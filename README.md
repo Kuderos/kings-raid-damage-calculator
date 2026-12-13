@@ -40,6 +40,18 @@ hero (extra)" is for your own buffs not already in Hero modifiers). Allies 4–7
 values (a × of 0 or 20, a % in the thousands) get a warning. **Load Rezin's sheet
 example** fills in the full World Boss team from the original sheet.
 
+Each ally column has a **Hero** picker: the current meta supports (Annette, May, Lavril,
+Veronica, Aselica, Mediana, Estelle, Valance) first, then every other hero. A picked hero
+gets its own board under the table, the same as Hero modifiers (perks, UW and UTs, skill
+buffs, soul weapon, passives), read from the game's tables. Its skills' own buffs start on.
+Only its buffs on the team and its debuffs on the enemy count, not its self-buffs. Buffs
+fill that column, and anything typed in the column adds on top. Debuffs (Weakness,
+DEF down) and team pen go on the target, with magic or physical following your hit.
+Buffs that grow with skill level use your hero's level and stars. Buffs worth a share of
+the support's ATK (or P.DEF) use the ATK typed on its board, or else the Support buffs
+tab's total ATK for Annette, Mediana, May and Priscilla. Picked supports count as team buffs
+in the TM tab, so "count team buffs" off leaves them out.
+
 ## Account buffs
 
 The **Pet, Raider Growth, class and guild** card holds the account-wide buffs, read from the game tables (`tools/extract_pets.py` builds `pets.js`). Pets and Raider Growth are two separate systems:
