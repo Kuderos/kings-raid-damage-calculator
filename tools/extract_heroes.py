@@ -289,6 +289,14 @@ def star_raw(idx, src, skill, part):
 _st = load('SkillTable.json'); MODS = Mods(rb, OPN, _st if isinstance(_st, list) else list(_st.values()))
 # passives that are switched off until something (usually a UW/UT) switches them on
 _swt = load('SoulWeaponSkillTable.json')
+# passives a T3/T5 perk switches on (EnablePassiveSkill .., True from a 60xxxxxx perk skill). As a hero's ExtraSkill such a
+# passive is not always on: the perk's own row counts it (Veronica 9224 only with T3 S2 light, Seria 5544 with T3 S4 dark).
+# Gear (93xxxxxx) and 90xxxxxx enablers are left as they were: nothing else reads those (Nyx 3304, Neraxis 6191).
+PERK_ON = set()
+for _k, _o in rb.operation_data.items():
+    if not 60000000 <= int(_k.split('_')[0]) < 70000000 or OPN.get(_o['Type']) != 'EnablePassiveSkill': continue
+    _v = _o.get('Value') or []
+    if len(_v) > 1 and str(MODS.sv(_v[1])).lower() == 'true' and num(MODS.sv(_v[0])): PERK_ON.add(int(num(MODS.sv(_v[0]))))
 SW_TABLE = {r['BasicSkillIndex']: r for r in (_swt if isinstance(_swt, list) else _swt.values()) if r.get('BasicSkillIndex')}
 OFF_BY_DEFAULT = {r['Index'] for r in (_st if isinstance(_st, list) else _st.values()) if r.get('TriggerType') and r.get('TriggerDisabled') is True}
 shared = {}
@@ -847,7 +855,7 @@ def hero_mods(idx, c, tf, skills):
     alltext = ' '.join(texts.values())
     sentences = re.split(r'(?<=[.!])\s+', alltext)
     for s in dict.fromkeys([c.get('SkillIndex4')] + (c.get('ExtraSkill') or [])):
-        if not s: continue
+        if not s or (s != c.get('SkillIndex4') and s in PERK_ON): continue
         slot = slot_of(s)
         # a hidden skill of a slot deals that slot's own damage parts, already listed under the skill
         fx = [e for e in MODS.effects(s, slot_of) if keep(e) and not (e['k'] == 'extraHit' and slot)]
@@ -878,7 +886,10 @@ def hero_mods(idx, c, tf, skills):
     # src 'skill' (user's call 2026-12-10; until then they went in the Team buffs table by hand). The skill's other forms
     # (Proxy of God, S4 forms) and level variants carry the same effect, so each effect counts once: the first form's
     # copy, at the highest value. Effects a row above already holds, by op or by kind and value, are left out.
-    held = {e['at'] for m in out for e in m['fx']} | {g['at'] for m in out for e in m['fx'] for g in e.get('gives') or []}
+    # a switch that only sets a value (Veronica T3 S2 light: boss DMG 15% -> 25%) does not hold the skill's own effect
+    # unless a passive row holds the same effect (Lavril S3: her stacking [Leave Me Alone] row already counts it)
+    held = {e['at'] for m in out for e in m['fx']} | {g['at'] for m in out for e in m['fx'] if not e.get('set') for g in e.get('gives') or []}
+    set_held = {g['at'] for m in out for e in m['fx'] if e.get('set') for g in e.get('gives') or []} - held
     # S4 forms repeat the passive row's effects under other ops: for S4, an effect a passive row has (kind, value) is held
     held_kv = {(e['k'], e.get('v'), e.get('who')) for m in out if m['src'] == 'passive' for e in m['fx']}
     tnames = {int(k): v.get('name', '') for k, v in (tf.get('skills') or {}).items() if str(k).isdigit()}
@@ -913,7 +924,7 @@ def hero_mods(idx, c, tf, skills):
             for e in MODS.effects(sk, slot_of):
                 if e['k'] in ('sp', 'disable', 'extraHit') or e['at'] in held: continue
                 if e['k'] == 'on' and not any(g['k'] not in ('extraHit', 'disable', 'sp') for g in e.get('gives') or []): continue
-                if slot == 4 and e['k'] != 'on' and (e['k'], e.get('v'), e.get('who')) in held_kv: continue
+                if (slot == 4 or e['at'] in set_held) and e['k'] != 'on' and (e['k'], e.get('v'), e.get('who')) in held_kv: continue
                 if e['k'] != 'on' and (e['k'], e.get('v'), e.get('dur')) in perk_kvd \
                         and f"{e['v'] * 100:g}%" not in (texts.get(slot) or ''): continue  # not in the skill's own text
                 key = (e['k'], e.get('who'), e.get('race'), e.get('byStat'),
@@ -1141,7 +1152,8 @@ if A.order_from:
                 src, lab = olds[i]
                 print(f"order-from: {h['name']} row {i} ({src}) no longer in the tables: kept as an empty row")
                 g = re.match(r't3s\d|t5', src)  # a perk keeps its place on the perk board
-                at[i] = {'src': src, 'label': (lab if not lab.isdigit() else f'{src} (skill {lab})').split(':')[0] + ': no damage effect since a game patch',
+                why = 'counted on the perk that switches it on' if lab.isdigit() and int(lab) in PERK_ON else 'no damage effect since a game patch'
+                at[i] = {'src': src, 'label': (lab if not lab.isdigit() else f'{src} (skill {lab})').split(':')[0] + ': ' + why,
                          'fx': [], **({'group': g[0]} if g else {})}
         h['mods'] = [at[i] for i in sorted(at)] + [m for m in h['mods'] if _key(m) not in p]
 
