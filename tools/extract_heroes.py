@@ -345,16 +345,18 @@ SKILL_LABEL = {('Morrah', 1): 'S1 Flame stacks on the target: M.DMG taken +0.5% 
 _V = [0.02, 0.024, 0.029, 0.035, 0.042, 0.05]
 STACKS = {
     'Laudia': {5840: {'stk': {'pen': 10}, 'by': [{'src': 'uw', 'set': [14, 15, 16, 17, 18, 20]}]}},
-    'Lilia': {'ut3': {'stk': {'cdmg': 30}, 'vs': {'cdmg': _V}, 'one': ['cdmg']}},
-    'Gau': {540: {'stk': {'atkFlat': 20, 'nonHero': 20}, 'by': [{'src': 'ut4', 'set': 30}]}},
-    'Selene': {1020: {'stk': {'atkFlat': 3}, 'by': [{'src': 't3s4l', 'set': 5}]}},  # T3 S4 light: max 5
+    'Lilia': {'ut3': {'stk': {'cdmg': 30}, 'vs': {'cdmg': _V}, 'one': ['cdmg']}, 't3s1d': {'per': {'sp': ('T3 S1 dark', 15)}}},
+    'Gau': {540: {'stk': {'atkFlat': 20, 'nonHero': 20}, 'by': [{'src': 'ut4', 'set': 30}]}, 't3s1d': {'per': {'sp': ('T3 S1 dark', 10)}}},
+    'Selene': {1020: {'stk': {'atkFlat': 3, 'nonHero': 3}, 'by': [{'src': 't3s4l', 'set': 5}]},  # T3 S4 light: max 5; UT4's non-Hero DMG is per stack
+               't3s4d': {'per': {'atk': ('T3 S4 dark', 10)}}},  # +5% ATK each battle, 10 stacks (its boss DMG at 10 counts once)
     'Roi': {'t3s1d': {'strip': ['pweak']}},
-    'Xerah': {7744: {'label': '[Darkness Awakened] state', 'nomax': 1}},  # on for 10 s after 4 [Darkness]; not per stack  # T3 S1 dark only adds hits: its P.DMG taken is S1's own, on S1's skill row
-    'Reina': {1840: {'stk': {'atkFlat': 8, 'cdmg': 8}, 'by': [{'src': 'ut4', 'add': 2}], 'vs': {'cdmg': _V}, 'vsFrom': 'ut4'}, 'uw': {'stk': {'cdmg': 5}}},
+    'Xerah': {7744: {'label': '[Darkness Awakened] state', 'nomax': 1}, 't5d': {'per': {'mweak': ('T5 dark', 10)}}},  # on for 10 s after 4 [Darkness]; not per stack  # T3 S1 dark only adds hits: its P.DMG taken is S1's own, on S1's skill row
+    'Reina': {1840: {'stk': {'atkFlat': 8, 'cdmg': 8}, 'by': [{'src': 'ut4', 'add': 2}], 'vs': {'cdmg': _V}, 'vsFrom': 'ut4'}, 'uw': {'stk': {'cdmg': 5}},
+              't3s4l': {'per': {'nonHero': ('T3 S4 light', 8)}}, 't5d': {'per': {'cdmg': ('T5 dark', 10)}}},
     'Aisha': {2634: {'stk': {'defDown': 10}}, 2648: {'stk': {'cdmg': 10}}},
-    'Theo': {4014: {'stk': {'cdmg': 30}}},
+    'Theo': {4014: {'stk': {'cdmg': 30}}, 't5d': {'per': {'nonHero': ('T5 dark', 20)}}},
     'Lavril': {5434: {'stk': {'mweak': 10}, 'by': [{'src': 'ut3', 'add': 2}]}},
-    'Seria': {5540: {'stk': {'cdmg': 15, 'nonHero': 15}}, 5545: {'stk': {'cdmg': 15, 'nonHero': 15}}},
+    'Seria': {5540: {'stk': {'cdmg': 15, 'nonHero': 15}}, 5545: {'stk': {'cdmg': 15, 'nonHero': 15}}, 't3s3d': {'per': {'sp': ('T3 S3 dark', 10)}}},
     'Erze': {5640: {'stk': {'atkFlat': 25, 'nonHero': 25}, 'label': 'S4 [Life Drinker] per kill'},
              # UW: each Skill hit +0.5% ATK for 30 sec (skill 5649, switched on by the UW), up to {0} stacks: 80..200 by star
              5649: {'stk': {'atk': 0}, 'by': [{'src': 'uw', 'set': [80, 90, 110, 130, 160, 200]}], 'label': 'UW: ATK per Skill hit'},
@@ -367,11 +369,14 @@ STACKS = {
              'sw': {'stk': {'sp': 15}, 'by': [{'src': 'sw2', 'set': 30}]},
              # Advancement 2's +200% at max stacks (93005612_5, switched on by it): counts with that row, no tick of its own
              93005612: {'label': 'Max-stack bonus (Advancement 2): DMG +200%', 'with': 'sw2'}},
-    'Isolet': {8225: {'stk': {'atk': 15}, 'by': [{'src': 'ut4', 'set': [20, 21, 22, 23, 24, 25]}]}},  # UT4: max +5-10
-    'Talisha': {9940: {'stk': {'atkFlat': 60, 'nonHero': 60}, 'by': [{'src': 'ut4', 'set': [72, 74, 77, 81, 85, 90]}]}},  # UT4: max 72-90
+    'Isolet': {8225: {'stk': {'atk': 15, 'nonHero': 15}, 'by': [{'src': 'ut4', 'set': [20, 21, 22, 23, 24, 25]}]}},  # UT4: max +5-10
+    'Talisha': {9940: {'stk': {'atkFlat': 60, 'nonHero': 60}, 'by': [{'src': 'ut4', 'set': [72, 74, 77, 81, 85, 90]}]},  # UT4: max 72-90
+                't3s1d': {'per': {'sp': ('T3 S1 dark', 20)}}, 't3s3d': {'per': {'boss': ('T3 S3 dark', 10)}}},
     # Hanus: S1/S3 use (9751), S2 use with UT2 (9752) and T3 S4 dark (every 10 s) all add to ONE counter
     # (states Hanus_AttackPower / Hanus_PiercePower), capped at 15: one row, the other sources only fill it faster
     'Hanus': {9751: {'stk': {'atk': 15, 'pen': 15}, 'label': 'S4 Ammo stacks (from S1/S3, S2 with UT2, T3 S4 dark)'},
+              # soul weapon: in Guild battles its Crit DMG +30% stacks 7 times (Advancement 1 ATK +6%, 2 DMG +3% per stack)
+              'sw': {'stk': {'cdmg': 7, 'atk': 7, 'amp': 7}, '_drop_at': ['93009713:']},  # 93009713: its own row (7 stacks)
               9752: {'drop': 1}, 't3s4d': {'strip': ['atk', 'pen']},
               # UW: Crit DMG counts once; only the missile's boss DMG stacks (12), 1-2.5% by star. 9746 is that missile,
               # already on the UW row. UT2: ATK 1.6-4% by star a stack, 50 stacks (its two value ops counted both).
@@ -399,13 +404,38 @@ STACKS = {
                 8649: {'stk': {'sp': 5}, 'by': [{'src': 'sw2', 'add': 2}]}},
     'Lewisia': {3240: {'stk': {'atk': 0}, 'by': [{'src': 'ut4', 'set': [10, 12, 14, 17, 20, 25]}]}},
     'Jane': {2524: {'drop': 1}, 'ut2': {'stk': {'atk': 8, 'cdmg': 8}, 'vs': {'cdmg': [.1, .12, .14, .17, .21, .25]}}},
-    'Nyx': {'ut2': {'stk': {'cdmg': 5}, 'vs': {'cdmg': [.1, .12, .14, .17, .21, .25]}}},
+    'Nyx': {'ut2': {'stk': {'cdmg': 5}, 'vs': {'cdmg': [.1, .12, .14, .17, .21, .25]}}, 't5d': {'per': {'nonHero': ('T5 dark', 5)}},
+            3307: {'per': {'sp': ('Blade', 5)}}},  # UW: normal attacks +1% DMG per Blade stack (states NicxPower2-5, max 5)
     'Gladi': {'uw': {'stk': {'cdmg': 10}, 'vs': {'cdmg': [.2, .24, .29, .35, .42, .5]}}},
     'Baudouin': {'uw': {'stk': {'atk': 7}, 'vs': {'atk': _V}}},
     'Kara': {'uw': {'stk': {'atk': 40}, 'by': [{'src': 'uw', 'set': [15, 20, 25, 30, 35, 40]}]},
              'ut3': {'stk': {'defDown': 50}, 'by': [{'src': 'ut3', 'set': [20, 24, 29, 35, 42, 50]}]}},
     'Zafir': {4610: {'stk': {'cdmg': 18}}},
-    'Naila': {2124: {'stk': {'cdmg': 10}, 'by': [{'src': 't3s2d', 'set': 20}]}},  # T3 S2 dark: max 20
+    # 2026-12-13 audit: effects that stack in the game (the state's MaxStack) but sat on an on/off row, so they counted
+    # once. On a perk row the effect counts per stack of a counter typed on the card ('per': kind -> (counter, cap));
+    # on a passive or soul weapon row the row takes a stack count ('stk').
+    'Maria': {'t3s4l': {'per': {'atk': ('T3 S4 light', 5)}}},  # +10% ATK per target with [Curse of Lea], 5
+    'Miruru': {'t3s4l': {'per': {'atk': ('T3 S4 light', 100)}}},  # +0.5% ATK per Crit, 100
+    'Lorraine': {'t5d': {'per': {'nonHero': ('T5 dark', 5)}}},  # +20% non-Hero DMG each battle, 5
+    'Cecilia': {'t5d': {'per': {'atk': ('T5 dark', 200)}}},
+    'Chase': {'t5d': {'per': {'nonHero': ('T5 dark', 60)}}},
+    'Rebel Clause': {'t5d': {'per': {'nonHero': ('T5 dark', 5)}}},
+    'Dark Lord Kasel': {'t5d': {'per': {'atk': ('T5 dark', 30), 'boss': ('T5 dark', 30)}}},
+    'Ripine': {'t5d': {'per': {'boss': ('T5 dark', 5)}}},
+    'Lucikiel': {'t5d': {'per': {'amp': ('T5 dark', 10)}}},
+    'Mitra': {'t5d': {'per': {'cdmg': ('T5 dark', 120)}}},
+    # Cain: [King of the Desert] (state 9840, 5 stacks) gives ATK and S4 DMG per stack; T3 S2 light +30% S2 DMG per stack
+    'Cain': {9840: {'stk': {'atkFlat': 5, 'sp': 5}}, 't3s2l': {'per': {'sp': ('King of the Desert', 5)}}},
+    # Veronica: [Top Financier's Knowledge] stacks 5 times: Crit DMG +30% and her skills +10% each stack
+    'Veronica': {**{k: {'per': {'sp': ("Top Financier's Knowledge", 5)}} for k in (9245, 9246, 9247)},
+                 9249: {'per': {'cdmg': ("Top Financier's Knowledge", 5)}}},
+    'Dakaris': {7514: {'stk': {'sp': 2}}},  # [Will of Resistance]: S1 +25% per stack, 2
+    'Pansirone': {7245: {'stk': {'atk': 20}}},  # T5 dark: ATK +5% every 10 s, 20 stacks
+    'Tanya': {'sw': {'stk': {'defDown': 10}}},  # P.DEF -5% (7% with Advancement 2) per hit, 10 stacks
+    # Hanus soul weapon: in Guild battles Crit DMG +30% stacks 7 times (Advancement 1: ATK +6%, 2: DMG +3% per stack)
+    'Nicky': {'sw': {'stk': {'pweak': 15}}},  # [Grudge of Hartnon]: P.DMG taken +2% per stack (bosses 4%), 15
+    'Riheet': {93008813: {'stk': {'amp': 3}, 'by': [{'src': 'sw2', 'add': 2}]}},  # [Black Moon Force]: DMG +5% per stack, 3 (5 with Advancement 2)
+    'Naila': {2124: {'stk': {'cdmg': 10}, 'by': [{'src': 't3s2d', 'set': 20}]}, 't5d': {'per': {'atk': ('T5 dark', 10)}}},  # T3 S2 dark: max 20
     'Glenwys': {'uw': {'stk': {'atk': 4, 'cdmg': 4}, 'dbl': 1, 'vs': {'atk': [.01, .012, .014, .017, .02, .025], 'cdmg': [.02, .024, .028, .034, .042, .05]}}, 8710: {'stk': {'pweak': 7}},
                 # UT4 casts 8747 (self) and 8748 (the ally with the highest ATK); nothing else does. Count it on the UT4
                 # row, for Glenwys herself (the S4 rows counted 60% Crit DMG without the UT4).
@@ -416,9 +446,13 @@ STACKS = {
     # Hilda: skill 8146 is her UW's ATK (already on the UW row, 20-50% by star) and 8150 is her T3 S4 dark's normal-attack
     # boost (already on that perk's row): the copies listed as S4 passives are dropped so they can't count twice.
     'Hilda': {8146: {'drop': 1}, 8150: {'drop': 1}, 'uw': {'vs': {'atk': [.2, .24, .29, .35, .42, .5]}},
+              't3s4l': {'per': {'mweak': ('Void', 40)}},  # M.DMG taken +2% per [Void] stack (20, 40 with UT3)
               8144: {'vs': {'atk': [.2, .24, .29, .35, .42, .5]}, 'vsFrom': 'ut4'}},  # [Void Frenzy] ATK, switched on by UT4
     'Rehartna': {4840: {'stk': {'boss': 3, 'cdmg': 3}, 'by': [{'src': 'ut4', 'set': 6}], 'vs': {'boss': [.03, .036, .043, .052, .062, .075]}, 'vsFrom': 'ut4'}},
 }
+
+# T2 perks that stack: kind -> (counter, cap). Concentration: Crit DMG +4% every 5 s, 25 stacks.
+T2_PER = {'Concentration': {'cdmg': ('Concentration', 25)}}
 
 # Active-skill ops that stack a buff or mark, not listed with the passives: skill id -> op numbers (None = all).
 # Zafir S1 Crit DMG per use; Naila S2 [Wind Reading] Crit DMG on dodge (passive 2124); Glenwys S1 P.DMG taken.
@@ -431,7 +465,11 @@ SKILL_BUFFS = {4610: [3], 2124: None, 8710: [2], 4730: [3]}  # 4730: Yuria S3, M
 _P = lambda *v: list(v)
 GEAR = {
     'Kasel': {'ut1': {'norm': 1, 'stk': {'sp': 10}, 'vs': {'sp': _P(.04, .048, .058, .07, .084, .1)}}},
-    'Cleo': {'ut1': {'norm': 1, 'stk': {'sp': 10}}},  # +10% a use, no star value
+    'Cleo': {'ut1': {'norm': 1, 'stk': {'sp': 10}},  # +10% a use, no star value
+             # S4 Ember: 12 stacks; T3 S4 light (M.DEF -2.5%) and UT4 (M.DMG taken +1-2.5%) are per stack (320:4, 320:2)
+             320: {'stk': {'defDown': 12, 'mweak': 12}, 'addfx': [{'k': 'mweak', 'v': .025, 'dur': 20, 'at': '320:2', 'off': 1}]},
+             # UT4 also sets the same Ember debuff inside T5 dark's and S2's skills (60000351:2, 340:6): counted once, on the S4 row above
+             'ut4': {'_drop_at': ['60000351:', '340:']}},
     'Lakrak': {'uw': {'norm': 1, 'stk': {'atk': 4, 'nonHero': 4}, 'vs': {'atk': _P(.06, .072, .086, .105, .125, .15), 'nonHero': _P(.06, .072, .086, .105, .125, .15)}}},
     'Epis': {'ut1': {'norm': 1, 'stk': {'cdmg': 3}}, 'ut4': {'norm': 1, 'nomax': 1}},  # Crit DMG +40% a kill, x3; UT4 stacks ATK Spd
     'Maria': {'uw': {'norm': 1, 'stk': {'cdmg': 20}},
@@ -473,7 +511,8 @@ GEAR = {
     'Rebel Clause': {'uw': {'norm': 1, 'stk': {'amp': 5}, 'vs': {'amp': _P(.02, .024, .029, .035, .042, .05), 'pen': _P(.2, .24, .29, .35, .42, .5)}}},
     'Dark Lord Kasel': {'uw': {'norm': 1, 'nomax': 1}},
     'Riheet': {'ut4': {'norm': 1, 'stk': {'mweak': 30}, 'one': ['mweak'], 'vs': {'mweak': _P(.005, .006, .007, .008, .009, .01)}}},
-    'Gladi': {'ut4': {'norm': 1, 'stk': {'pweak': 10}, 'vs': {'pweak': _P(.02, .024, .029, .035, .042, .05)}}},
+    'Gladi': {'ut4': {'norm': 1, 'stk': {'pweak': 10}, 'vs': {'pweak': _P(.02, .024, .029, .035, .042, .05)}},
+              'ut3': {'norm': 1, 'stk': {'sp': 15}}},  # S3 DMG +8-20% per use, 15 stacks
     'Veronica': {'ut1': {'norm': 1, 'stk': {'boss': 10}, 'vs': {'boss': _P(.02, .024, .029, .035, .042, .05)}}},
     'Nicky': {'ut3': {'norm': 1, 'stk': {'boss': 10}, 'vs': {'boss': _P(.04, .048, .058, .07, .084, .1)}}, 'uw': {'norm': 1, 'nomax': 1}},
     'Lucikiel': {'uw': {'norm': 1, 'stk': {'atk': 10}, 'vs': {'atk': _P(.04, .048, .058, .07, .084, .1)}}},
@@ -483,7 +522,10 @@ GEAR = {
     # Viska UT4: S4 parts 1-5 are the alternatives for 1-5 stacked Souls (5% per Soul at 5 stars); they were summed.
     # Viska UW: the Soul debuff (M.DMG taken 25-60%) is also listed under skill 4346, set off by an S4 perk op with one
     # op per UW star; the UW text describes one debuff, so it counts once.
-    'Viska': {'uw': {'_drop_at': ['4346:']}, 'ut4': {'fx': [{'k': 'nonHero', 'who': 'self', 'v': .05, 'vs': [.02, .024, .028, .034, .042, .05], 'at': '4348:1'}],
+    'Viska': {'t3s3d': {'per': {'sp': ('T3 S3 dark', 10)}},  # S3 +10% per use, 10 stacks
+              # Advancement 2: each soul weapon use adds +75% to S3 for good (state 93004302, 99 stacks)
+              'sw': {'per': {'sp': ('SW Advancement 2', 99)}}, 'sw2': {'per': {'sp': ('SW Advancement 2', 99)}},
+              'uw': {'_drop_at': ['4346:']}, 'ut4': {'fx': [{'k': 'nonHero', 'who': 'self', 'v': .05, 'vs': [.02, .024, .028, .034, .042, .05], 'at': '4348:1'}],
                       'stk': {'nonHero': 5}, 'label': 'UT4 Symbol of Gluttony: [Yummy Souls!] DMG to Non-Hero enemies per stacked Soul, up to 5'}},
     'Artemia': {6440: {'stk': {'atkFlat': 10, 'nonHero': 10}, 'label': 'S4 Blessings of Light stacks (normal attacks, S1-S3)'},
                 6444: {'drop': 1}, 6445: {'drop': 1}, 6446: {'drop': 1}},
@@ -508,8 +550,10 @@ def apply_stacks(name, mods, tf, idx=None):
                 info = (tf.get('uw') if b['src'] == 'uw' else (tf.get('uts') or {}).get(b['src'][2:])) or {}
                 desc = re.sub(r'\[[0-9a-fA-F]{6}\]|\[-\]', '', info.get('description', ''))
                 t3 = re.match(r't3s(\d)([ld])$', b['src'])  # a T3 perk: named as the perk board names it
+                adv = re.match(r'sw(\d)$', b['src'])  # a soul weapon advancement
+                if adv: desc = re.sub(r'\[[0-9a-fA-F]{6}\]|\[-\]', '', str(((tf.get('sw') or {}).get('advancement') or {}).get(adv[1], '')))
                 mods.append({'src': b['src'], 'fx': [], 'raisesCap': 1, **({'label': f"T3 S{t3[1]} {'light' if t3[2] == 'l' else 'dark'}", 'group': f't3s{t3[1]}'} if t3 else
-                             {'label': f"{b['src'].upper()} {info.get('name', '')}: {desc}"})})
+                             {'label': f"SW Advancement {adv[1]}: {desc}"} if adv else {'label': f"{b['src'].upper()} {info.get('name', '')}: {desc}"})})
     # 'disable' (a skill switching another passive off): a skill switching itself off after it fires means nothing for one
     # hit, and an 'on' that only switches something off has no value; a passive row left with nothing else is dropped
     own = lambda e: int(e['at'].split(':')[0])
@@ -732,6 +776,18 @@ def apply_stacks(name, mods, tf, idx=None):
                 hit = gv.get((e.get('at'), e['k']))
                 if not hit or 'vs' in e or e.get('vsFrom') or e.get('vf') or not isinstance(e.get('v'), (int, float)): continue
                 e['vs'], e['vsFrom'] = list(hit[1]), hit[0]; STAR_SET.append((name, m['src'] + '<' + hit[0], e['k'], e['at'], e['vs'], e['v']))
+    # Effects that stack on a row that is only on or off (a perk; 'per' in STACKS, T2_PER): each counts per stack of a
+    # named counter typed on the card. Done last, so the merges above still see plain values.
+    for m in mods:
+        per = dict(T2_PER.get(m['label'], {})) if m['src'] == 't2' else {}
+        for key, rule in (STACKS.get(name) or {}).items():
+            if isinstance(rule, dict) and rule.get('per') and (m['src'] == key if isinstance(key, str) else m['src'] == 'passive' and m['label'].endswith(f'(skill {key})')):
+                per.update(rule['per'])
+        for x in m['fx']:
+            for e in [x] + list(x.get('gives') or []) if x['k'] == 'on' else [x]:
+                if e['k'] in per and isinstance(e.get('v'), (int, float)) and 'perStack' not in e:
+                    e['perStack'] = e.pop('v'); e.pop('vs', None); e.pop('vsFrom', None); e.pop('vf', None)
+                    e['stack'], e['cap'] = per[e['k']]
     return mods
 
 # CreaturePositionType (NShared): the line a hero stands in. Set bonuses that favour 'ranged' or 'melee' heroes test it.

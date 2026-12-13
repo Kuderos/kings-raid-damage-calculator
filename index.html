@@ -328,11 +328,11 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
 <div class="toast" id="toast" role="status"></div>
 
 <!-- ?v= makes browsers fetch new scripts after an update (GitHub Pages caches them 10 min): change it whenever a .js file changes -->
-<script src="heroes.js?v=2026-12-13c"></script>
-<script src="icons/index.js?v=2026-12-13c"></script>
-<script src="bosses.js?v=2026-12-13c"></script>
-<script src="engine.js?v=2026-12-13c"></script>
-<script src="ocr/read.js?v=2026-12-13c"></script>
+<script src="heroes.js?v=2026-12-13d"></script>
+<script src="icons/index.js?v=2026-12-13d"></script>
+<script src="bosses.js?v=2026-12-13d"></script>
+<script src="engine.js?v=2026-12-13d"></script>
+<script src="ocr/read.js?v=2026-12-13d"></script>
 <script>
 {
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -473,7 +473,7 @@ function modsCard() {
   if (S.mods.hero !== h.name) S.mods = { hero: h.name, n: {}, g: {}, k: {}, t1: [], t2: [], enemies: S.mods.enemies || 1, mana: 120, pdef: 0, mdef: 0, hp: 0, manaOrbs: 0, hpLost: 0, stk: {} };
   const usesMana = h.mods.some(m => JSON.stringify(m.fx).includes('"perMana"'));
   const usesManaPct = h.mods.some(m => JSON.stringify(m.fx).includes('"manaRatio"')), usesHpLost = h.mods.some(m => JSON.stringify(m.fx).includes('"hpLost"'));
-  const stacksUsed = [...new Map(h.mods.flatMap(m => m.fx).filter(e => e.perStack != null).map(e => [e.stack, e.cap])).entries()];
+  const stacksUsed = [...new Map(h.mods.flatMap(m => m.fx).flatMap(e => [e, ...(e.k === 'on' && e.gives || [])]).filter(e => e.perStack != null).map(e => [e.stack, e.cap])).entries()];  // a perk's switched-on effect too
   if (!S.mods.stk) S.mods.stk = {};
   const statsUsed = ['pdef', 'mdef', 'hp'].filter(k => h.skills.some(s => s.ops.some(o => o.stat === k || (o.stat === 'adef' && k !== 'hp'))) || h.mods.some(m => JSON.stringify(m.fx).includes(`"byStat":"${k}"`) && !JSON.stringify(m.fx).includes('"who":"other"')));
   S.mods.k = S.mods.k || {}; S.mods.c = S.mods.c || {}; S.mods.t1 = S.mods.t1 || []; S.mods.t2 = S.mods.t2 || [];
