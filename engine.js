@@ -37,15 +37,16 @@
     [.85,.855,.86,.865,.87,.875,.88,.885,.89,.895,.9,.905,.91,.915,.92,.925,.93,.935,.94,.945,.95,.955,.96,.965,.97,.975,.98,.985,.99,.995,1,1.005,1.01,1.015,1.02,1.025,1.03,1.035,1.039,1.043,1.04667,1.05033,1.054,1.05733,1.06067,1.064,1.06667,1.06933,1.072,1.07467,1.07733,1.08,1.08233,1.08467,1.087,1.089,1.091,1.093,1.095,1.097,1.099,1.10067,1.10233,1.104,1.10533,1.10667,1.108,1.10967,1.11133,1.113],
     Array(70).fill(1.1)];
 
-  // World boss reference values from the sheet. "Def Power" is the boss's DMG reduction: −700‰ is the sheet's "M.DMG ×1.7".
-  // Quick-fills: [label, DEF, DMG reduction]
-  // [label, DEF, DMG reduction ("Def Power"), weakness, toughness (500 = .5)]. DEF from the game tables (Lv80, tier ×50); Def Power from the sheet, not yet verified (WB1).
-  // WB3 from the game files: the SPRK server only records the score, and faber's in-game ×1.10 / ×0.63 match these values.
+  // World boss quick-fills, all from the game files (2026-12-14; the sheet's WB1 M.DMG ×1.7 and WB3 +640% / +850% have no source).
+  // [label, DEF, DMG reduction, weakness, toughness (500 = .5)]. DEF from the game tables (Lv80, tier ×50).
+  // A knock-down window's DEF −999.9% goes through the DEF shred curve (soften) to −99.5%: the DEF typed here is that result.
+  // WB3: the SPRK server only records the score, and faber's in-game ×1.10 / ×0.63 match these values.
   const BOSSES = [
-    ['WB1 Mountain Fortress', 'M.DEF 75,050 · P.DEF 102,000 · Defensive Mode +20,000 DEF for 15 sec · Knocked down: DEF 725 (sheet) · Def Power −700 vs magic (sheet) → M.DMG ×1.7',
-      [['WB1 magic', 75050, -.7, 0], ['WB1 Defensive Mode', 95050, -.7, 0], ['WB1 knocked down', 725, -.7, 0], ['WB1 physical', 102000, 0, 0]]],
-    ['WB2 Protianus', 'P.DEF 144,350 · M.DEF 157,800 · After knock-down: +100% Weakness and +140% P.Weakness (Skin of Protianus) · Def Power unknown',
-      [['WB2 physical', 144350, 0, 0], ['WB2 knocked down, physical', 144350, 0, 2.4], ['WB2 magic', 157800, 0, 0], ['WB2 knocked down, magic', 157800, 0, 1]]],
+    ['WB1 Mountain Fortress', 'M.DEF 75,050 · P.DEF 102,000 · Defensive Mode: DEF +20,000 for 15 sec · Core exposed (M.DMG during Defensive Mode), 10 sec: Weakness +90%, M.Weakness +350%, DEF −999.9% (≈355 M / ≈483 P after the shred curve) · no DMG taken bonus in the game files (the sheet’s M.DMG ×1.7 has no source)',
+      [['WB1 magic', 75050, 0, 0], ['WB1 Defensive Mode, magic', 95050, 0, 0], ['WB1 Core exposed, magic', 355, 0, 4.4],
+       ['WB1 physical', 102000, 0, 0], ['WB1 Defensive Mode, physical', 122000, 0, 0], ['WB1 Core exposed, physical', 483, 0, .9]]],
+    ['WB2 Protianus', 'P.DEF 144,350 · M.DEF 157,800 · Skin of Protianus, all fight: Weakness +100%, P.Weakness +140% · Knocked down, 10 sec: Weakness +30%, P.Weakness +120%, DEF −999.9% (≈684 P / ≈748 M after the shred curve) · DEF +30% for each living Dryad (up to 3)',
+      [['WB2 physical', 144350, 0, 2.4], ['WB2 knocked down, physical', 684, 0, 3.9], ['WB2 magic', 157800, 0, 1], ['WB2 knocked down, magic', 748, 0, 1.3]]],
     ['WB3 Xanadus', 'DEF fixed at 300,000 P / 280,000 M (Resistance of Ancient Species) · Crit Resistance 300 · Stones M.DEF 275,000 / P.DEF 297,000 (game tables; the sheet says 270,000 / 298,845) · Weakness +10% (P and M) · DMG reduction +2.4% per S4 heal, permanent and stacking (0.3% on the global server; 42 stacks = no damage; Heal Rate Reduction stops it; enter any you let through as DMG reduction) · [Abyssal Nightmare]: Toughness +500 for 15 sec, so ×0.63 instead of ×1.10 (faber measured both in game) · Rezin’s sheet’s +640% M.DMG / +850% P.DMG taken has no source in the game or the server · Crystal DMG transfer 3%',
       [['WB3 magic', 280000, 0, .1], ['WB3 physical', 300000, 0, .1], ['WB3 Abyssal Nightmare, magic', 280000, 0, .1, .5], ['WB3 Abyssal Nightmare, physical', 300000, 0, .1, .5]]]];
 
@@ -593,8 +594,8 @@
     'Skill books are skill power (ModSkillPowerR in the game tables): +10%, +15% and +25% for books II, III and IV, so +50% in total. The sheet multiplied by 2.5 instead.',
     'DEF: damage kept = 2% + 98% × K ÷ (K + effective DEF), rounded down to 0.1%. K is 19,248 at Lv80 vs Lv80 (the sheet used 19,205) and depends on both levels.',
     'DEF shred softening now works on net DEF% (DEF buffs minus shreds), and %Pen adds a share of the target’s DEF as pen points. Pen is capped at 90%.',
-    'Boss DEF comes from the game tables: Lv80 base DEF × 50 (monster tier); Xanadus’s DEF is fixed by its passive. Protianus takes +100% (physical +240%) after a knock-down.',
-    'The boss’s “Def Power” is its DMG reduction, a separate × (1 − value) step. WB1’s −700 is the sheet’s “M.DMG ×1.7”.',
+    'Boss DEF comes from the game tables: Lv80 base DEF × 50 (monster tier); Xanadus’s DEF is fixed by its passive. Protianus takes +100% (physical +240%) all fight from Skin of Protianus.',
+    'The boss’s “Def Power” is its DMG reduction, a separate × (1 − value) step. The sheet’s WB1 −700 (“M.DMG ×1.7”) has no source in the game files and is dropped.',
     'A skill’s flat damage grows with hero level and stars: flat + factor × level factor × star factor, from the game’s tables. The hero picker does this for you.',
     'New steps: weakness and tough, CDMG taken, skill power (skipped on normal attacks), stacks, and the floor of 2% of raw damage.',
     'The Ignore DEF row only counts on hits that ignore DEF (they skip DEF entirely), Continuous DMG only on DoT ticks, and the normal-attack rows only on normal attacks.',
