@@ -142,6 +142,13 @@ class Mods:
             on_target = o.get('TargetType') in (1, 3)  # OperationTargetType: 1 Target, 3 Parent (whoever the parent hit struck)
             # A perk or passive 'targets itself', but its operations on Target/Parent land on whoever it hits: an enemy.
             who = 'team' if on_target and who_skill in ALLY else 'enemy' if on_target else 'self'
+            # An operation on Myself with a radius lands on everyone in that area. Its side is TargetSelectType
+            # (OperationTargetSelectType 0 Same, 1 Opponent), counted from the skill's own target: a skill on Myself or
+            # an ally, Same = allies (Annette's soul weapon); a skill on an enemy, Same = enemies (Hilda's soul weapon),
+            # Opponent = allies (Arch UT3).
+            if not o.get('TargetType') and (o.get('RadiusMm') or 0) > 0 and (o.get('TargetSelectType') or 0) in (0, 1):
+                ally_skill = who_skill == 0 or who_skill in ALLY
+                who = 'team' if ally_skill == ((o.get('TargetSelectType') or 0) == 0) else 'enemy'
             who = WHO_FROM_TEXT.get((skill, o['OperationNo']), who)
             e = None
             if t == 'ModSkillPowerR' and len(sv) > 2 and self.value(vals[2]) is not None and not self.sp_unread(sv):
