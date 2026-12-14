@@ -324,13 +324,13 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
 <div class="toast" id="toast" role="status"></div>
 
 <!-- ?v= makes browsers fetch new scripts after an update (GitHub Pages caches them 10 min): change it whenever a .js file changes -->
-<script src="heroes.js?v=2026-12-14q"></script>
-<script src="icons/index.js?v=2026-12-14q"></script>
-<script src="bosses.js?v=2026-12-14q"></script>
-<script src="runes.js?v=2026-12-14q"></script>
-<script src="pets.js?v=2026-12-14q"></script>
-<script src="engine.js?v=2026-12-14q"></script>
-<script src="ocr/read.js?v=2026-12-14q"></script>
+<script src="heroes.js?v=2026-12-14r"></script>
+<script src="icons/index.js?v=2026-12-14r"></script>
+<script src="bosses.js?v=2026-12-14r"></script>
+<script src="runes.js?v=2026-12-14r"></script>
+<script src="pets.js?v=2026-12-14r"></script>
+<script src="engine.js?v=2026-12-14r"></script>
+<script src="ocr/read.js?v=2026-12-14r"></script>
 <script>
 {
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -370,7 +370,7 @@ const pc = (v, d = 2) => +(v * 100).toFixed(d) + '%';
 const toast = m => { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 1800); };
 
 /* field builders: kind pct shows ×100 with a % unit; mult and num are raw */
-const f = (p, label, kind = 'num') => { const v = get(p), shown = kind === 'pct' ? +(v * 100).toFixed(4) : v;
+const f = (p, label, kind = 'num') => { const v = get(p) ?? 0, shown = kind === 'pct' ? +(v * 100).toFixed(4) : v;
   return `<label class="fld">${esc(label)}<span class="u" ${kind === 'pct' ? 'data-unit="%"' : kind === 'mult' ? 'data-unit="×"' : ''}><input id="i-${p.replace(/\./g, '-')}" data-p="${p}" data-k="${kind}" inputmode="decimal" value="${esc(shown)}"></span></label>`; };
 const sel = (p, label, opts, lab = v => v === 0 ? 'Off' : (v > 0 ? '+' : '') + pc(v)) => `<label class="fld">${esc(label)}<select id="i-${p.replace(/\./g, '-')}" data-p="${p}" data-k="sel">${opts.map(o => `<option value="${o}" ${+get(p) === o ? 'selected' : ''}>${lab(o)}</option>`).join('')}</select></label>`;
 const opt = (p, label, opts) => `<label class="fld">${esc(label)}<select id="i-${p.replace(/\./g, '-')}" data-p="${p}" data-k="str">${opts.map(([v, l]) => `<option value="${v}" ${String(get(p)) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`;

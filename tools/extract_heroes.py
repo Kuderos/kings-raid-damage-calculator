@@ -348,7 +348,12 @@ SKILL_STK = {('Talisha', 3): {'atk': 10},
              # attacks (2314) and S4 (2340): one count, kept on the S1 row; the 2314/2340 copies are dropped (STACKS)
              ('Morrah', 1): {'mweak': 120},
              # Esker S2: ATK and Crit DMG "stacked up to max 10 times"; the DMG/DEF Pen part (10+ S4 stacks) also up to 10
-             ('Esker', 2): {'atkFlat': 10, 'cdmg': 10, 'pen': 10}}
+             ('Esker', 2): {'atkFlat': 10, 'cdmg': 10, 'pen': 10},
+             # May S1 [Take Anything!]: "All effects excluding Mana Recovery can be stacked up to max 8 times"
+             ('May', 1): {'atkFlat': 8, 'pen': 8}}
+# A skill row that another row replaces: it doesn't count while that passive is on (May's S1 becomes skill 9014,
+# [Only the Best of the Best!!], after 20 uses; that skill has all of S1's effects plus its own).
+SKILL_UNLESS = {('May', 1): 9014}
 SKILL_LABEL = {('Morrah', 1): 'S1 Flame stacks on the target: M.DMG taken +0.5% each (S1, its auto attacks and S4 add them)'}
 _V = [0.02, 0.024, 0.029, 0.035, 0.042, 0.05]
 STACKS = {
@@ -390,7 +395,20 @@ STACKS = {
               # already on the UW row. UT2: ATK 1.6-4% by star a stack, 50 stacks (its two value ops counted both).
               9746: {'drop': 1}, 'uw': {'stk': {'boss': 12}, 'vs': {'boss': [.01, .012, .014, .017, .021, .025]}},
               'ut2': {'stk': {'atk': 50}, 'fx': [{'k': 'atk', 'who': 'self', 'v': .04, 'at': '9720:7', 'vs': [.016, .02, .024, .028, .034, .04]}]}},
-    'May': {9014: {'stk': {'atkFlat': 8, 'pen': 8, 'nonHero': 10}}, 9015: {'stk': {'atkFlat': 8}}},
+    # May (2026-12-13 review). S1 after 20 uses: all S1 effects (8 stacks) plus non-Hero DMG +2% (10 stacks, 15 with
+    # T3 S1 dark: 'k' = the one kind that cap is for). 9015: the ally with the highest ATK gets the ATK twice more (x3).
+    # T3 S4 dark: S4's M.DMG taken +3% per S1 use, 10 stacks (ModSkillPowerR +12% of the 25% each).
+    # Soul weapon: ATK +4% per stack to the ally with the highest ATK, 20 stacks; Advancement 2: boss DMG +1% per stack.
+    # Its parts 2 and 4 are the 'stack twice at once' copies of parts 1 and 3: one copy each.
+    'May': {9014: {'stk': {'atkFlat': 8, 'pen': 8, 'nonHero': 10}, 'by': [{'src': 't3s1d', 'set': 15, 'k': 'nonHero'}],
+                   'label': 'S1 [Only the Best of the Best!!] (after 20 uses, replaces S1): ATK, DEF Pen and non-Hero DMG per stack'},
+            9015: {'stk': {'atkFlat': 8}, 'label': 'S1 bonus for the ally with the highest ATK: its ATK Boost twice more (x3 in all), per stack'},
+            9040: {'label': 'S4 [Take this!]: M.DMG taken +25% on 5 enemies (every 15 s, 10 s)'},
+            't3s4d': {'per': {'sp': ('T3 S4 dark', 10)}},
+            'sw': {'stk': {'atk': 20, 'boss': 20}, 'one': ['atk', 'boss']},
+            # Advancement 2 switches on parts 3 and 4; part 4 (the double-stack copy) is gone from the soul weapon row
+            'sw2': {'fx': [{'k': 'on', 'slot': 'sw', 'part': 3, 'skill': 93009011, 'at': '93009002:1',
+                            'gives': [{'k': 'boss', 'who': 'team', 'v': 0.01, 'dur': 120, 'at': '93009011:3'}]}]}},
     'Valance': {k: {'stk': {'weak': 7}, 'by': [{'src': 'ut3', 'set': 10}]} for k in [*range(11134, 11140), *range(11155, 11159)]},
     # Esker (patch 2026-12-11): S4 max 7 stacks, 13 with T3 S4 dark; S3's DMG stacks max 10, 5 with T3 S3 dark, whose
     # kill-reset stack (6935) is the same stack, so its own copy is stripped; SW ATK +12% (and Crit DMG +20% with
@@ -946,6 +964,7 @@ def hero_mods(idx, c, tf, skills):
             row = {'src': 'skill', 'fx': fx, 'label': SKILL_LABEL.get((name, slot)) or f"S{slot} {tnames.get(slot, '')}: skill effects"}
             st = SKILL_STK.get((name, slot))
             if st: row['stk'] = dict(st); row['max'] = max(st.values()); row['stack'] = 1
+            if (name, slot) in SKILL_UNLESS: row['unless'] = SKILL_UNLESS[(name, slot)]
             out.append(row)
     # Skill books, counted as all learned (user's call 2026-12-10). "DMG +x%" books on a damage part are the skills'
     # 'books' list. Every other book effect goes where it acts:

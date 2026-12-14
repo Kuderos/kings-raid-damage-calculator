@@ -250,7 +250,7 @@
     return (m.capBy || []).reduce((c, b) => {
       const t3 = /^t3s\d[ld]$/.test(b.src), gi = h.mods.findIndex(x => x.src === b.src);  // a T3 perk counts when picked
       const n = t3 ? ((sel.g || {})[b.src.slice(0, 4)] === b.src.slice(-1) ? 1 : 0) : gi < 0 ? 0 : +((sel.n || {})[gi]) || 0;
-      if (!n) return c;
+      if (!n || (b.k && kind && b.k !== kind)) return c;  // b.k: a cap for one effect kind only (May T3 S1 dark: non-Hero DMG)
       return b.set != null ? (Array.isArray(b.set) ? b.set[Math.min(n - 1, b.set.length - 1)] : b.set) : c + (b.add || 0);
     }, base);
   }
@@ -384,7 +384,10 @@
     // buff), it counts there, times that mod's stacks; the switch's own copy ('gives') counts only when it doesn't.
     const picked = (m, i) => { const g = (sel.g || {})[m.group]; return g === m.src.slice(-1) || +g === i + 1; };  // 'l'/'d', or the mod's number
     const perk = (m) => { const nm = m.label.split(':')[0]; return ((sel[m.src] || [])).includes(nm) ? 1 : 0; };  // T1/T2: names picked on the board
-    const count0 = (m, i) => m.src === 'book' ? 1 : m.group ? (picked(m, i) ? 1 : 0) : /^t[12]$/.test(m.src) ? Math.max(perk(m), +(sel.n || {})[i] || 0) : +(sel.n || {})[i] || 0;
+    // a skill row another row replaces (m.unless = that passive's skill id) doesn't count while that row is on
+    const replaced = m => m.unless && h.mods.some((x, j) => x.label.endsWith(`(skill ${m.unless})`) && count00(x, j));
+    const count0 = (m, i) => replaced(m) ? 0 : count00(m, i);
+    const count00 = (m, i) => m.src === 'book' ? 1 : m.group ? (picked(m, i) ? 1 : 0) : /^t[12]$/.test(m.src) ? Math.max(perk(m), +(sel.n || {})[i] || 0) : +(sel.n || {})[i] || 0;
     // soul weapon advancements (sw1, sw2) change the cast: they count only while the cast row (sw) is on
     const swOn = h.mods.some((m, i) => m.src === 'sw' && count0(m, i));
     // a row 'with' another counts exactly when that row does (Erze: Advancement 2's max-stack bonus)
