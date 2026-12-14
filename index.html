@@ -324,13 +324,13 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
 <div class="toast" id="toast" role="status"></div>
 
 <!-- ?v= makes browsers fetch new scripts after an update (GitHub Pages caches them 10 min): change it whenever a .js file changes -->
-<script src="heroes.js?v=2026-12-14p"></script>
-<script src="icons/index.js?v=2026-12-14p"></script>
-<script src="bosses.js?v=2026-12-14p"></script>
-<script src="runes.js?v=2026-12-14p"></script>
-<script src="pets.js?v=2026-12-14p"></script>
-<script src="engine.js?v=2026-12-14p"></script>
-<script src="ocr/read.js?v=2026-12-14p"></script>
+<script src="heroes.js?v=2026-12-14q"></script>
+<script src="icons/index.js?v=2026-12-14q"></script>
+<script src="bosses.js?v=2026-12-14q"></script>
+<script src="runes.js?v=2026-12-14q"></script>
+<script src="pets.js?v=2026-12-14q"></script>
+<script src="engine.js?v=2026-12-14q"></script>
+<script src="ocr/read.js?v=2026-12-14q"></script>
 <script>
 {
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -355,6 +355,9 @@ function raiderContent(b, cur) {
 function load(v) { const s = merge(KR.defaults(), v); if (v && v.hit && !('bookPower' in v.hit)) s.hit.bookPower = 0; s.tm.pieces = Math.max(1, Math.min(4, Math.round(+s.tm.pieces || 4)));
   if (v && v.mods) { s.mods.n = { ...(v.mods.n || {}) }; s.mods.g = { ...(v.mods.g || {}) }; s.mods.k = { ...(v.mods.k || {}) }; s.mods.c = { ...(v.mods.c || {}) }; s.mods.t1 = [...(v.mods.t1 || [])]; s.mods.t2 = [...(v.mods.t2 || [])]; s.mods.stk = { ...(v.mods.stk || {}) }; }
   if (v && Array.isArray(v.sup)) s.sup = s.sup.map((d, i) => v.sup[i] && v.sup[i].hero ? JSON.parse(JSON.stringify(v.sup[i])) : d);
+  if (v && v.art) { if (v.art.own) s.art.own = { ...v.art.own }; if (Array.isArray(v.art.ally)) s.art.ally = s.art.ally.map((d, i) => v.art.ally[i] ? { ...v.art.ally[i] } : d); }
+  // the "This hero (extra)" and "Artifacts" columns were replaced by the hero board and the Artifacts card (2026-12-13): typed values there are dropped
+  KR.TEAM_ROWS.forEach(([k, , kind]) => [0, 8].forEach(i => { s.team[k][i] = kind === 'mult' ? 1 : 0; }));
   return s; }
 let S = load(window.claude?.hot?.data?.S || store.get(KEY)), R, hist = [];
 window.claude?.hot?.snapshot?.(() => ({ S }));
@@ -576,7 +579,35 @@ function supPick(i, name) {
 const supSel = i => { const v = (S.sup[i] || {}).hero || '', o = x => `<option ${v === x ? 'selected' : ''}>${esc(x)}</option>`;
   const rest = HD ? HD.heroes.map(x => x.name).filter(x => !META_SUP.includes(x)).sort() : [];
   return `<select data-p="sup.${i}.hero" data-k="str" aria-label="Support hero for Ally ${i + 1}" style="min-width:7.5em;max-width:9em"><option value="">Type by hand</option><optgroup label="Meta supports">${META_SUP.map(o).join('')}</optgroup><optgroup label="Other heroes">${rest.map(o).join('')}</optgroup></select>`; };
-const teamCols = () => showAllAllies || [4, 5, 6, 7].some(teamHas) ? [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] : [0, 1, 2, 3, 8, 9];
+const teamTyped = i => KR.TEAM_ROWS.some(([k, , kind]) => +S.team[k][i] !== (kind === 'mult' ? 1 : 0));
+// columns 0 (This hero, extra) and 8 (Artifacts) are retired: they show only while they hold values (Rezin's sheet example)
+const teamCols = () => [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].filter(i => i === 0 || i === 8 ? teamTyped(i) : i >= 4 && i <= 7 ? showAllAllies || [4, 5, 6, 7].some(teamHas) : true);
+/* Artifacts card: the damage dealer's own artifact and up to 4 allies' (KR.ARTIFACTS, from the game tables) */
+const ART_K = { atk: 'ATK', cdmg: 'Crit DMG', amp: 'DMG dealt (AMP)', boss: 'DMG to bosses', nonHero: 'DMG to non-hero enemies', pen: 'Penetration', crit: 'Crit Chance', race: 'DMG to', weak: 'DMG the target takes' };
+const ART_TO = { self: 'the wearer', all: 'all allies', top: 'the ally with the highest ATK', topX: 'the highest-ATK allies other than the wearer', enemy: 'the target' };
+function artPick(p, name) {
+  const a = KR.ARTIFACTS.find(q => q.n === name), old = get(p), s = old && old.s != null ? old.s : 5;
+  set(p, a ? { n: name, s, ...(a.c ? { on: a.off ? 0 : 1 } : {}), ...(a.stk ? { stk: a.stk.def } : {}) } : { n: '', s });
+}
+function artRow(p, label, own) {
+  const x = get(p) || { n: '', s: 5 }, a = KR.ARTIFACTS.find(q => q.n === x.n), s = Math.max(0, Math.min(5, Math.round(x.s == null ? 5 : +x.s)));
+  const list = KR.ARTIFACTS.filter(q => own || KR.ART_TEAM.has(q.n)).map(q => q.n).sort();
+  const pick = `<label class="fld">${esc(label)}<select data-p="${p}.n" data-k="str"><option value="">None</option>${list.map(n => `<option ${n === x.n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`;
+  if (!a) return flds(pick);
+  const max = a.stk ? [].concat(a.stk.max)[Math.min(s, [].concat(a.stk.max).length - 1)] : 0;
+  const val = e => { const v = e.v[s], per = a.stk && a.stk.per ? a.stk.per[s] : 0;
+    const num = e.k === 'pen' || e.k === 'crit' ? (v > 0 ? '+' : '') + v + (e.k === 'crit' ? ` (${v > 0 ? '+' : ''}${v / 10}%)` : '') : '+' + pc(v, 2);
+    return `${ART_K[e.k]}${e.race ? ' ' + e.race + 's' : ''} ${num}${per ? `, +${pc(per, 2)} more per attack` : a.stk ? ' per stack' : ''} on ${ART_TO[e.to]}`
+      + ((own ? e.to === 'topX' : e.to === 'self') ? ' (not counted: it doesn’t reach this hero)' : '') + (e.race ? ' (only with that target race)' : ''); };
+  return flds(pick, sel(p + '.s', 'Stars', [0, 1, 2, 3, 4, 5], v => v + '★'),
+      ...(a.c ? [sel(p + '.on', 'When: ' + a.c, [1, 0], v => v ? 'On' : 'Off')] : []),
+      ...(a.stk ? [f(p + '.stk', `Stacks: ${a.stk.what} (max ${max})`)] : []))
+    + `<p class="note" style="margin-top:2px">${esc(a.fx.map(val).join(' · '))}</p>`;
+}
+const artCard = () => card('Artifacts', `<h3>This hero's artifact</h3>` + artRow('art.own', 'Artifact', true)
+  + `<h3>Allies' artifacts</h3><p class="note">Only artifacts that reach other heroes are listed. One copy of each counts: the game doesn't stack the same effect from two allies.</p>`
+  + S.art.ally.map((_, i) => artRow('art.ally.' + i, 'Ally artifact ' + (i + 1), false)).join('')
+  + `<div class="out" id="artOut"></div>`, `<p class="note">Effects and values per star come from the game's artifact tables. ATK, Crit DMG, AMP, boss and non-hero join the team totals; penetration, crit chance, race DMG and debuffs on the target count in the hit. Artifacts that only add their own hits, ATK speed or defense aren't listed.</p>`);
 function teamExtras() {
   const W = [];
   KR.TEAM_ROWS.forEach(([k, l, kind]) => {
@@ -589,7 +620,11 @@ function teamExtras() {
       else if (kind === 'mult' && x >= 4) W.push(`${who} is ×${x}. For +${x}%, type ×${+(1 + x / 100).toFixed(4)}.`);
       else if (kind === 'pct' && Math.abs(x) >= 10) W.push(`${who} is ${pc(x, 0)}. Is that right? (Type 50 for +50%.)`); });
   });
-  if (R.mods && S.team.atk[0] && R.mods.atk) W.push(`"This hero (extra)" has +${pc(S.team.atk[0], 0)} ATK and Hero modifiers counts +${pc(R.mods.atk, 0)}: make sure they aren’t the same buffs, or they count twice.`);
+  const ao = $('#artOut'), A = R.art; if (ao) ao.innerHTML = A && A.lines.length
+    ? `<p class="note" style="grid-column:1/-1;margin:0">Counted: ${esc(A.lines.join(', '))}</p>` + outs([['ATK', '+' + pc(A.atk, 1)], ['Crit DMG', '+' + pc(A.cdmg, 1)], ['DMG dealt (AMP)', '+' + pc(A.amp, 1)],
+      ['Boss DMG', '+' + pc(A.boss, 1)], ['Non-hero DMG', '+' + pc(A.nonHero, 1)], ['Target takes', '+' + pc(A.weak, 1)], ['Penetration', '+' + A.pen], ['Crit Chance', (A.crit < 0 ? '' : '+') + A.crit / 10 + '%'],
+      ...(A.race ? [['DMG to ' + S.target.race + 's', '+' + pc(A.race, 1)]] : [])])
+    : '';
   const sd = $('#supDebuffs'); if (sd) { const L = (R.sup || []).flatMap(({ col, hero, M, atkUsed }) => [
       M.weak && [`${hero} (Ally ${col}): target takes`, '+' + pc(M.weak, 1)], M.shred && [`${hero}: target DEF`, '−' + pc(M.shred, 1)], M.flatShred && [`${hero}: target DEF, flat`, '−' + full(M.flatShred)],
       M.pen && [`${hero}: team pen`, '+' + Math.round(M.pen)], M.race && [`${hero}: vs race`, '+' + pc(M.race, 1)]].filter(Boolean));
@@ -705,6 +740,7 @@ function buildDamage() {
       + '<p class="note">Guild skills at level 10: ATK +10% everywhere, plus ATK +20% and Crit DMG +20% in Guild Raid, or ATK +10% and Crit DMG +20% in Guild Conquest. Enter the %ATK for your content here; put the Guild Raid or Guild Conquest Crit DMG in a team column.</p>')
   + card('Team buffs', team + `<div class="out" id="supDebuffs"></div>`, flds(f('bossAmp', 'Other AMP', 'pct')) + `<p class="note">Each column is one hero’s buffs on this hero; leave a cell at 0 (×1 for × rows) if it gives none. Flat ATK, %ATK, %CDMG and AMP add up. Boss and non-hero (×) multiply. %DMG multiplies across heroes and adds within one cell. Ignore DEF counts only on hits that ignore DEF, Continuous DMG only on DoT ticks, Normal AA only on normal attacks.</p>`)
   + (HD ? S.sup.map((x, i) => x && x.hero ? modsCard('sup.' + i, i) : '').join('') : '')
+  + artCard()
   + card('Target', flds(f('target.atkLv', 'Your level'), f('target.defLv', 'Target level'), f('def.target', 'Target DEF'), f('target.defBuff', 'Target DEF buffs', 'pct'),
       ...S.def.shred.map((_, i) => f('def.shred.' + i, '%DEF shred ' + (i + 1), 'pct')), f('def.flat', 'Flat DEF shred'), f('def.pen', 'Penetration on sheet, without runes'), f('target.pctPen', '%Pen (share of target DEF)', 'pct'),
       f('target.weakness', 'Target weakness', 'pct'), f('target.tough', 'Target tough', 'pct'), f('target.critTaken', 'Target CDMG taken', 'pct'), f('target.critRes', 'Target Crit Resistance', 'pct'), f('target.dmgRed', 'Target DMG reduction (Def Power)', 'pct'), opt('target.race', 'Target race', [['', 'Other'], ['Dragon', 'Dragon'], ['Draconian', 'Draconian']])),
@@ -794,8 +830,8 @@ document.addEventListener('input', e => {
   if (el.dataset?.ws != null) { S.pick.parts = { ...(S.pick.parts || {}), [el.dataset.ws]: el.checked }; save(); render(); return; }
   if (!p) { if (el.id === 'bSearch' || el.id === 'bGroup') buildBosses(); return; }
   const k = el.dataset.k;
-  if (k === 'text' || k === 'str') { if (p.startsWith('rh.id.')) { set(p, +el.value); S.rh.roll[+p.slice(6)] = 0; } else if (/^sup\.\d+\.hero$/.test(p)) supPick(+p.split('.')[1], el.value); else set(p, el.value); if (p === 'pick.hero' || p === 'pick.slot') newSkill(p === 'pick.hero'); if (p === 'pick.op') partChanged(); if (p.startsWith('pick.')) applyPick(); if (k === 'str') { snap(); save(); buildDamage(); render(); return; } }
-  else { const n = parseFloat(String(el.value).replace(',', '.')); if (!isFinite(n)) return; if (!typing) snap(); clearTimeout(typing); typing = setTimeout(() => typing = null, 800); set(p, k === 'pct' ? n / 100 : n); if (p.startsWith('pick.') || /^mods\.(pdef|mdef|hp)$/.test(p)) applyPick(); if (k === 'sel' && /^(mods|sup\.\d+)\.[ngkc]\./.test(p)) { applyPick(); save(); buildDamage(); render(); return; } }  // a gear star can change the part (UW/UT hits, Chase UT2, Cleo UW)
+  if (k === 'text' || k === 'str') { if (p.startsWith('rh.id.')) { set(p, +el.value); S.rh.roll[+p.slice(6)] = 0; } else if (/^sup\.\d+\.hero$/.test(p)) supPick(+p.split('.')[1], el.value); else if (/^art\.(own|ally\.\d)\.n$/.test(p)) artPick(p.slice(0, -2), el.value); else set(p, el.value); if (p === 'pick.hero' || p === 'pick.slot') newSkill(p === 'pick.hero'); if (p === 'pick.op') partChanged(); if (p.startsWith('pick.')) applyPick(); if (k === 'str') { snap(); save(); buildDamage(); render(); return; } }
+  else { const n = parseFloat(String(el.value).replace(',', '.')); if (!isFinite(n)) return; if (!typing) snap(); clearTimeout(typing); typing = setTimeout(() => typing = null, 800); set(p, k === 'pct' ? n / 100 : n); if (p.startsWith('pick.') || /^mods\.(pdef|mdef|hp)$/.test(p)) applyPick(); if (k === 'sel' && /^((mods|sup\.\d+)\.[ngkc]\.|art\.)/.test(p)) { applyPick(); save(); buildDamage(); render(); return; } }  // a gear star can change the part (UW/UT hits, Chase UT2, Cleo UW)
   save(); render();
 });
 document.addEventListener('click', e => {

@@ -34,11 +34,14 @@ served over http(s), so it doesn't work from a downloaded `index.html` opened as
 ## Team buffs
 
 The calculator starts blank: every stat, buff and support value is 0, ready for your
-own numbers (the hero, skill, levels and fight settings keep a starting choice). Each column of the **Team buffs** table is one hero's buffs on yours ("This
-hero (extra)" is for your own buffs not already in Hero modifiers). Allies 4–7 for an
+own numbers (the hero, skill, levels and fight settings keep a starting choice). Each column of the **Team buffs** table is one ally's buffs on your hero, plus a TM gear column. Your
+hero's own buffs come from its board (Hero modifiers) and artifacts from the **Artifacts**
+card, so the old "This hero (extra)" and "Artifacts" columns are gone: values typed there in
+older saves are cleared when the page loads. Allies 4–7 for an
 8-hero World Boss team are behind a button. A **Total** column sums each row, and odd
 values (a × of 0 or 20, a % in the thousands) get a warning. **Load Rezin's sheet
-example** fills in the full World Boss team from the original sheet.
+example** fills in the full World Boss team from the original sheet, and shows the two old
+columns because the sheet uses them.
 
 Each ally column has a **Hero** picker: the current meta supports (Annette, May, Lavril,
 Veronica, Aselica, Mediana, Estelle, Valance) first, then every other hero. A picked hero
@@ -51,6 +54,42 @@ Buffs that grow with skill level use your hero's level and stars. Buffs worth a 
 the support's ATK (or P.DEF) use the ATK typed on its board, or else the Support buffs
 tab's total ATK for Annette, Mediana, May and Priscilla. Picked supports count as team buffs
 in the TM tab, so "count team buffs" off leaves them out.
+
+## Artifacts
+
+The **Artifacts** card has your hero's artifact and up to four allies' artifacts, each with
+its stars (0★–5★). Only artifacts that change damage are listed: ATK, Crit DMG, DMG dealt
+(AMP), boss and non-hero DMG, penetration, crit chance, race DMG, and debuffs that make the
+target take more DMG. The allies' lists hold only artifacts that reach other heroes (all
+allies, the highest-ATK ally, or a debuff on the target). Each artifact's effects and values
+per star come from the game's tables (`EquipItemTable` part type 5 → `EquipOptionTable` →
+one skill per star, 80000xxx–80010xxx), with the item text's values checked against the
+5★ skill's operations.
+
+- An artifact that works only in a condition (1 enemy, the first 120 sec, HP at 20% or
+  below, …) has an On/Off switch. Conditions that hold for most of a raid start on; short
+  windows and chance procs start off.
+- Stacking artifacts have a stack box: Otherworldly Sword (seconds of stacking, up to 50–100
+  by star), Heart of the Abyss, Pendulum of Fantasy and Treasure Hunt Capsule (battles
+  started), Infernal Whip (attacks so far), Assassin's Veil (dodges).
+- The same artifact on two heroes counts once: the game doesn't stack the same effect
+  from allies.
+- "The ally with the highest ATK" is taken to be your hero.
+- ATK, Crit DMG, AMP, boss and non-hero go into the team totals; penetration, crit chance,
+  race DMG and target debuffs count in the hit.
+- In the TM tab, your own artifact counts as a hero buff ("count hero buffs") and allies'
+  artifacts as team buffs.
+
+**Open questions**
+
+- Dragon's Doomstone and Golem's Fuel: the text says the effect is tripled against Dragons /
+  the Holy Golem, but the tables add a separate race bonus (+40% at 5★) to the +25% non-hero,
+  which is +65%, not +75%. The calculator uses the tables (Dragon only; the Holy Golem isn't a
+  target race here).
+- LuLu's Necklace: only its 0★ skill has operations in the client tables (non-hero +15%, not
+  the text's 20%); 1★–5★ have none. The calculator uses the text's values.
+- Feather of Sacrifice: the boss debuff has a "target is a boss" condition; it's counted
+  whenever the artifact is on.
 
 ## Account buffs
 

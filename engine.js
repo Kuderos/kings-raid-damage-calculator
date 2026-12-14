@@ -91,6 +91,7 @@
     pick: { hero: 'Laudia', slot: 3, op: 0, level: 100, stars: 5, book: 3, hits: 30, stacks: 0, grow: '', parts: {} },
     rh: { id: [0, 0, 0, 0, 0], roll: [0, 0, 0, 0, 0] },  // Runehenge: rune item id per slot (Doh, Laz, Geb, Oth, Ans), Rune of Blasphemy roll as shown in game (29.3 for +29.3%; 0 = top roll)
     mods: { hero: '', n: {}, g: {}, k: {}, c: {}, t1: [], t2: [], enemies: 1, mana: 120, pdef: 0, mdef: 0, hp: 0, manaOrbs: 0, hpLost: 0, stk: {} },  // ticked hero modifiers, see modTotals
+    art: { own: { n: '', s: 5 }, ally: Array.from({ length: 4 }, () => ({ n: '', s: 5 })) },  // artifacts (artTotals)
     sup: Array.from({ length: 7 }, () => ({ hero: '' })),  // support heroes picked for Ally 1-7, each with its own board (supTotals)
   });
 
@@ -257,6 +258,80 @@
   // Support heroes picked for the Team buffs ally columns (S.sup[0..6] = Ally 1..7): each one's board (same shape as S.mods)
   // read from heroes.js. ATK-scaling buffs use that support's ATK: its own field, else the Support buffs tab's total.
   const SUP_ATK = { Annette: o => o.annette.totAtk, Mediana: o => o.mediana.totAtk, May: o => o.may.totAtk, Priscilla: o => o.pris.totAtk };
+  /* Artifacts that change damage, from the game tables (EquipItemTable PartType 5 -> EquipOptionTable -> one skill per star,
+     80000xxx-80010xxx; values for stars 0-5 from the item text, checked against the 5-star skill's operations).
+     to: who it lands on. self = the wearer; all = every ally; top = the ally with the highest ATK (taken to be the damage
+     dealer); topX = the highest-ATK allies other than the wearer; enemy = a debuff on the target.
+     c: a condition (an on/off switch, `off` = starts off); stk: stacks (per-stack values; max by star). Pen and crit in points. */
+  const S6 = (...v) => v, PCT = a => a.map(x => x / 100);
+  const ARTIFACTS = [
+    ['Ancient God King\'s Coin', [['atk', 'self', PCT([20, 24, 29, 35, 42, 50])], ['cdmg', 'self', PCT([20, 24, 29, 35, 42, 50])]]],
+    ['Abyssal Crown', [['atk', 'top', PCT([30, 36, 43, 52, 63, 75])]], { c: 'from 30 sec into the battle' }],
+    ['Heart of the Abyss', [['atk', 'top', PCT([8, 10, 12, 14, 17, 20])]], { c: 'first 100 sec of each battle', stk: { max: 5, def: 1, what: 'battles (waves) started' } }],
+    ['Hero\'s Plaque of Appreciation', [['cdmg', 'topX', PCT([50, 60, 70, 80, 90, 100])]], { c: 'from 30 sec into the battle' }],
+    ['Apocalypsion\'s Tear', [['atk', 'all', PCT([12, 14, 17, 21, 25, 30])], ['cdmg', 'all', PCT([24, 28, 34, 42, 50, 60])]], { c: '1 enemy, or more than 5' }],
+    ['Academic Achievement Award', [['atk', 'all', PCT([8, 10, 12, 14, 17, 20])]]],
+    ['Honorary Medal', [['atk', 'all', PCT([7.5, 9, 10.5, 12, 13.5, 15])]]],
+    ['Pumpkin-Stuck Evil Spirit', [['atk', 'all', PCT([20, 24, 29, 35, 42, 50])]], { c: '1 enemy' }],
+    ['New Year\'s Fanfare', [['atk', 'all', PCT([5, 6, 7.2, 8.6, 10.4, 12.5])]], { c: 'first 20 sec of each battle', off: 1 }],
+    ['Heart Cotton Candy', [['atk', 'top', PCT([10, 12, 14, 17, 21, 25])]], { c: 'first 20 sec of each battle', off: 1 }],
+    ['Abyssal Breath', [['nonHero', 'topX', PCT([5, 6, 7.2, 8.6, 10.4, 12.5])]]],
+    ['Vase of Sacrifice', [['atk', 'all', PCT([30, 36, 43, 51, 63, 75])]], { c: 'after the wearer takes 50 hits, on one random ally, 10 sec', off: 1 }],
+    ['Feather of Sacrifice', [['weak', 'enemy', PCT([10, 12, 14, 17, 21, 25])]], { c: 'first 120 sec, on the boss' }],
+    ['Infernal Whip', [['weak', 'enemy', PCT([10, 12, 14, 17, 21, 25])]], { c: '5 sec after each 8-sec attack', stk: { max: 25, def: 0, what: 'attacks so far', per: PCT([.4, .5, .6, .7, .8, 1]) } }],
+    ['Earth Storm', [['weak', 'enemy', PCT([12, 14, 17, 21, 25, 30])]], { c: '10 sec after the wearer is CC\'d, enemies near them', off: 1 }],
+    ['Juno\'s Special Dessert', [['weak', 'enemy', PCT([10, 12, 14, 17, 21, 25])]], { c: '20% chance when the wearer is hit, 5 sec', off: 1 }],
+    ['Otherworldly Sword', [['amp', 'self', S6(.005, .005, .005, .005, .005, .005)], ['cdmg', 'self', S6(.005, .005, .005, .005, .005, .005)]],
+      { c: 'HP above 25% (drains 4-10% of current HP a sec)', stk: { max: [50, 60, 70, 80, 90, 100], def: 0, what: 'seconds of stacking' } }],
+    ['Infernal Greatsword', [['pen', 'self', S6(300, 360, 430, 520, 630, 750)], ['cdmg', 'self', PCT([30, 36, 43, 52, 63, 75])]]],
+    ['Infernal Gate', [['amp', 'self', PCT([6, 7.2, 8.6, 10.5, 12.5, 15])], ['nonHero', 'self', PCT([6, 7.2, 8.6, 10.5, 12.5, 15])]]],
+    ['Book of the Mad', [['amp', 'self', PCT([14, 17, 21, 25, 30, 35])]]],
+    ['Angry Pumpkin Head', [['amp', 'self', PCT([10, 12, 14, 17, 20, 25])]]],
+    ['Christmas Tree of Holy Night', [['cdmg', 'self', PCT([50, 60, 72, 87, 105, 125])]]],
+    ['Fancy Traditional Pendant', [['crit', 'self', S6(100, 120, 140, 170, 210, 250)], ['cdmg', 'self', PCT([20, 24, 29, 35, 42, 50])]]],
+    ['Tarot Card of Loss', [['crit', 'self', S6(-150, -180, -210, -260, -310, -375)], ['atk', 'self', PCT([30, 36, 43, 52, 63, 75])]]],
+    ['Honorary Trophy', [['atk', 'self', PCT([25, 30, 35, 40, 45, 50])], ['crit', 'self', S6(250, 300, 350, 400, 450, 500)]]],
+    ['Earth Core', [['atk', 'self', PCT([10, 12, 14, 17, 20, 25])]]],
+    ['Blessing of Earth', [['atk', 'self', PCT([40, 48, 58, 69, 83, 100])]], { c: '1 enemy' }],
+    ['Earth Fortress', [['boss', 'self', PCT([10, 12, 14, 17, 21, 25])]], { c: '1 enemy' }],
+    ['Nail Ornament of the Deep', [['boss', 'self', PCT([20, 24, 29, 35, 42, 50])]], { c: 'first 200 sec of each battle (DEF fixed to 0)' }],
+    ['Trident of the Deep', [['atk', 'self', PCT([30, 36, 44, 53, 63, 75])], ['crit', 'self', S6(200, 240, 290, 350, 420, 500)]], { c: '15 sec after every 100 hits dealt', off: 1 }],
+    ['Pendulum of Fantasy', [['atk', 'self', PCT([10, 12, 14, 17, 21, 25])]], { stk: { max: 5, def: 1, what: 'battles (waves) started' } }],
+    ['New Year\'s Fireworks', [['atk', 'self', PCT([5, 6, 7.2, 8.6, 10.4, 12.5])]], { c: 'first 60 sec of each battle', off: 1 }],
+    ['Primer for the Heroes', [['atk', 'self', PCT([30, 36, 43, 51, 62, 75])]], { c: 'HP at 20% or below', off: 1 }],
+    ['Drinking Horn of Ancient Cow', [['atk', 'self', PCT([10, 12, 14, 17, 20, 25])]], { c: '10% chance on a normal attack, 10 sec', off: 1 }],
+    ['Assassin\'s Veil', [['atk', 'self', PCT([1, 1.2, 1.4, 1.7, 2.1, 2.5])]], { stk: { max: 20, def: 0, what: 'dodges' } }],
+    ['The Ancient Scope', [['crit', 'self', S6(400, 480, 570, 690, 830, 1000)]], { c: 'Mana full, then 10 sec every 20 sec', off: 1 }],
+    ['Fantastic Hybrid Animals', [['nonHero', 'self', PCT([12, 14, 17, 21, 25, 30])]], { c: 'first 200 sec' }],
+    ['LuLu\'s Necklace', [['nonHero', 'self', PCT([20, 24, 28, 34, 42, 50])]], { c: 'first 30 sec', off: 1 }],
+    ['Treasure Hunt Capsule', [['nonHero', 'self', PCT([1, 1.2, 1.4, 1.7, 2.1, 2.5])]], { stk: { max: 10, def: 1, what: 'battles (waves) started' } }],
+    ['Golem\'s Fuel', [['nonHero', 'self', PCT([10, 12, 14, 17, 21, 25])]]],
+    ['Dragon\'s Doomstone', [['nonHero', 'self', PCT([10, 12, 14, 17, 21, 25])], ['race', 'self', PCT([18, 21.5, 24.6, 29.1, 34.8, 40]), 'Dragon']]],
+    ['Mask of Draconic', [['race', 'self', PCT([40, 48, 57, 69, 83, 100]), 'Draconian']]],
+  ].map(([n, fx, o = {}]) => ({ n, fx: fx.map(([k, to, v, race]) => ({ k, to, v, race })), ...o }));
+  const ART_TEAM = new Set(ARTIFACTS.filter(a => a.fx.some(e => e.to !== 'self')).map(a => a.n));
+  /* S.art = { own: {n, s, on, stk}, ally: [{n, s, on, stk} x4] }: the damage dealer's artifact and allies' artifacts.
+     An effect that "does not stack with other similar effects cast by allies" counts once: one copy of each artifact. */
+  function artTotals(S, race) {
+    const A = S.art || {}, T = { atk: 0, cdmg: 0, amp: 0, boss: 0, nonHero: 0, pen: 0, crit: 0, race: 0, weak: 0, lines: [] }, seen = new Set();
+    [['own', A.own], ...(A.ally || []).map(x => ['ally', x])].forEach(([who, x]) => {
+      const a = x && ARTIFACTS.find(q => q.n === x.n); if (!a || seen.has(a.n)) return;
+      if (a.c && !(x.on == null ? !a.off : +x.on)) return;
+      const s = Math.max(0, Math.min(5, Math.round(x.s == null ? 5 : +x.s))), max = a.stk ? [].concat(a.stk.max)[Math.min(s, [].concat(a.stk.max).length - 1)] : 0;
+      const n = a.stk ? Math.max(0, Math.min(max, Math.round(x.stk == null ? a.stk.def : +x.stk))) : 1;
+      let used = false;
+      a.fx.forEach(e => {
+        if (who === 'own' ? e.to === 'topX' : e.to === 'self') return;
+        if (e.race && e.race !== race) return;
+        const per = a.stk && a.stk.per ? a.stk.per[s] : 0;
+        const v = a.stk && a.stk.per ? e.v[s] + per * n : e.v[s] * n;
+        T[e.k] += v; used = true;
+      });
+      if (used) { seen.add(a.n); T.lines.push(a.n); }
+    });
+    return T;
+  }
+
   function supTotals(D, S) {
     const B = buffs(S), out = [];
     (S.sup || []).forEach((sel, i) => {
@@ -413,11 +488,18 @@
         add('flat', M.atkFlat); add('atk', M.atk); add('cdmg', M.cdmg); add('amp', M.amp); add('boss', M.boss); add('nonHero', M.nonHero); });
       S = { ...S, team };
     }
+    // artifacts: their ATK / CDMG / AMP / boss / non-hero join the Artifacts column; pen, crit, race and debuffs go below
+    const ART = opt.legacy ? null : artTotals(S, (S.target || {}).race || '');
+    if (ART && ART.lines.length) {
+      const team = Object.fromEntries(Object.entries(S.team).map(([k, v]) => [k, v.slice()]));
+      ['atk', 'cdmg', 'amp', 'boss', 'nonHero'].forEach(k => { team[k][8] = (+team[k][8] || 0) + ART[k]; });
+      S = { ...S, team };
+    }
     const r = computeSheet(S, opt);
     if (opt.legacy) return r;
-    r.sup = SUP; r.teamEff = S.team;
+    r.sup = SUP; r.teamEff = S.team; r.art = ART;
     const SD = SUP.reduce((a, { M }) => ({ weak: a.weak + M.weak, shred: a.shred + M.shred, flatShred: a.flatShred + M.flatShred, pen: a.pen + M.pen, race: a.race + M.race }),
-      { weak: 0, shred: 0, flatShred: 0, pen: 0, race: 0 });  // their debuffs on the enemy, and team pen
+      { weak: ART ? ART.weak : 0, shred: 0, flatShred: 0, pen: ART ? ART.pen : 0, race: ART ? ART.race : 0 });  // their debuffs on the enemy, and team pen (artifacts' too)
     r.pet = Pt;
     // the content's DMG dealt node at its enhance step (pets.js; 0.7% unlocked to 3.5% at +6, Guild Conquest 0.3% to 1.5%)
     const node = (opt.pets || root.KR_PETS || { raider: { content: [] } }).raider.content.find(c => c.k === 'amp' && c.content === Ra.content);
@@ -450,7 +532,7 @@
     r.noCrit = hitDamage({ ...base, atk: r.totalAtk, cdmg: r.cdmg, crit: false }).total;
     // Crit chance from the sheet's Crit (without runes) + rune Crit, against the target's Crit Resistance. With "Average by crit
     // chance" the result is chance × crit + (1 − chance) × non-crit; otherwise Crits Yes/No decides, as before.
-    r.critPts = (+H.critStat || 0) * 1000 + r.runes.crit; r.critChance = critChance(r.critPts, (+G.critRes || 0) * 1000);
+    r.critPts = (+H.critStat || 0) * 1000 + r.runes.crit + (ART ? ART.crit : 0); r.critChance = critChance(r.critPts, (+G.critRes || 0) * 1000);
     if (H.crit && H.critAvg && H.type !== 'dot') { r.critHit = r.totalDmg; r.totalDmg = fl(r.critChance * r.totalDmg + (1 - r.critChance) * r.noCrit);
       r.steps = [...r.steps, ['Average by crit chance', +(r.critChance * 100).toFixed(1) + '%', r.totalDmg]]; }
 
@@ -720,6 +802,7 @@
     S.galg = { ...(S.galg || {}), cls: h ? h.class : '', pos: h ? h.pos || '' : '' };
     TEAM_ROWS.forEach(([k, , kind]) => { S.team[k] = S.team[k].map((v, i) => keep(i) ? v : kind === 'mult' ? 1 : 0); });
     if (!+S.tm.team) { S.aa = S.aa.map(() => 0); S.sup = []; }  // picked supports are team buffs too
+    S.art = { own: +S.tm.hero ? (S.art || {}).own : null, ally: +S.tm.team ? (S.art || {}).ally : [] };  // own artifact = hero buff, allies' = team
     if (!+S.tm.hero) S.mods = null;  // hero's own perks/UT/UW are hero buffs too
     return S;
   }
@@ -741,6 +824,6 @@
     return sets.map(x => ({ ...x, gain: times.map(t => tmScore(S, r, x.counts, t) - 1) }));
   }
 
-  const api = { supTotals, SUP_ATK, runeTotals, petTotals, petOwned, RAIDER_DMG, XFER, transfer, compute, defaults, sheetExample, stackInfo, scaleMod, hitDamage, heroSkill, gearPart, partHits, raceOK, modTotals, stackCap, defK, soften, FORMULA, TEAM_COLS, TEAM_ROWS, AA_BUFFS, LAVRIL_OPTS, GALG_TIMES, GALG_MIXES, BOSSES, QUIRKS, TM_LINES, tmScore, tmRank, tmSetup, tmCurve, penCurve, critCurve, critResCurve, critChance, shredCurve, aspdCurve };
+  const api = { ARTIFACTS, ART_TEAM, artTotals, supTotals, SUP_ATK, runeTotals, petTotals, petOwned, RAIDER_DMG, XFER, transfer, compute, defaults, sheetExample, stackInfo, scaleMod, hitDamage, heroSkill, gearPart, partHits, raceOK, modTotals, stackCap, defK, soften, FORMULA, TEAM_COLS, TEAM_ROWS, AA_BUFFS, LAVRIL_OPTS, GALG_TIMES, GALG_MIXES, BOSSES, QUIRKS, TM_LINES, tmScore, tmRank, tmSetup, tmCurve, penCurve, critCurve, critResCurve, critChance, shredCurve, aspdCurve };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.KR = api;
 })(this);
