@@ -96,6 +96,9 @@
     // Buffs a skill puts on one ally (tools/hero_mods.py ONE_ALLY): 1 = your hero is that ally. p: the highest P.ATK
     // ally, m: the highest M.ATK ally, low: the lowest-HP ally.
     top: { p: 1, m: 1, low: 0 },
+    // World Boss debuffs on your hero (GAME_CODE_FINDINGS, 2026-12-17), counted only while that boss is the content:
+    // near = Xanadus S1, atkDown = Xanadus S2, protAtk = Protianus line attack
+    wb: { near: 0, atkDown: 0, protAtk: 0 },
   });
 
   // A blank sheet for people to fill in: every stat, buff and support value is 0 (×1 for the multiplying rows).
@@ -505,6 +508,12 @@
     r.amp += raAmp;
     const M = opt.heroes && S.mods ? modTotals(opt.heroes, S.pick, S.mods, { atk: r.petAtk, race: S.target.race || '', top: S.top }) : null;  // ticked hero modifiers
     if (M) { r.atkBuffPct += M.atk; r.flatBuff += M.atkFlat; r.cdmg += M.cdmg; r.amp += M.amp; r.boss *= 1 + M.boss; r.nonHero *= 1 + M.nonHero; r.mods = M; }
+    // World Boss debuffs on your hero. Xanadus S1 550310_4 ModAttackPower -500 for the rest of the fight on the nearest hero
+    // (state XanaAttackDown2 is not negative: Cleanse can't remove it); Xanadus S2 550320_3 ModPowerR -500, 20 s, CD 21 s (Cleanse
+    // removes it); Protianus 550240 ATK -20%, 10 s. ATK debuffs join the battle %ATK sum, as every ATK buff does.
+    const wbC = (S.raider || {}).content, W = S.wb || {};
+    r.wb = { atk: (wbC === 'wb3' && +W.atkDown ? -.5 : 0) + (wbC === 'wb2' && +W.protAtk ? -.2 : 0), amp: wbC === 'wb3' && +W.near ? -.5 : 0 };
+    r.atkBuffPct += r.wb.atk; r.amp += r.wb.amp;
     const T = S.team, H = S.hit, G = S.target, D = S.def;
     const base = {
       ratio: S.skill.ratio, flat: S.skill.flat, targetDef: D.target, defBuff: G.defBuff, shred: r.shredSum + (M ? M.shred : 0) + SD.shred, flatShred: D.flat + (M ? M.flatShred : 0) + SD.flatShred,

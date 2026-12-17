@@ -323,13 +323,13 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
 <div class="toast" id="toast" role="status"></div>
 
 <!-- ?v= makes browsers fetch new scripts after an update (GitHub Pages caches them 10 min): change it whenever a .js file changes -->
-<script src="heroes.js?v=2026-12-14x"></script>
-<script src="icons/index.js?v=2026-12-14x"></script>
-<script src="bosses.js?v=2026-12-14x"></script>
-<script src="runes.js?v=2026-12-14x"></script>
-<script src="pets.js?v=2026-12-14x"></script>
-<script src="engine.js?v=2026-12-14x"></script>
-<script src="ocr/read.js?v=2026-12-14x"></script>
+<script src="heroes.js?v=2026-12-14y"></script>
+<script src="icons/index.js?v=2026-12-14y"></script>
+<script src="bosses.js?v=2026-12-14y"></script>
+<script src="runes.js?v=2026-12-14y"></script>
+<script src="pets.js?v=2026-12-14y"></script>
+<script src="engine.js?v=2026-12-14y"></script>
+<script src="ocr/read.js?v=2026-12-14y"></script>
 <script>
 {
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -592,7 +592,8 @@ const supSel = i => { const v = (S.sup[i] || {}).hero || '', o = x => `<option $
   return `<select data-p="sup.${i}.hero" data-k="str" aria-label="Support hero for Ally ${i + 1}" style="min-width:7.5em;max-width:9em"><option value="">Type by hand</option><optgroup label="Meta supports">${META_SUP.map(o).join('')}</optgroup><optgroup label="Other heroes">${rest.map(o).join('')}</optgroup></select>`; };
 const teamTyped = i => KR.TEAM_ROWS.some(([k, , kind]) => +S.team[k][i] !== (kind === 'mult' ? 1 : 0));
 // columns 0 (This hero, extra) and 8 (Artifacts) are retired: they show only while they hold values (Rezin's sheet example)
-const teamCols = () => [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].filter(i => i === 0 || i === 8 ? teamTyped(i) : i >= 4 && i <= 7 ? showAllAllies || [4, 5, 6, 7].some(teamHas) : true);
+const isWB = () => /^wb[123]?$/.test(S.raider.content || '');  // a World Boss: 8 heroes on one team
+const teamCols = () => [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].filter(i => i === 0 || i === 8 ? teamTyped(i) : i >= 4 && i <= 7 ? showAllAllies || isWB() || [4, 5, 6, 7].some(teamHas) : true);
 /* Artifacts card: the damage dealer's own artifact and up to 4 allies' (KR.ARTIFACTS, from the game tables) */
 const ART_K = { atk: 'ATK', cdmg: 'Crit DMG', amp: 'DMG dealt (AMP)', boss: 'DMG to bosses', nonHero: 'DMG to non-hero enemies', pen: 'Penetration', crit: 'Crit Chance', race: 'DMG to', weak: 'DMG the target takes' };
 const ART_TO = { self: 'the wearer', all: 'all allies', top: 'the ally with the highest ATK', topX: 'the highest-ATK allies other than the wearer', enemy: 'the target' };
@@ -697,10 +698,22 @@ function runeOut() {
   if (['atk', 'crit'].some(c => ['wRune', 'a1Rune', 'a2Rune'].some(k => +S[c][k])) && T.used.length) W.push('Typed rune values are also set and add on top: clear them if they are these same runes.');
   $('#rhWarn').innerHTML = (sk.length ? `<li>Additional Skills${cls ? ` (${cls})` : ''} (not counted):<ul class="rhs">${sk.join('')}</ul></li>` : '') + W.map(x => `<li>${esc(x)}</li>`).join('');
 }
+/* World Boss: one battle with 8 heroes on one team (4 on the skill bar, 4 on AI), and the bosses' debuffs on your hero */
+function wbCard() {
+  const c = S.raider.content, yn2 = (p, l) => sel(p, l, [0, 1], v => v ? 'On' : 'Off');
+  const len = { wb1: '330 s', wb2: '330 s', wb3: '210 s' }[c];
+  return card('World Boss', `<p class="note" style="margin:0 0 8px">8 heroes fight as one team: allies 4–7 show in Team buffs. “All allies” buffs reach all 8; a buff on one ally reaches one of the 8 (set under Team buffs).${len ? ` The fight lasts ${len}.` : ''} The boss gains ATK every 10 s, which only hurts your heroes.</p>`
+    + (c === 'wb3' ? `<h3>Xanadus debuffs on your hero</h3>` + flds(yn2('wb.near', 'S1: nearest hero, DMG dealt −50% for the rest of the fight'), yn2('wb.atkDown', 'S2: ATK −50%, 20 s'))
+      + `<p class="note">S1 hits the hero nearest to Xanadus (usually the front line) and Cleanse can’t remove it. S2 hits every hero within 50 m every 21 s, so it is up about 95% of the fight; Cleanse removes it.</p>` : '')
+    + (c === 'wb2' ? `<h3>Protianus</h3>` + flds(yn2('wb.protAtk', 'Line attack on your hero: ATK −20%, 10 s'))
+      + `<p class="note">Protianus is the only World Boss that removes buffs: every 30 s it dispels the heroes in front of it. Its Bubble also cuts DMG dealt near the target by 50% until popped (not counted).</p>` : '')
+    + (!c || c === 'wb' ? `<p class="note">Pick the boss in “Content you are fighting” to see its debuffs.</p>` : '')
+    + `<div class="out" id="wbOut"></div>`);
+}
 function buildDamage() {
   const g = (pfx, rows) => rows.map(([k, l, kind]) => f(pfx + '.' + k, l, kind));
   const T = KR.TEAM_COLS, cols = teamCols(), team = `<div class="scroll"><table class="team"><thead><tr><th></th>${cols.map(i => `<th>${T[i]}</th>`).join('')}<th>Total</th></tr>${HD ? `<tr><th class="note" style="font-weight:400">Hero</th>${cols.map(i => `<th>${i >= 1 && i <= 7 ? supSel(i - 1) : ''}</th>`).join('')}<th></th></tr>` : ''}</thead><tbody>${KR.TEAM_ROWS.map(([k, l, kind]) => `<tr><td>${l}</td>${cols.map(i => `<td>${f(`team.${k}.${i}`, '', kind).replace(/<label class="fld">|<\/label>/g, '')}<div class="note supadd" id="sa-${k}-${i}"></div></td>`).join('')}<td class="num ttot" id="tt-${k}"></td></tr>`).join('')}</tbody></table></div>`
-    + `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px"><button data-allies>${cols.includes(4) ? 'Hide allies 4–7' : 'Show allies 4–7 (8-hero World Boss team)'}</button><button data-example>Load Rezin’s sheet example</button></div><ul class="note flags" id="teamWarn"></ul>`
+    + `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">${isWB() ? '' : `<button data-allies>${cols.includes(4) ? 'Hide allies 4–7' : 'Show allies 4–7 (8-hero team)'}</button>`}<button data-example>Load Rezin’s sheet example</button></div><ul class="note flags" id="teamWarn"></ul>`
     + `<h3>Buffs that reach one ally</h3>` + flds(sel('top.p', 'Your hero has the highest P.ATK', [1, 0], v => v ? 'Yes' : 'No'),
         sel('top.m', 'Your hero has the highest M.ATK', [1, 0], v => v ? 'Yes' : 'No'), sel('top.low', 'Your hero has the lowest HP', [0, 1], v => v ? 'Yes' : 'No'))
     + `<p class="note">Some support skills pick one ally: Mediana S3 and soul weapon, May, Veronica's and Estelle's soul weapons, Valance and Aselica S2 the highest P.ATK; Priscilla and Lavril S2 the highest M.ATK; Rephy and Laias the lowest HP. Their effects count for your hero only when it is that ally. In an 8-hero World Boss team only one damage dealer gets them. A buff marked "never the caster" doesn't count on the caster's own board.</p>`;
@@ -717,6 +730,7 @@ function buildDamage() {
       + `<h3>Unique treasures, accessory, orb</h3>` + flds(...g('atk', [['ut1', 'UT 1', 'pct'], ['ut2', 'UT 2', 'pct'], ['ut3', 'UT 3', 'pct'], ['ut4', 'UT 4', 'pct'], ['accAtk', 'Accessory ATK'], ['accLine', 'Accessory line', 'pct'], ['accEnch', 'Accessory enchant', 'pct'], ['orbLine', 'Orb line', 'pct'], ['orbEnch', 'Orb enchant', 'pct']])), `<div class="out" id="oAtk"></div>`)
   + card('Hero CDMG', flds(f('hit.critStat', 'Crit on sheet, without runes', 'pct'), ...g('crit', [['base', 'Base CDMG', 'pct'], ['a1Line', 'Primary line', 'pct'], ['a1Ench', 'Primary enchant', 'pct'], ['a2Line', 'Secondary line', 'pct'], ['a2Ench', 'Secondary enchant', 'pct'], ['ut1', 'UT 1', 'pct'], ['ut2', 'UT 2', 'pct'], ['ut3', 'UT 3', 'pct'], ['ut4', 'UT 4', 'pct'], ['accLine', 'Accessory line', 'pct'], ['accEnch', 'Accessory enchant', 'pct'], ['orbLine', 'Orb line', 'pct'], ['orbEnch', 'Orb enchant', 'pct']])))
   + runeCard()
+  + (isWB() ? wbCard() : '')
   + card('Raider Growth, class and guild', flds(opt('raider.content', 'Content you are fighting', CONTENTS.concat(S.raider.content === 'wb' ? [['wb', 'World Boss (older save: pick the boss)']] : [])))
       + `<h3>Raider Growth Buff (team level)</h3>` + flds(f('raider.atk', '%ATK (max 12.5%)', 'pct'), f('raider.flat', 'Flat ATK (max 1,200)'), f('raider.pen', 'Penetration (max 95)'), f('raider.aspd', 'ATK speed (max 95)'), raiderStep())
       + '<p class="note">Copy these from the game’s Raider Growth “Total Applied Buffs” popup; the max is team level 200 with every node reinforced (they start at 2.7%, 280, 20 and 20 when only unlocked). The DMG dealt node of the content picked above counts as AMP: pick its enhance level (0.7% unlocked to 3.5% at +6; Guild Conquest 0.3% to 1.5%). Picking a boss on the Bosses tab sets the content. As the game says, a node applies as soon as it unlocks, everywhere unless its text names a content. Pets no longer give stats on SPRK. The %ATK and flat ATK here also count for a support’s sheet ATK on its ally card.</p>'
@@ -762,6 +776,7 @@ function render() {
   const top = Math.log10(Math.max(R.totalDmg, 10)), rows = [['Total ATK', '', R.totalAtk], ...R.steps].map(([l, m, v]) => [l + (m ? ' ' + m : ''), m, v]);
   $('#ladder').innerHTML = rows.map(([l, m, v]) => `<div class="lad"><span>${l}</span><span title="${full(v)}">${fmt(v)}</span><div class="bar"><i style="width:${Math.max(2, Math.log10(Math.max(v, 1)) / top * 100).toFixed(1)}%"></i></div></div>`).join('');
   runeOut();
+  const wo = $('#wbOut'); if (wo) wo.innerHTML = R.wb && (R.wb.atk || R.wb.amp) ? outs([['ATK', pc(R.wb.atk, 0)], ['DMG dealt (AMP)', pc(R.wb.amp, 0)]]) : '';
   $('#oAtk').innerHTML = outs([['Gear %ATK', pc(R.gearAtkPct)], ['Sheet ATK', full(R.sheetAtk)], ['With Raider Growth', full(R.petAtk)], ['Team %ATK', pc(R.atkBuffPct)], ['Total ATK', full(R.totalAtk), 1]]);
   $('#oDef').innerHTML = outs([['Net DEF change', pc(R.netDef)], ['Target DEF after shred', full(R.finalDef)], ['Pen points', full(R.penTotal)], ['Pen', pc(R.pen, 1)],
     ['Effective DEF', full(R.effDef)], ['Level constant K', full(R.K)], ['Damage kept', pc(R.defMult, 1), 1]]);
