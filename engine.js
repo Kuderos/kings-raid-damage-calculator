@@ -55,7 +55,10 @@
     // Laudia S3 at Lv100 5★ from the game tables: 30 hits of 34.7% ATK + 12,645. Books give skill power. mod/base/books are the sheet's form, legacy only.
     skill: { name: 'Laudia S3 Dance of the Desert', ratio: 10.41, flat: 379350, mod: 10.41, base: 377408, books: 2.5 },
     hit: { type: 'skill', crit: true, critAvg: 0, critStat: 0, ignoresDef: false, stacks: 1, skillPower: 0, bookPower: .5, skillPowerFlat: 0 },
-    target: { atkLv: 80, defLv: 80, defBuff: 0, pctPen: 0, weakness: 0, tough: 0, critTaken: 0, critRes: 0, dmgRed: 0, race: '' },
+    target: { atkLv: 80, defLv: 80, defBuff: 0, pctPen: 0, weakness: 0, tough: 0, critTaken: 0, critRes: 0, dmgRed: 0, race: '',
+      defFlat: 0, boss: '', kind: '' },  // defFlat: the flat part of the target's DEF; boss/kind: set by a Bosses-tab Use (P or M)
+    // Velkazar: breaks so far, 'during a break' (8 s), and where DMG taken starts (0: game files, 1: faber's post)
+    velk: { breaks: 0, brk: 0, start: 0 },
     atk: { base: 24688, uw: 140520, sw: 190422, wRune: .75, a1Line: .32, a1Ench: .04, a1Rune: .11, a2Line: .32, a2Ench: .04, a2Rune: .11,
       ut1: .14, ut2: .14, ut3: .14, ut4: .14, accAtk: 46659, accLine: .32, accEnch: .08, orbLine: .32, orbEnch: .04 },
     crit: { base: .3, wRune: 0, a1Line: 0, a1Ench: .04, a1Rune: 0, a2Line: 0, a2Ench: .04, a2Rune: 0,
@@ -136,7 +139,10 @@
     const steps = [], push = (l, m, v) => steps.push([l, m, v]), x = v => '×' + (+v.toFixed(4));
     const raw = fl(p.atk * p.ratio + p.flat); push('Raw: ATK × skill ratio + flat', '', raw);
     const defPct = soften(p.defBuff - p.shred);
-    const tgtDef = Math.max(p.targetDef * (1 + defPct) - p.flatShred, 0);
+    // Final DEF = base x (1 + soften(sum of %)) + sum of flat (StatController.MultAndAddStat): % shred never reaches a boss's
+    // flat DEF (Velkazar 45,384 + 60,000). A DEF override (Velkazar's break: 20,000) replaces the final stat: no shred at all.
+    const flatDef = Math.min(Math.max(+p.defFlat || 0, 0), p.targetDef);
+    const tgtDef = p.defFixed ? p.defFixed : Math.max((p.targetDef - flatDef) * (1 + defPct) + flatDef - p.flatShred, 0);
     const penPts = Math.max(p.pen, 0) + tgtDef * p.pctPen, pen = penCap(penPts);
     const effDef = p.ignoresDef ? 0 : tgtDef * (1 - pen), K = defK(p.atkLv, p.defLv);
     const defMult = fl(20 + 980 * K / (K + effDef)) / 1000;
@@ -515,12 +521,17 @@
     r.wb = { atk: (wbC === 'wb3' && +W.atkDown ? -.5 : 0) + (wbC === 'wb2' && +W.protAtk ? -.2 : 0), amp: wbC === 'wb3' && +W.near ? -.5 : 0 };
     r.atkBuffPct += r.wb.atk; r.amp += r.wb.amp;
     const T = S.team, H = S.hit, G = S.target, D = S.def;
+    // Velkazar (Guild Conquest, creature 8801): each break adds DEF Power -40% for the rest of the fight (880172); during the
+    // 8 s break DEF is fixed at 20,000 and he takes +100% DMG (Weakness, 880170). faber's post (2026-12-17) also starts him at
+    // DEF Power P -120% / M -190%; that is in no table we have (Open questions), so it is a choice (velk.start).
+    const V = S.velk || {}, vk = G.boss === 'Velkazar', nb = Math.max(0, Math.round(+V.breaks || 0));
+    r.velk = vk ? { red: (+V.start ? (G.kind === 'm' ? -1.9 : -1.2) : 0) - .4 * nb, brk: !!+V.brk } : null;
     const base = {
-      ratio: S.skill.ratio, flat: S.skill.flat, targetDef: D.target, defBuff: G.defBuff, shred: r.shredSum + (M ? M.shred : 0) + SD.shred, flatShred: D.flat + (M ? M.flatShred : 0) + SD.flatShred,
+      ratio: S.skill.ratio, flat: S.skill.flat, targetDef: D.target, defFlat: +G.defFlat || 0, defFixed: r.velk && r.velk.brk ? 20000 : 0, defBuff: G.defBuff, shred: r.shredSum + (M ? M.shred : 0) + SD.shred, flatShred: D.flat + (M ? M.flatShred : 0) + SD.flatShred,
       pen: D.pen + r.runes.pen + r.raider.pen + (M ? M.pen : 0) + SD.pen, pctPen: G.pctPen, ignoresDef: H.ignoresDef || !!(M && M.ign), atkLv: G.atkLv, defLv: G.defLv,
-      weakness: G.weakness + (M ? M.weak : 0) + SD.weak, tough: G.tough, crit: H.crit, critTaken: G.critTaken, type: H.type,
+      weakness: G.weakness + (M ? M.weak : 0) + SD.weak + (r.velk && r.velk.brk ? 1 : 0), tough: G.tough, crit: H.crit, critTaken: G.critTaken, type: H.type,
       skillPower: H.skillPower, bookPower: H.bookPower + (M ? M.sp : 0), skillPowerFlat: H.skillPowerFlat, stacks: H.stacks,
-      ignoreDefPow: r.ignoreDef, dotPow: r.cont, amp: r.amp, dmgRed: G.dmgRed, boss: r.boss, nonHero: r.nonHero, race: 1 + (M ? M.race : 0) + SD.race, raceName: G.race,
+      ignoreDefPow: r.ignoreDef, dotPow: r.cont, amp: r.amp, dmgRed: G.dmgRed + (r.velk ? r.velk.red : 0), boss: r.boss, nonHero: r.nonHero, race: 1 + (M ? M.race : 0) + SD.race, raceName: G.race,
       aa: S.aa.reduce((m, v) => m * (1 + (+v || 0)), 1) * prod(T.aa), dmg: T.dmg.reduce((m, v) => m * (1 + (+v || 0)), 1) };
     // Battle ATK: base × max(1 + Σ%, 0) + Σflat, with the < −50% softening
     const atkOf = (petAtk, pct, flat) => fl(petAtk * Math.max(1 + soften(pct), 0)) + flat;

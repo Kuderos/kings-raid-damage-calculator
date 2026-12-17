@@ -67,7 +67,7 @@ def stats(cid, st, level, tier):
 # (Weakness, often more). The user confirmed this in game (2026-12-11); the tables don't show the link. Most of these
 # skills are not in the creature row, so they are added here; the gimmick comes from the boss's own skill text.
 UNLISTED = {11301: [1130163], **{c: [342963] for c in (3409, 3419, 3429, 3439, 3449)},
-            5501: [550180], 5502: [550280], 7703: [770390], 7707: [770760], 8801: [880170]}
+            5501: [550180], 5502: [550280], 7703: [770390], 7707: [770760], 8801: [880170, 880172]}
 # Plain-words timing for effects whose trigger the op itself doesn't show.
 WHEN = {1130163: 'when knocked down: Block its attacks 100 times during Avalanche (40 more each later Avalanche)', 880370: 'when knocked down: drain its Rage to 0',
         341870: 'when knocked down: drain its Rage to 0',
@@ -80,7 +80,10 @@ WHEN = {1130163: 'when knocked down: Block its attacks 100 times during Avalanch
         770742: 'while its Avalanche Blast shield is up'}
 # Timing that replaces the op's own (it lasts all fight, but only works while a stack count holds)
 WHEN_ONLY = {1130140: 'after each Avalanche, while [Frozen Shell] stacks last: 15 from the first Avalanche, 4 more from each later one; '
-                       'each M.DMG DoT tick removes 1'}  # 1130144; patch of 2026-12-11
+                       'each M.DMG DoT tick removes 1',  # 1130144; patch of 2026-12-11
+             # Velkazar: one stack per break, for the rest of the fight (DefensePower -400, MaxStack 999); research 2026-12-17
+             880172: 'each time it is neutralized (chained right after the 8 s window): for the rest of the fight, stacks; '
+                     'set the breaks on the Damage tab'}
 # The skill rows (field_1 0; rows with field_1 are trigger lists). TriggerType 1 = OnStart: the game keeps an OnStart
 # skill's ops for the whole fight with no duration (OperationInfo.IsInfinitePassiveOperation).
 SKILLS = [r for r in json.load(open(TJ / 'SkillTable.json', encoding='utf-8')) if not r.get('field_1')]
@@ -134,7 +137,8 @@ def effects(c, extra):
             d = describe(nm, vals)
             if not d: continue
             dur = op.get('DurationMs') or 0
-            perm = (dur >= 999000 or (dur == 0 and TRIGGER.get(s) == 1)) and not op.get('ConditionType')
+            # a skill fired by an event (WHEN, WHEN_ONLY: a knockdown, a break) is not the boss's state at the start
+            perm = (dur >= 999000 or (dur == 0 and TRIGGER.get(s) == 1)) and not op.get('ConditionType') and s not in WHEN and s not in WHEN_ONLY
             defmod = None
             if perm and re.fullmatch(r'Mod(Physical|Magical)?Defence(R)?', nm):
                 try: defmod = (nm, float(vals[0]))
@@ -184,6 +188,9 @@ def apply_overrides(st, eff):
         pc = sum(v for e in eff if 'def' in e for nm, v in [e['def']] if nm.endswith('R') and kind in nm or nm in ('ModDefenceR',))
         fl = sum(v for e in eff if 'def' in e for nm, v in [e['def']] if not nm.endswith('R') and (kind in nm or nm == 'ModDefence'))
         st[k] = int(st[k] * max(1 + pc / 1000, 0) + fl)
+        # The flat part is an added stat: % DEF shred never reaches it (StatController.MultAndAddStat: base x (1000 + sum of
+        # %)/1000 + sum of flat). Velkazar 45,384 + 60,000: at -50% DEF he has 82,692, not 52,692. Kept for the engine.
+        if fl: st[k + 'Flat'] = int(fl)
     return st
 
 # ---- spawn rows

@@ -321,13 +321,13 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
 <div class="toast" id="toast" role="status"></div>
 
 <!-- ?v= makes browsers fetch new scripts after an update (GitHub Pages caches them 10 min): change it whenever a .js file changes -->
-<script src="heroes.js?v=2026-12-14z"></script>
-<script src="icons/index.js?v=2026-12-14z"></script>
-<script src="bosses.js?v=2026-12-14z"></script>
-<script src="runes.js?v=2026-12-14z"></script>
-<script src="pets.js?v=2026-12-14z"></script>
-<script src="engine.js?v=2026-12-14z"></script>
-<script src="ocr/read.js?v=2026-12-14z"></script>
+<script src="heroes.js?v=2026-12-17a"></script>
+<script src="icons/index.js?v=2026-12-17a"></script>
+<script src="bosses.js?v=2026-12-17a"></script>
+<script src="runes.js?v=2026-12-17a"></script>
+<script src="pets.js?v=2026-12-17a"></script>
+<script src="engine.js?v=2026-12-17a"></script>
+<script src="ocr/read.js?v=2026-12-17a"></script>
 <script>
 {
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -697,6 +697,14 @@ function runeOut() {
   $('#rhWarn').innerHTML = (sk.length ? `<li>Additional Skills${cls ? ` (${cls})` : ''} (not counted):<ul class="rhs">${sk.join('')}</ul></li>` : '') + W.map(x => `<li>${esc(x)}</li>`).join('');
 }
 /* World Boss: one battle with 8 heroes on one team (4 on the skill bar, 4 on AI), and the bosses' debuffs on your hero */
+/* Velkazar (Guild Conquest): DMG taken grows with each break; a break is 8 s of DEF 20,000 and +100% DMG taken */
+function velkCard() {
+  return card('Velkazar', flds(f('velk.breaks', 'Breaks so far (the one in progress counts)'), sel('velk.brk', 'During a break (8 s)', [0, 1], v => v ? 'Yes' : 'No'),
+      opt('velk.start', 'DMG taken at 0 breaks', [['0', 'Game files: ×1.0'], ['1', 'faber’s post: P ×2.2, M ×2.9']]))
+    + `<div class="out" id="velkOut"></div>`
+    + `<p class="note">A break: destroy all 4 Executioner’s Caskets before they expire. Each break lowers his DEF Power by 40% for the rest of the fight (+0.4 to DMG taken). During the 8 s break his DEF is fixed at 20,000, so DEF shred does nothing there (penetration still counts), and he takes +100% DMG. His DMG taken doesn’t grow with time or HP.</p>`
+    + `<p class="note"><b>Not settled:</b> faber’s post says he starts at DEF Power P −120% / M −190% (×2.2 / ×2.9). No table in the game files has that; they give ×1.0 at 0 breaks. Pick which to use above.</p>`);
+}
 function wbCard() {
   const c = S.raider.content, yn2 = (p, l) => sel(p, l, [0, 1], v => v ? 'On' : 'Off');
   const len = { wb1: '330 s', wb2: '330 s', wb3: '210 s' }[c];
@@ -736,7 +744,8 @@ function buildDamage() {
   + card('Team buffs', team + `<div class="out" id="supDebuffs"></div>`, flds(f('bossAmp', 'Other AMP', 'pct')) + `<p class="note">Each column is one hero’s buffs on this hero; leave a cell at 0 (×1 for × rows) if it gives none. Flat ATK, %ATK, %CDMG and AMP add up. Boss and non-hero (×) multiply. %DMG multiplies across heroes and adds within one cell. Ignore DEF counts only on hits that ignore DEF, Continuous DMG only on DoT ticks, Normal AA only on normal attacks.</p>`)
   + (HD ? S.sup.map((x, i) => x && x.hero ? modsCard('sup.' + i, i) : '').join('') : '')
   + artCard()
-  + card('Target', flds(f('target.atkLv', 'Your level'), f('target.defLv', 'Target level'), f('def.target', 'Target DEF'), f('target.defBuff', 'Target DEF buffs', 'pct'),
+  + (S.target.boss === 'Velkazar' ? velkCard() : '')
+  + card('Target', flds(f('target.atkLv', 'Your level'), f('target.defLv', 'Target level'), f('def.target', 'Target DEF'), f('target.defFlat', 'Flat part of that DEF (shred can’t reach it)'), f('target.defBuff', 'Target DEF buffs', 'pct'),
       ...S.def.shred.map((_, i) => f('def.shred.' + i, '%DEF shred ' + (i + 1), 'pct')), f('def.flat', 'Flat DEF shred'), f('def.pen', 'Penetration on sheet, without runes'), f('target.pctPen', '%Pen (share of target DEF)', 'pct'),
       f('target.weakness', 'Target weakness', 'pct'), f('target.tough', 'Target tough', 'pct'), f('target.critTaken', 'Target CDMG taken', 'pct'), f('target.critRes', 'Target Crit Resistance', 'pct'), f('target.dmgRed', 'Target DMG reduction (Def Power)', 'pct'), opt('target.race', 'Target race', [['', 'Other'], ['Dragon', 'Dragon'], ['Draconian', 'Draconian']])),
     `<div class="chips">${KR.BOSSES.flatMap(b => b[2]).map(([n, def, red, w, tg], i) => `<button data-boss="${i}" ${red < 0 ? 'title="DMG taken from Rezin’s v1.3 sheet (entered as negative DMG reduction). The game files have no such value: see Open questions."' : ''}>${n}: DEF ${def.toLocaleString('en-US')}${red < 0 ? ', takes +' + pc(-red, 0) + ' DMG (sheet)' : red ? ', DMG red. ' + pc(red, 0) : ''}${w ? ', weakness +' + pc(w, 0) : ''}${tg ? ', Toughness +' + Math.round(tg * 1000) : ''}</button>`).join('')}</div><p class="note">Raids, Challenge Raid, Shakmeh and more: pick one on the <a href="#bosses">Bosses</a> tab.</p><div class="out" id="oDef"></div>`)
@@ -773,6 +782,7 @@ function render() {
   const top = Math.log10(Math.max(R.totalDmg, 10)), rows = [['Total ATK', '', R.totalAtk], ...R.steps].map(([l, m, v]) => [l + (m ? ' ' + m : ''), m, v]);
   $('#ladder').innerHTML = rows.map(([l, m, v]) => `<div class="lad"><span>${l}</span><span title="${full(v)}">${fmt(v)}</span><div class="bar"><i style="width:${Math.max(2, Math.log10(Math.max(v, 1)) / top * 100).toFixed(1)}%"></i></div></div>`).join('');
   runeOut();
+  const vo = $('#velkOut'); if (vo && R.velk) vo.innerHTML = outs([['DMG taken from DEF Power', '×' + +(1 - R.velk.red).toFixed(2), 1], ...(R.velk.brk ? [['Break: DEF', '20,000'], ['Break: DMG taken', '+100%']] : [])]);
   const wo = $('#wbOut'); if (wo) wo.innerHTML = R.wb && (R.wb.atk || R.wb.amp) ? outs([['ATK', pc(R.wb.atk, 0)], ['DMG dealt (AMP)', pc(R.wb.amp, 0)]]) : '';
   $('#oAtk').innerHTML = outs([['Gear %ATK', pc(R.gearAtkPct)], ['Sheet ATK', full(R.sheetAtk)], ['With Raider Growth', full(R.petAtk)], ['Team %ATK', pc(R.atkBuffPct)], ['Total ATK', full(R.totalAtk), 1]]);
   $('#oDef').innerHTML = outs([['Net DEF change', pc(R.netDef)], ['Target DEF after shred', full(R.finalDef)], ['Pen points', full(R.penTotal)], ['Pen', pc(R.pen, 1)],
@@ -806,8 +816,8 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('click', e => {
   const t = e.target.closest('button'); if (!t) return;
-  if (t.dataset.bdef && BD) { const [i, j, k] = t.dataset.bdef.split(':'), b = BD.bosses[i], v = b.variants[j]; snap(); const m = k === 'mdef'; S.def.target = v[k]; S.target.defLv = v.level; S.target.dmgRed = m ? v.redm : v.redp; S.target.weakness = m ? v.weakm : v.weakp; S.target.race = b.group === 'Dragon Raid' ? 'Dragon' : ''; S.raider.content = raiderContent(b, S.raider.content); save(); buildDamage(); render(); location.hash = '#damage'; toast(`Target: ${b.name}, ${v.label}, ${k === 'pdef' ? 'P' : 'M'}.DEF ${full(v[k])}`); }
-  if (t.dataset.boss) { snap(); const [, def, red, w, tg] = KR.BOSSES.flatMap(b => b[2])[t.dataset.boss]; S.def.target = def; S.target.dmgRed = red; S.target.weakness = w || 0; S.target.tough = tg || 0; save(); buildDamage(); render(); }
+  if (t.dataset.bdef && BD) { const [i, j, k] = t.dataset.bdef.split(':'), b = BD.bosses[i], v = b.variants[j]; snap(); const m = k === 'mdef'; S.def.target = v[k]; S.target.defFlat = v[k + 'Flat'] || 0; S.target.boss = b.name; S.target.kind = m ? 'm' : 'p'; S.target.defLv = v.level; S.target.dmgRed = m ? v.redm : v.redp; S.target.weakness = m ? v.weakm : v.weakp; S.target.race = b.group === 'Dragon Raid' ? 'Dragon' : ''; S.raider.content = raiderContent(b, S.raider.content); save(); buildDamage(); render(); location.hash = '#damage'; toast(`Target: ${b.name}, ${v.label}, ${k === 'pdef' ? 'P' : 'M'}.DEF ${full(v[k])}`); }
+  if (t.dataset.boss) { snap(); const [, def, red, w, tg] = KR.BOSSES.flatMap(b => b[2])[t.dataset.boss]; S.def.target = def; S.target.defFlat = 0; S.target.boss = ''; S.target.kind = ''; S.target.dmgRed = red; S.target.weakness = w || 0; S.target.tough = tg || 0; save(); buildDamage(); render(); }
   if (t.dataset.hero && HD) { snap(); S.pick.hero = t.dataset.hero; newSkill(true); applyPick(); save(); buildDamage(); render(); toast(t.dataset.hero + ' picked'); }
   if (t.dataset.perk) { snap(); const [P, key] = t.dataset.perk.includes('|') ? t.dataset.perk.split(/\|(.*)/s) : ['mods', t.dataset.perk], MS = get(P), [g, v] = key.split(/:(.*)/s); if (g === 't1' || g === 't2') { const L = MS[g] = MS[g] || []; const at = L.indexOf(v); at < 0 ? L.push(v) : L.splice(at, 1); } else { const cur = MS.g[g]; const curSide = cur === 'l' || cur === 'd' ? cur : (+cur && (HD.heroes.find(x => x.name === MS.hero).mods[+cur - 1] || {}).src || '').slice(-1); MS.g[g] = curSide === v ? '' : v; } save(); buildDamage(); render(); }
   if ('allies' in t.dataset) { showAllAllies = !teamCols().includes(4); if (!showAllAllies && [4, 5, 6, 7].some(teamHas)) toast('Allies 4–7 have values, so they stay shown.'); buildDamage(); render(); }
