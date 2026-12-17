@@ -8,14 +8,14 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-.supadd { font-size: 11px; min-height: 0; margin-top: 2px; color: var(--ok, #2f855a); }
+.supadd { font-size: 11px; min-height: 0; margin-top: 2px; color: var(--green); }
 /* VOICE everyday game tool, dense but friendly: a raid war-room ledger
    IDEA the damage counter that pops over a raid boss, built up hit by hit
    PICTURE the live final damage drawn huge, with a ladder of bars climbing step by step to it
    COLOUR crimson banner #a3122a, white panels, gold #e3a012 marks the result; night ground #150b0e
    TYPE Cinzel 700 for titles and the big number, Inter for everything else
    LAYOUT laptop: inputs left, sticky result card right; phone: title, slim sticky result, inputs */
-:root{color-scheme:light dark;--bg:light-dark(#f2f0ec,#0f1115);--panel:light-dark(#fffefc,#171a20);--ink:light-dark(#22252b,#e4e6eb);--mute:light-dark(#646a74,#99a0ab);--line:light-dark(#e2ded6,#262a33);--red:light-dark(#9c2f3b,#b4434f);--red2:light-dark(#9c2f3b,#ef8f98);--gold:light-dark(#b98522,#d6a54a);--gold2:light-dark(#8a6212,#e9c27a);--field:light-dark(#faf8f5,#12151a);--head:light-dark(#2a2d34,#14161b);--shadow:light-dark(0 1px 2px #0000000d,0 1px 2px #00000040);--bar:linear-gradient(90deg,light-dark(#b7535e,#93414c),var(--gold))}
+:root{color-scheme:light dark;--bg:light-dark(#f2f0ec,#0f1115);--panel:light-dark(#fffefc,#171a20);--ink:light-dark(#22252b,#e4e6eb);--mute:light-dark(#646a74,#99a0ab);--line:light-dark(#e2ded6,#262a33);--red:light-dark(#9c2f3b,#b4434f);--red2:light-dark(#9c2f3b,#ef8f98);--gold:light-dark(#b98522,#d6a54a);--gold2:light-dark(#8a6212,#e9c27a);--field:light-dark(#faf8f5,#12151a);--head:light-dark(#2a2d34,#14161b);--green:light-dark(#2f7a4a,#5fd38d);--shadow:light-dark(0 1px 2px #0000000d,0 1px 2px #00000040);--bar:linear-gradient(90deg,light-dark(#b7535e,#93414c),var(--gold))}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:72px}
@@ -65,7 +65,7 @@ table{border-collapse:collapse;width:100%;font-size:14px}
 th,td{padding:5px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
 th:first-child,td:first-child{text-align:left}
 th{font-size:12px;color:var(--mute);font-weight:600}
-#oSwap td.up{color:var(--green,#4ade80);font-weight:700}#oSwap td.down{color:var(--red2);font-weight:700}#oSwap td[title]{cursor:help}.verdict{margin:4px 0 10px;font-size:15px}
+#oSwap td.up{color:var(--green);font-weight:700}#oSwap td.down{color:var(--red2);font-weight:700}#oSwap td[title]{cursor:help}.verdict{margin:4px 0 10px;font-size:15px}
 .team td.ttot{font-weight:600;color:var(--ink);white-space:nowrap;padding-left:10px}
 .team input{min-width:84px;min-height:34px;font-size:14px;padding:4px 6px;text-align:right}
 td.num{font-variant-numeric:tabular-nums}
@@ -110,7 +110,6 @@ h2.withface{display:flex;align-items:center;gap:10px}.hface{width:36px;height:36
 .hgrid button{padding:4px 2px;display:grid;justify-items:center;gap:2px;font-size:12px;line-height:1.2;background:none;border:1px solid var(--line);border-radius:8px;color:var(--ink);min-height:44px}
 .hgrid button[aria-pressed=true]{border-color:var(--gold);background:color-mix(in srgb,var(--gold) 15%,transparent)}
 .hgrid img{width:48px;height:48px;border-radius:6px}
-@media(max-width:600px){.pickhead{grid-template-columns:1fr}.pfull{max-height:220px;justify-self:center;width:auto}}
 #tmTab td:first-child{white-space:normal}#tmTab .tmbar{margin-top:4px}
 #tmTab td.best{color:var(--red2);font-weight:700}
 .legend{display:grid;gap:4px;margin-top:10px}
@@ -129,8 +128,7 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.on{opacity:1}
 @media (max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}.res{position:sticky;top:0;z-index:5;order:-1}.res .card{margin:0 0 12px}.res .more{display:none}.res.open .more{display:block}}
-@media (max-width:600px){.fields{grid-template-columns:repeat(2,minmax(0,1fr))}.top{padding-top:14px}.kv b{font-size:16px}}
-@media (max-width:600px){.card{padding:14px 14px}.prow{padding:6px 8px;gap:8px}.ptier{font-size:20px;width:20px}.perk{width:44px;height:44px}.ptiles,.ppair{gap:5px}.pline{gap:10px}.perk .pc{font-size:11px}.mod{flex-wrap:wrap}.mod>div:last-child{flex:1 1 100%}.mod select{width:auto;min-width:120px}}
+@media (max-width:600px){.fields{grid-template-columns:repeat(2,minmax(0,1fr))}.top{padding-top:14px}.kv b{font-size:16px}.card{padding:14px 14px}.prow{padding:6px 8px;gap:8px}.ptier{font-size:20px;width:20px}.perk{width:44px;height:44px}.ptiles,.ppair{gap:5px}.pline{gap:10px}.perk .pc{font-size:11px}.mod{flex-wrap:wrap}.mod>div:last-child{flex:1 1 100%}.mod select{width:auto;min-width:120px}.pickhead{grid-template-columns:1fr}.pfull{max-height:220px;justify-self:center;width:auto}}
 @media (prefers-reduced-motion:reduce){.lad .bar i{transition:none}}
 .ws{width:100%;font-size:13px;margin:8px 0 4px;border-collapse:collapse;table-layout:fixed}.ws td{padding:6px 4px;vertical-align:middle;white-space:normal;text-align:left;border-top:1px solid var(--line)}.ws tr:first-child td{border-top:0}.ws td:first-child{width:26px;padding-left:0}.ws td.num{width:76px;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.ws input{width:16px;height:16px;min-height:0;margin:0;padding:0;accent-color:var(--red);cursor:pointer;vertical-align:middle}.ws tr.off td:not(:first-child){color:var(--mute)}.ws tr.cur td{font-weight:600}.ws .tag{display:inline-block;font-size:11px;font-weight:500;line-height:16px;padding:0 6px;margin:2px 0 0 4px;border-radius:8px;border:1px solid var(--line);color:var(--mute)}.ws .tag.pick{border-color:var(--red);color:var(--red)}#wsTotal:not(:empty)~#rTotal{font-size:1.5em}
 </style>
@@ -188,7 +186,7 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
 
 <section class="view" id="v-bosses">
   <div class="card"><h2>Bosses</h2>
-    <div class="flds"><label class="fld">Search<input id="bSearch" placeholder="Boss name, e.g. Urkak"></label><label class="fld">Type<select id="bGroup"></select></label></div>
+    <div class="fields"><label class="fld">Search<input id="bSearch" placeholder="Boss name, e.g. Urkak"></label><label class="fld">Type<select id="bGroup"></select></label></div>
     <p class="note">Stats come from the game's own tables (decoded by faber): base stats for the boss's level × its monster tier, plus DEF from passives that last the whole fight (some are not in the skill text, like Galgoria's +60,000). Challenge Raids are listed as in the game: Multi and Single Season at Easy, Normal, Hard and Hell. Each monster also has a small per-star stat bonus that is not decoded yet, so treat DEF as about ±2%. HP and ATK are listed for reference only. "Use" sends that DEF, level, DMG reduction and weakness to the Damage tab (P for physical hits, M for magic). DMG reduction and weakness only count passives that last the whole fight with no condition; phase effects are listed under each boss.</p>
   </div>
   <div id="bossList"></div>
@@ -323,13 +321,13 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
 <div class="toast" id="toast" role="status"></div>
 
 <!-- ?v= makes browsers fetch new scripts after an update (GitHub Pages caches them 10 min): change it whenever a .js file changes -->
-<script src="heroes.js?v=2026-12-14y"></script>
-<script src="icons/index.js?v=2026-12-14y"></script>
-<script src="bosses.js?v=2026-12-14y"></script>
-<script src="runes.js?v=2026-12-14y"></script>
-<script src="pets.js?v=2026-12-14y"></script>
-<script src="engine.js?v=2026-12-14y"></script>
-<script src="ocr/read.js?v=2026-12-14y"></script>
+<script src="heroes.js?v=2026-12-14z"></script>
+<script src="icons/index.js?v=2026-12-14z"></script>
+<script src="bosses.js?v=2026-12-14z"></script>
+<script src="runes.js?v=2026-12-14z"></script>
+<script src="pets.js?v=2026-12-14z"></script>
+<script src="engine.js?v=2026-12-14z"></script>
+<script src="ocr/read.js?v=2026-12-14z"></script>
 <script>
 {
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -535,7 +533,7 @@ function modsCard(BP = 'mods', si = -1) {
   const cnt = x => { const mx = capOf(x) || (x.m.stack ? 10 : 1); return Array.from({ length: mx + 1 }, (_, k) => k); };
   const gearIcon = src => iconImg(`heroes/${h.name}/${src === 'uw' ? 'uw' : 'ut/' + src.slice(2)}.png`, 'picon');
   return card(sup ? `${esc(h.name)} (Ally ${si + 1})` : 'Hero modifiers', (sup ? `<p class="note" style="margin:0 0 8px">${esc(h.name)} fills the Ally ${si + 1} column of Team buffs from the game's tables: only buffs on the team and debuffs on the enemy count (her or his own buffs don't). Anything typed in that column adds on top.</p>`
-      : `<p class="note" style="margin:0 0 8px">Read from the game's tables for ${esc(h.name)}. Highlighted effects change the damage part you picked; greyed ones change other parts. Don't also type these into the Team buffs "This hero (extra)" column, or they count twice.</p>`)
+      : `<p class="note" style="margin:0 0 8px">Read from the game's tables for ${esc(h.name)}. Highlighted effects change the damage part you picked; greyed ones change other parts. Don't also type these into Team buffs, or they count twice.</p>`)
     + `<div class="out" id="${sup ? 'supOut' + si : 'modOut'}"></div>`
     + `<h3>Perks <span class="note" style="font-weight:400">· ${used} points</span></h3>` + board + pickedList
     + (gear.length ? `<h3>Unique weapon and treasures</h3>` + gear.map(x => row(gearIcon(x.m.src) + numSel(x.i, [0, 1, 2, 3, 4, 5, 6], starOpt)
@@ -674,7 +672,7 @@ function runeCard() {
   }).join('');
   const typed = ['atk', 'crit'].some(c => ['wRune', 'a1Rune', 'a2Rune'].some(k => +S[c][k]));
   return card('Runehenge', `<div class="rh">${slots}</div><div class="out" id="oRune"></div><ul class="note flags" id="rhWarn"></ul>`
-    + `<p class="note">Rune ATK adds to Gear %ATK, rune Crit DMG to Hero CDMG, rune Penetration to the pen points and rune Crit to the crit chance, as in the game, where runes add to the hero's stats before the gear options. If you copy Penetration or Crit from the hero's stat page, take the runes' share off the “… without runes” field, or it counts twice. The other stats are listed but not counted. Additional Skills are listed for this hero's class and not counted.</p>`
+    + `<p class="note">Rune ATK adds to Gear %ATK, rune Crit DMG to gear Crit DMG, rune Penetration to the pen points and rune Crit to the crit chance, as in the game, where runes add to the hero's stats before the gear options. If you copy Penetration or Crit from the hero's stat page, take the runes' share off the “… without runes” field, or it counts twice. The other stats are listed but not counted. Additional Skills are listed for this hero's class and not counted.</p>`
     + `<details ${typed ? 'open' : ''} style="margin-top:10px"><summary class="lbl">Typed rune values (older saves, screenshot reader)</summary>`
     + flds(f('atk.wRune', 'Rune %ATK, weapon', 'pct'), f('atk.a1Rune', 'Rune %ATK, armor 1', 'pct'), f('atk.a2Rune', 'Rune %ATK, armor 2', 'pct'),
         f('crit.wRune', 'Rune CDMG, weapon', 'pct'), f('crit.a1Rune', 'Rune CDMG, armor 1', 'pct'), f('crit.a2Rune', 'Rune CDMG, armor 2', 'pct'))
@@ -725,15 +723,14 @@ function buildDamage() {
       f('hit.bookPower', 'Skill power from books', 'pct'), ...(S.hit.type === 'aa' ? [] : [f('hit.skillPower', 'Other skill power', 'pct'), f('hit.skillPowerFlat', 'Skill power flat')]))
       + `<p class="note">The picker fills these in; changing a picker field writes over them. Ratio and flat cover all hits. Books are skill-specific power (+10% / +15% / +25% for II / III / IV) and, unlike the Skill power stat, also count on normal attacks.</p></details>`)
   + modsCard()
-  + card('Hero ATK', `<div class="acts"><button id="scanOpen" type="button">Read from screenshot</button><span class="note" style="margin:0">fills this card and Hero CDMG from a gear screenshot</span></div><h3>Weapon</h3>` + flds(...g('atk', [['base', 'Base ATK'], ['uw', 'Unique weapon ATK'], ['sw', 'Soul weapon ATK']]))
+  + card('Hero gear', `<div class="acts"><button id="scanOpen" type="button">Read from screenshot</button><span class="note" style="margin:0">fills this card from a gear screenshot</span></div><h3>Weapon</h3>` + flds(...g('atk', [['base', 'Base ATK'], ['uw', 'Unique weapon ATK'], ['sw', 'Soul weapon ATK']]))
       + `<h3>Armor</h3>` + flds(...g('atk', [['a1Line', 'Primary line', 'pct'], ['a1Ench', 'Primary enchant', 'pct'], ['a2Line', 'Secondary line', 'pct'], ['a2Ench', 'Secondary enchant', 'pct']]))
-      + `<h3>Unique treasures, accessory, orb</h3>` + flds(...g('atk', [['ut1', 'UT 1', 'pct'], ['ut2', 'UT 2', 'pct'], ['ut3', 'UT 3', 'pct'], ['ut4', 'UT 4', 'pct'], ['accAtk', 'Accessory ATK'], ['accLine', 'Accessory line', 'pct'], ['accEnch', 'Accessory enchant', 'pct'], ['orbLine', 'Orb line', 'pct'], ['orbEnch', 'Orb enchant', 'pct']])), `<div class="out" id="oAtk"></div>`)
-  + card('Hero CDMG', flds(f('hit.critStat', 'Crit on sheet, without runes', 'pct'), ...g('crit', [['base', 'Base CDMG', 'pct'], ['a1Line', 'Primary line', 'pct'], ['a1Ench', 'Primary enchant', 'pct'], ['a2Line', 'Secondary line', 'pct'], ['a2Ench', 'Secondary enchant', 'pct'], ['ut1', 'UT 1', 'pct'], ['ut2', 'UT 2', 'pct'], ['ut3', 'UT 3', 'pct'], ['ut4', 'UT 4', 'pct'], ['accLine', 'Accessory line', 'pct'], ['accEnch', 'Accessory enchant', 'pct'], ['orbLine', 'Orb line', 'pct'], ['orbEnch', 'Orb enchant', 'pct']])))
+      + `<h3>Unique treasures, accessory, orb</h3>` + flds(...g('atk', [['ut1', 'UT 1', 'pct'], ['ut2', 'UT 2', 'pct'], ['ut3', 'UT 3', 'pct'], ['ut4', 'UT 4', 'pct'], ['accAtk', 'Accessory ATK'], ['accLine', 'Accessory line', 'pct'], ['accEnch', 'Accessory enchant', 'pct'], ['orbLine', 'Orb line', 'pct'], ['orbEnch', 'Orb enchant', 'pct']])) + `<div class="out" id="oAtk"></div><h3>Crit DMG</h3>` + flds(f('hit.critStat', 'Crit on sheet, without runes', 'pct'), ...g('crit', [['base', 'Base CDMG', 'pct'], ['a1Line', 'Primary line', 'pct'], ['a1Ench', 'Primary enchant', 'pct'], ['a2Line', 'Secondary line', 'pct'], ['a2Ench', 'Secondary enchant', 'pct'], ['ut1', 'UT 1', 'pct'], ['ut2', 'UT 2', 'pct'], ['ut3', 'UT 3', 'pct'], ['ut4', 'UT 4', 'pct'], ['accLine', 'Accessory line', 'pct'], ['accEnch', 'Accessory enchant', 'pct'], ['orbLine', 'Orb line', 'pct'], ['orbEnch', 'Orb enchant', 'pct']])))
   + runeCard()
   + (isWB() ? wbCard() : '')
   + card('Raider Growth, class and guild', flds(opt('raider.content', 'Content you are fighting', CONTENTS.concat(S.raider.content === 'wb' ? [['wb', 'World Boss (older save: pick the boss)']] : [])))
       + `<h3>Raider Growth Buff (team level)</h3>` + flds(f('raider.atk', '%ATK (max 12.5%)', 'pct'), f('raider.flat', 'Flat ATK (max 1,200)'), f('raider.pen', 'Penetration (max 95)'), f('raider.aspd', 'ATK speed (max 95)'), raiderStep())
-      + '<p class="note">Copy these from the game’s Raider Growth “Total Applied Buffs” popup; the max is team level 200 with every node reinforced (they start at 2.7%, 280, 20 and 20 when only unlocked). The DMG dealt node of the content picked above counts as AMP: pick its enhance level (0.7% unlocked to 3.5% at +6; Guild Conquest 0.3% to 1.5%). Picking a boss on the Bosses tab sets the content. As the game says, a node applies as soon as it unlocks, everywhere unless its text names a content. Pets no longer give stats on SPRK. The %ATK and flat ATK here also count for a support’s sheet ATK on its ally card.</p>'
+      + '<p class="note">Copy these from the game’s Raider Growth “Total Applied Buffs” popup (max at team level 200, every node reinforced). The DMG dealt node of the content picked above counts as AMP: pick its enhance level. A node counts everywhere unless its text names a content. Pets give no stats on SPRK. The %ATK and flat ATK also count for a support’s sheet ATK on its ally card.</p>'
       + `<h3>Class and guild</h3>` + flds(f('classAtk', 'Class buff %ATK (max 52%)', 'pct'), f('guildAtk', 'Guild buff %ATK (max 10%; Guild Raid 30%, Guild Conquest 20%)', 'pct'))
       + '<p class="note">Guild skills at level 10: ATK +10% everywhere, plus ATK +20% and Crit DMG +20% in Guild Raid, or ATK +10% and Crit DMG +20% in Guild Conquest. Enter the %ATK for your content here; put the Guild Raid or Guild Conquest Crit DMG in a team column.</p>')
   + card('Team buffs', team + `<div class="out" id="supDebuffs"></div>`, flds(f('bossAmp', 'Other AMP', 'pct')) + `<p class="note">Each column is one hero’s buffs on this hero; leave a cell at 0 (×1 for × rows) if it gives none. Flat ATK, %ATK, %CDMG and AMP add up. Boss and non-hero (×) multiply. %DMG multiplies across heroes and adds within one cell. Ignore DEF counts only on hits that ignore DEF, Continuous DMG only on DoT ticks, Normal AA only on normal attacks.</p>`)
@@ -745,7 +742,7 @@ function buildDamage() {
     `<div class="chips">${KR.BOSSES.flatMap(b => b[2]).map(([n, def, red, w, tg], i) => `<button data-boss="${i}" ${red < 0 ? 'title="DMG taken from Rezin’s v1.3 sheet (entered as negative DMG reduction). The game files have no such value: see Open questions."' : ''}>${n}: DEF ${def.toLocaleString('en-US')}${red < 0 ? ', takes +' + pc(-red, 0) + ' DMG (sheet)' : red ? ', DMG red. ' + pc(red, 0) : ''}${w ? ', weakness +' + pc(w, 0) : ''}${tg ? ', Toughness +' + Math.round(tg * 1000) : ''}</button>`).join('')}</div><p class="note">Raids, Challenge Raid, Shakmeh and more: pick one on the <a href="#bosses">Bosses</a> tab.</p><div class="out" id="oDef"></div>`)
   + (S.hit.type === 'aa' ? card('Normal attack buffs', flds(...KR.AA_BUFFS.map(([n, o], i) => sel('aa.' + i, n, o)))) : '')
   + card('Attack speed', flds(f('aspd.sheet', 'ATK speed on sheet'), ...S.aspd.buffs.map((_, i) => f('aspd.buffs.' + i, 'ATK speed buff ' + (i + 1)))), `<div class="out" id="oSpd"></div><p class="note">Raider Growth ATK speed adds to the sheet value before battle; skill buffs are a % of that total (1000 = ×1.0): (sheet + Raider Growth) × (1 + buffs).</p>`)
-  + card('ATK or CDMG?', `<p class="note" style="margin:0 0 10px">Should your gear roll more %ATK or more %CDMG? This swaps gear lines one way or the other and shows how much more (or less) one critical hit deals. The more ATK or CDMG your buffs already give, the less another line of it is worth.</p>` + flds(f('swap.line.n', 'Lines to swap'), f('swap.line.atk', '%ATK on one line', 'pct'), f('swap.line.cdmg', '%CDMG on one line', 'pct')), `<p id="swapVerdict" class="verdict"></p><div class="scroll"><table id="oSwap"></table></div><p class="note">“Alone”: your gear plus your own buffs (This hero column, class, guild, Hero modifiers). “With your team”: everything entered on this tab. Hover a % to see the ATK, CDMG and damage behind it.</p>`)
+  + card('ATK or CDMG?', `<p class="note" style="margin:0 0 10px">Should your gear roll more %ATK or more %CDMG? This swaps gear lines one way or the other and shows how much more (or less) one critical hit deals. The more ATK or CDMG your buffs already give, the less another line of it is worth.</p>` + flds(f('swap.line.n', 'Lines to swap'), f('swap.line.atk', '%ATK on one line', 'pct'), f('swap.line.cdmg', '%CDMG on one line', 'pct')), `<p id="swapVerdict" class="verdict"></p><div class="scroll"><table id="oSwap"></table></div><p class="note">“Alone”: your gear plus your own buffs (class, guild, Hero modifiers). “With your team”: everything entered on this tab. Hover a % to see the ATK, CDMG and damage behind it.</p>`)
 }
 
 const outs = (rows) => rows.map(([l, v, hi]) => `<div class="${hi ? 'hi' : ''}">${l}<b>${v}</b></div>`).join('');
@@ -975,7 +972,7 @@ const MIXES = [['Skill DPS', [1, 0, 0, 0]], ['Normal attacks', [0, 1, 0, 0]], ['
 function buildTM() {
   $('#tmIn').innerHTML = card('The fight', flds(f('tm.time', 'Fight length (sec)'), f('tm.enemies', 'Enemies on the field'), f('tm.battles', 'Battles (waves)'), yn('tm.hp95', 'Hero stays above 95% HP'), f('tm.mana', 'Mana-line uptime', 'pct'), f('tm.skillStacks', 'Skill-use stacks'), sel('tm.pieces', 'TM pieces on this hero', [1, 2, 3, 4], v => String(v)))
       + '<p class="note">Boss DEF, DMG reduction and weakness come from the Damage tab target: pick a boss on the Bosses tab and it carries over.</p>')
-    + card('Buffs to count', flds(yn('tm.hero', 'Hero’s own buffs (This hero column + Hero modifiers card)'), yn('tm.team', 'Supports, artifacts and normal-attack buffs'))
+    + card('Buffs to count', flds(yn('tm.hero', 'Hero’s own buffs (Hero modifiers card)'), yn('tm.team', 'Supports, artifacts and normal-attack buffs'))
       + '<p class="note">The more %ATK, %CDMG or AMP the hero already has, the less a TM line of that kind adds. Leave both on to rank for your real team; turn them off to compare lines on gear alone. The Damage tab’s TM column is never counted here: those are the lines being ranked.</p>')
     + card('This hero’s raid set', flds(opt('galg.set', 'Galgoria (Perseverance) 4-piece set', [['0', 'Off'], ['auto', 'On: by the hero’s class'], ['phys', 'Warrior / Assassin / Archer: DMG + ATK, 10% → 25%'], ['magic', 'Wizard / Mechanic: DMG 10% → 25%, Crit DMG 20% → 50%'], ['knight', 'Knight: DMG 10% → 20%']]))
       + '<p class="note">The set’s effect depends on the wearer’s class, not on physical or magic damage. It starts at +10% (Crit DMG +20%) and rises every 2 s until 100 s (Knight: every 1 s until 50 s). Priests’ Galgoria set boosts heals and shields only. From the game tables and the in-game set text.</p>')
