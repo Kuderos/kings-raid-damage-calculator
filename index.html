@@ -324,13 +324,13 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
 <div class="toast" id="toast" role="status"></div>
 
 <!-- ?v= makes browsers fetch new scripts after an update (GitHub Pages caches them 10 min): change it whenever a .js file changes -->
-<script src="heroes.js?v=2026-12-14s"></script>
-<script src="icons/index.js?v=2026-12-14s"></script>
-<script src="bosses.js?v=2026-12-14s"></script>
-<script src="runes.js?v=2026-12-14s"></script>
-<script src="pets.js?v=2026-12-14s"></script>
-<script src="engine.js?v=2026-12-14s"></script>
-<script src="ocr/read.js?v=2026-12-14s"></script>
+<script src="heroes.js?v=2026-12-14t"></script>
+<script src="icons/index.js?v=2026-12-14t"></script>
+<script src="bosses.js?v=2026-12-14t"></script>
+<script src="runes.js?v=2026-12-14t"></script>
+<script src="pets.js?v=2026-12-14t"></script>
+<script src="engine.js?v=2026-12-14t"></script>
+<script src="ocr/read.js?v=2026-12-14t"></script>
 <script>
 {
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -729,7 +729,7 @@ function buildBuffs() {
   + card('Veronica', flds(sel('vero.stacks', 'S4 stacks', Array.from({ length: 16 }, (_, i) => i), v => v)), `<div class="out" id="oVero"></div>`, 'Veronica')
   + card('Annette', flds(f('annette.sheetAtk', 'Sheet ATK'), ...lst('annette.flat', ['Annette flat ATK', 'TM flat ATK', 'Artifact flat ATK', 'Guild flat ATK', 'Class flat ATK']), ...lst('annette.atk', ['Annette %ATK', 'TM %ATK', 'Artifact %ATK', 'Guild %ATK', 'Class %ATK'], 'pct')), `<div class="out" id="oAnn"></div>`, 'Annette')
   + card('Lavril', flds(f('lavril.base', 'Base CDMG', 'pct'), f('lavril.gear', '%CDMG on gear', 'pct'), f('lavril.rune', '%CDMG runes', 'pct'), sel('lavril.uw', 'Lavril UW', L.uw), sel('lavril.ut2', 'Lavril UT2', L.ut2), sel('lavril.esker', 'Esker S2', L.esker), sel('lavril.vero', 'Veronica UT4', L.vero), f('lavril.mechT2', 'Mechanic T2', 'pct'), sel('lavril.sheaSW', 'Shea SW', L.sheaSW), sel('lavril.sheaUT3', 'Shea UT3', L.sheaUT3), f('lavril.artifact', 'Artifact %CDMG', 'pct'), sel('lavril.medUT', 'Mediana UT2', L.medUT)), `<div class="out" id="oLav"></div>`, 'Lavril')
-  + card('Mediana', flds(f('mediana.sheetAtk', 'Sheet ATK'), ...lst('mediana.flat', ['Mediana flat ATK', ...sup, 'Artifact flat ATK']), ...lst('mediana.atk', ['Mediana %ATK', ...sup, 'TM %ATK', 'Artifact %ATK', 'Guild %ATK', 'Class %ATK'], 'pct')), `<div class="out" id="oMed"></div>`, 'Mediana')
+  + card('Mediana', flds(f('mediana.sheetAtk', 'Sheet ATK'), sel('mediana.ut4', 'UT4 Old Medical Report', [0, 1], v => v ? 'Yes (S4 ATK boost +50%)' : 'No'), ...lst('mediana.flat', ['Mediana flat ATK', ...sup, 'Artifact flat ATK']), ...lst('mediana.atk', ['Mediana %ATK', ...sup, 'TM %ATK', 'Artifact %ATK', 'Guild %ATK', 'Class %ATK'], 'pct')), `<div class="out" id="oMed"></div>`, 'Mediana')
   + card('May', flds(f('may.sheetAtk', 'Sheet ATK'), sel('may.stacks', 'S1 stacks', [1, 2, 3, 4, 5, 6, 7, 8], v => v), ...lst('may.flat', ['May flat ATK', ...sup, 'Artifact flat ATK']), ...lst('may.atk', ['May %ATK', ...sup, 'TM %ATK', 'Artifact %ATK', 'Guild %ATK', 'Class %ATK'], 'pct')), `<div class="out" id="oMay"></div>`, 'May');
     + '<p class="note">Count every piece on every hero in the fight: up to 16 with 4 heroes, 32 with 8 (World Boss).</p>';
 }
@@ -779,7 +779,7 @@ function render() {
   $('#oVero').innerHTML = outs([['S1 CC', b.vero.s1cc.toFixed(2) + '×'], ['S2 ATK buff', full(b.vero.s2atk), 1], ['S3 AMP', pc(b.vero.s3amp)], ['S3 CC', b.vero.s3cc.toFixed(2) + '×']]);
   $('#oAnn').innerHTML = outs([['ATK with Raider Growth', full(b.annette.atkPet)], ['Total ATK', full(b.annette.totAtk)], ['ATK buff (11.5%)', full(b.annette.buff), 1]]);
   $('#oLav').innerHTML = outs([['Sheet CDMG', pc(b.lavril.total)], ['S2 CDMG buff', pc(b.lavril.s2), 1]]);
-  const M = b.mediana; $('#oMed').innerHTML = outs([['ATK with Raider Growth', full(M.atkPet)], ['Total ATK', full(M.totAtk)], ['S1', pc(M.s1)], ['S3 ATK buff', full(M.s3), 1], ['S4 ATK buff', full(M.s4)], ['T5D', pc(M.t5)], ['SW ATK buff', full(M.sw)]]);
+  const M = b.mediana; $('#oMed').innerHTML = outs([['ATK with Raider Growth', full(M.atkPet)], ['Total ATK', full(M.totAtk)], ['T3 S1 light, all allies 10 s', pc(M.s1)], ['S3 ATK buff, all allies 15 s', full(M.s3), 1], ['  of which 30% of her ATK', full(M.s3pct)], ['  of which flat', full(M.s3flat)], ['S4 ATK buff, all allies', full(M.s4)], ['T5 dark, all allies', pc(M.t5)], ['SW, highest-ATK ally 10 s', full(M.sw)]]);
   const Y = b.may; $('#oMay').innerHTML = outs([['ATK with Raider Growth', full(Y.atkPet)], ['Total ATK', full(Y.totAtk)], ['S1 buff on main DD', full(Y.dd), 1], ['S1 buff', full(Y.s1)], ['SW', pc(Y.sw)]]);
   if (typeof drawTM === 'function') drawTM(); $('#undo').disabled = !hist.length;
 }

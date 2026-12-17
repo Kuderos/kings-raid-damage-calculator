@@ -84,7 +84,7 @@
     vero: { stacks: 0 },
     annette: { sheetAtk: 1704671, flat: [0, 0, 0, 0, 0], atk: [.45, .2, .8, .1, .22] },
     lavril: { base: 0, gear: 4, rune: 1.38, uw: .75, ut2: .5, esker: 0, vero: .5, mechT2: .3, sheaSW: 0, sheaUT3: 0, artifact: .6, medUT: .5 },
-    mediana: { sheetAtk: 1701655, flat: [0, 0, 170976, 0, 527201, 0, 0], atk: [.85, .25, .15, .35, 0, 0, 1.2, 1.8, .1, .3] },
+    mediana: { sheetAtk: 1701655, ut4: 0, flat: [0, 0, 170976, 0, 527201, 0, 0], atk: [.85, .25, .15, .35, 0, 0, 1.2, 1.8, .1, .3] },
     may: { sheetAtk: 1691332, petAtk: .125, petFlat: 1200, stacks: 8, flat: [0, 0, 170976, 0, 0, 0, 0], atk: [.45, .25, .15, .35, .5, 0, .3, .8, .1, .3] },
     galg: { set: 0, wizSieg: 0, priAsc: 0, kniSieg: 0, archSieg: 0, pieces25: 0, atkAura: 0, cdmgAura: 0, time: 210, kind: 'phys' },
     tm: { time: 180, enemies: 1, hp95: 1, mana: .3, skillStacks: 10, battles: 1, pieces: 4, hero: 1, team: 1, skill: 1, aa: 0, dot: 0, ign: 0 },
@@ -646,7 +646,13 @@
     o.lavril = { total: lTot, s2: .5 + L.uw + ((lTot + L.uw + L.esker + L.vero + L.mechT2 + L.sheaSW + L.sheaUT3 + L.artifact + L.medUT) / 100 * 15) + L.ut2 };
 
     const M = S.mediana, mPet = fl(M.sheetAtk * (1 + pet.atk) + pet.flat), mTot = fl(mPet * (1 + sum(M.atk)) + sum(M.flat));
-    o.mediana = { atkPet: mPet, totAtk: mTot, s1: .1, s3: fl(mTot * .3), s4: fl(5937 * 1.25), t5: .4, sw: fl(mTot * .3) };
+    // Mediana at Lv.100 5 stars, all books (SPRK tables): T3 S1 light 60004110 +10% ATK, all allies, 10 s. S3 4130 (all allies,
+    // 15 s): op 2 flat ATK = 20% of her ATK and op 1 flat 180 + 180 x level scaling (42,740), both x1.5 from books 4131-4133
+    // (+10/15/25%). S4 4140 (all allies, always): 25 + 25 x level scaling = 5,937, books 4141-4142 +25%, UT4 91004145 +50%
+    // more. T5 dark 60004151: +2% ATK, all allies (the v1.3 sheet had 40%). SW 93004100: 20% of her ATK to the ally with
+    // the highest ATK, 10 s, x1.5 from Advancement 2 (93004102).
+    const s3flat = fl(42740 * 1.5), s4 = fl(5937 * (1.25 + (M.ut4 ? .5 : 0)));
+    o.mediana = { atkPet: mPet, totAtk: mTot, s1: .1, s3pct: fl(mTot * .3), s3flat, s3: fl(mTot * .3) + s3flat, s4, t5: .02, sw: fl(mTot * .3) };
 
     const Y = S.may, yPet = fl(Y.sheetAtk * (1 + Y.petAtk) + Y.petFlat), n = Y.stacks;
     const yTot = fl(((yPet * (1 + sum(Y.atk)) + sum(Y.flat)) + 7833 * n) * (1 + .0075 * n));
