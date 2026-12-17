@@ -403,7 +403,8 @@
     };
     // A part flagged off counts only once a ticked mod switches it on. If that part lives in another mod (a stack
     // buff), it counts there, times that mod's stacks; the switch's own copy ('gives') counts only when it doesn't.
-    const picked = (m, i) => { const g = (sel.g || {})[m.group]; return g === m.src.slice(-1) || +g === i + 1; };  // 'l'/'d', or the mod's number
+    // 'l'/'d', 'ld' (T5 only: the game pairs light and dark only on T3 skill perks, CreatureData.IsHeroSkillTranscend), or the mod's number
+    const picked = (m, i) => { const g = (sel.g || {})[m.group]; return (typeof g === 'string' && /^[ld]+$/.test(g) && g.includes(m.src.slice(-1))) || +g === i + 1; };
     const perk = (m) => { const nm = m.label.split(':')[0]; return ((sel[m.src] || [])).includes(nm) ? 1 : 0; };  // T1/T2: names picked on the board
     // a skill row another row replaces (m.unless = that passive's skill id) doesn't count while that row is on
     const replaced = m => m.unless && h.mods.some((x, j) => x.label.endsWith(`(skill ${m.unless})`) && count00(x, j));

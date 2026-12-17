@@ -321,13 +321,13 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
 <div class="toast" id="toast" role="status"></div>
 
 <!-- ?v= makes browsers fetch new scripts after an update (GitHub Pages caches them 10 min): change it whenever a .js file changes -->
-<script src="heroes.js?v=2026-12-17a"></script>
-<script src="icons/index.js?v=2026-12-17a"></script>
-<script src="bosses.js?v=2026-12-17a"></script>
-<script src="runes.js?v=2026-12-17a"></script>
-<script src="pets.js?v=2026-12-17a"></script>
-<script src="engine.js?v=2026-12-17a"></script>
-<script src="ocr/read.js?v=2026-12-17a"></script>
+<script src="heroes.js?v=2026-12-17b"></script>
+<script src="icons/index.js?v=2026-12-17b"></script>
+<script src="bosses.js?v=2026-12-17b"></script>
+<script src="runes.js?v=2026-12-17b"></script>
+<script src="pets.js?v=2026-12-17b"></script>
+<script src="engine.js?v=2026-12-17b"></script>
+<script src="ocr/read.js?v=2026-12-17b"></script>
 <script>
 {
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -505,7 +505,7 @@ function modsCard(BP = 'mods', si = -1) {
   const M = h.mods.map((m, i) => ({ m, i }));
   const P = h.perks || {}, info = HD.perkInfo || {};
   // which side of a light/dark group is picked: 'l', 'd' or '' (older saves store the mod's number)
-  const side = g => { const v = MS.g[g]; if (v === 'l' || v === 'd') return v; const x = +v && h.mods[+v - 1]; return x ? x.src.slice(-1) : ''; };
+  const side = g => { const v = MS.g[g]; if (v === 'l' || v === 'd' || v === 'ld') return v; const x = +v && h.mods[+v - 1]; return x ? x.src.slice(-1) : ''; };
   const modOf = src => M.find(x => x.m.src === src), modNamed = (t, nm) => M.find(x => x.m.src === t && x.m.label.split(':')[0] === nm);
   const tile = (key, icon, name, text, on, cost, m) => `<button class="perk${on ? ' on' : ''}${m && m.m.fx.some(hits) ? ' hit' : ''}" data-perk="${esc(BP + '|' + key)}" aria-pressed="${on}" title="${esc(name + ': ' + text)}${m ? '' : '\n(no damage effect)'}">`
     + iconImg(icon) + `<span class="pc">${cost}</span>${m ? '<i class="pdot" aria-hidden="true"></i>' : ''}</button>`;
@@ -513,13 +513,13 @@ function modsCard(BP = 'mods', si = -1) {
   const tierRow = (t, body) => `<div class="prow"><div class="ptier">${t}</div><div class="ptiles">${body}</div></div>`;
   const t12 = t => (P[t] || []).map(nm => { const on = MS[t].includes(nm), m = modNamed(t, nm), pi = info[nm] || {};
     if (on) picked.push({ icon: pi.icon, name: nm, text: pi.text, m }); return tile(`${t}:${nm}`, pi.icon || '', nm, pi.text || '', on, PERK_COST[t], m); }).join('');
-  const lr = (g, src, x, name) => { const sd = side(g); return ['l', 'd'].filter(k => x[k]).map(k => { const on = sd === k, m = modOf(src + k);
+  const lr = (g, src, x, name) => { const sd = side(g); return ['l', 'd'].filter(k => x[k]).map(k => { const on = !!sd && sd.includes(k), m = modOf(src + k);
     if (on) picked.push({ icon: x[k].icon, name: `${name} ${k === 'l' ? 'light' : 'dark'}`, text: x[k].text, m }); return tile(`${g}:${k}`, x[k].icon, `${name} ${k === 'l' ? 'light' : 'dark'}`, x[k].text, on, PERK_COST[g === 't5' ? 't5' : 't3'], m); }).join(''); };
   const t3 = P.t3 || {}, sl = Object.keys(t3).sort();
   const t3rows = [sl.slice(0, 2), sl.slice(2)].filter(r => r.length).map(r => `<div class="pline">${r.map(k => `<div class="ppair">${lr('t3s' + k, 't3s' + k, t3[k], 'S' + k)}</div>`).join('')}</div>`).join('');
   const board = `<div class="pboard">` + (P.t1 ? tierRow(1, t12('t1')) : '') + (P.t2 ? tierRow(2, t12('t2')) : '')
     + (sl.length ? tierRow(3, `<div class="pcol">${t3rows}</div>`) : '') + (P.t5 ? tierRow(5, `<div class="ppair">${lr('t5', 't5', P.t5, 'T5')}</div>`) : '') + `</div>`;
-  const used = MS.t1.length * PERK_COST.t1 + MS.t2.length * PERK_COST.t2 + sl.filter(k => side('t3s' + k)).length * PERK_COST.t3 + (side('t5') ? PERK_COST.t5 : 0);
+  const used = MS.t1.length * PERK_COST.t1 + MS.t2.length * PERK_COST.t2 + sl.filter(k => side('t3s' + k)).length * PERK_COST.t3 + side('t5').length * PERK_COST.t5;
   const tierOf = x => /^T5/.test(x.name) ? 4 : /^S\d/.test(x.name) ? 3 : (P.t1 || []).includes(x.name) ? 1 : 2; picked.sort((a, b) => tierOf(a) - tierOf(b));
   const pickedList = picked.length ? picked.map(x => `<div class="mod">${iconImg(x.icon || '', 'picon')}<div><div class="mlab">${esc(x.name)}: ${esc(x.text || '')}</div><div class="mfx">${x.m ? fxList(x.m.m) || '<span class="fxoff">No damage effect</span>' : '<span class="fxoff">No damage effect</span>'}</div></div></div>`).join('')
     : `<p class="note">Click perks to pick them, like the game's perk screen. A red dot marks perks that change damage.</p>`;
@@ -819,7 +819,7 @@ document.addEventListener('click', e => {
   if (t.dataset.bdef && BD) { const [i, j, k] = t.dataset.bdef.split(':'), b = BD.bosses[i], v = b.variants[j]; snap(); const m = k === 'mdef'; S.def.target = v[k]; S.target.defFlat = v[k + 'Flat'] || 0; S.target.boss = b.name; S.target.kind = m ? 'm' : 'p'; S.target.defLv = v.level; S.target.dmgRed = m ? v.redm : v.redp; S.target.weakness = m ? v.weakm : v.weakp; S.target.race = b.group === 'Dragon Raid' ? 'Dragon' : ''; S.raider.content = raiderContent(b, S.raider.content); save(); buildDamage(); render(); location.hash = '#damage'; toast(`Target: ${b.name}, ${v.label}, ${k === 'pdef' ? 'P' : 'M'}.DEF ${full(v[k])}`); }
   if (t.dataset.boss) { snap(); const [, def, red, w, tg] = KR.BOSSES.flatMap(b => b[2])[t.dataset.boss]; S.def.target = def; S.target.defFlat = 0; S.target.boss = ''; S.target.kind = ''; S.target.dmgRed = red; S.target.weakness = w || 0; S.target.tough = tg || 0; save(); buildDamage(); render(); }
   if (t.dataset.hero && HD) { snap(); S.pick.hero = t.dataset.hero; newSkill(true); applyPick(); save(); buildDamage(); render(); toast(t.dataset.hero + ' picked'); }
-  if (t.dataset.perk) { snap(); const [P, key] = t.dataset.perk.includes('|') ? t.dataset.perk.split(/\|(.*)/s) : ['mods', t.dataset.perk], MS = get(P), [g, v] = key.split(/:(.*)/s); if (g === 't1' || g === 't2') { const L = MS[g] = MS[g] || []; const at = L.indexOf(v); at < 0 ? L.push(v) : L.splice(at, 1); } else { const cur = MS.g[g]; const curSide = cur === 'l' || cur === 'd' ? cur : (+cur && (HD.heroes.find(x => x.name === MS.hero).mods[+cur - 1] || {}).src || '').slice(-1); MS.g[g] = curSide === v ? '' : v; } save(); buildDamage(); render(); }
+  if (t.dataset.perk) { snap(); const [P, key] = t.dataset.perk.includes('|') ? t.dataset.perk.split(/\|(.*)/s) : ['mods', t.dataset.perk], MS = get(P), [g, v] = key.split(/:(.*)/s); if (g === 't1' || g === 't2') { const L = MS[g] = MS[g] || []; const at = L.indexOf(v); at < 0 ? L.push(v) : L.splice(at, 1); } else { const cur = MS.g[g]; const curSide = cur === 'l' || cur === 'd' || cur === 'ld' ? cur : (+cur && (HD.heroes.find(x => x.name === MS.hero).mods[+cur - 1] || {}).src || '').slice(-1); MS.g[g] = g === 't5' ? ['l', 'd'].filter(s => (curSide || '').includes(s) !== (s === v)).join('') : curSide === v ? '' : v; } save(); buildDamage(); render(); }
   if ('allies' in t.dataset) { showAllAllies = !teamCols().includes(4); if (!showAllAllies && [4, 5, 6, 7].some(teamHas)) toast('Allies 4–7 have values, so they stay shown.'); buildDamage(); render(); }
   if ('example' in t.dataset) { snap(); S = KR.sheetExample(); rebuild(); toast('Loaded Rezin’s sheet example. Undo brings yours back.'); }
   if (t.dataset.tmmix) { snap(); const m = MIXES[t.dataset.tmmix][1]; ['skill', 'aa', 'dot', 'ign'].forEach((k, i) => S.tm[k] = m[i]); save(); buildTM(); render(); }
