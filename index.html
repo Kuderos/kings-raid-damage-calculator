@@ -324,13 +324,13 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
 <div class="toast" id="toast" role="status"></div>
 
 <!-- ?v= makes browsers fetch new scripts after an update (GitHub Pages caches them 10 min): change it whenever a .js file changes -->
-<script src="heroes.js?v=2026-12-14u"></script>
-<script src="icons/index.js?v=2026-12-14u"></script>
-<script src="bosses.js?v=2026-12-14u"></script>
-<script src="runes.js?v=2026-12-14u"></script>
-<script src="pets.js?v=2026-12-14u"></script>
-<script src="engine.js?v=2026-12-14u"></script>
-<script src="ocr/read.js?v=2026-12-14u"></script>
+<script src="heroes.js?v=2026-12-14v"></script>
+<script src="icons/index.js?v=2026-12-14v"></script>
+<script src="bosses.js?v=2026-12-14v"></script>
+<script src="runes.js?v=2026-12-14v"></script>
+<script src="pets.js?v=2026-12-14v"></script>
+<script src="engine.js?v=2026-12-14v"></script>
+<script src="ocr/read.js?v=2026-12-14v"></script>
 <script>
 {
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -779,7 +779,7 @@ function render() {
   $('#oVero').innerHTML = outs([['S1 CC', b.vero.s1cc.toFixed(2) + '×'], ['S2 ATK buff', full(b.vero.s2atk), 1], ['S3 AMP', pc(b.vero.s3amp)], ['S3 CC', b.vero.s3cc.toFixed(2) + '×']]);
   $('#oAnn').innerHTML = outs([['ATK with Raider Growth', full(b.annette.atkPet)], ['Total ATK', full(b.annette.totAtk)], ['ATK buff (11.5%)', full(b.annette.buff), 1]]);
   $('#oLav').innerHTML = outs([['Sheet CDMG', pc(b.lavril.total)], ['S2 CDMG buff', pc(b.lavril.s2), 1]]);
-  const M = b.mediana; $('#oMed').innerHTML = outs([['ATK with Raider Growth', full(M.atkPet)], ['Total ATK', full(M.totAtk)], ['T3 S1 light, all allies 10 s', pc(M.s1)], ['S3 ATK buff, all allies 15 s', full(M.s3), 1], ['  of which 30% of her ATK', full(M.s3pct)], ['  of which flat', full(M.s3flat)], ['S4 ATK buff, all allies', full(M.s4)], ['T5 dark, all allies', pc(M.t5)], ['SW, highest-ATK ally 10 s', full(M.sw)]]);
+  const M = b.mediana; $('#oMed').innerHTML = outs([['ATK with Raider Growth', full(M.atkPet)], ['Total ATK', full(M.totAtk)], ['T3 S1 light, all allies 10 s', pc(M.s1)], ['S3 ATK buff, highest-ATK ally 15 s', full(M.s3), 1], ['  of which 30% of her ATK', full(M.s3pct)], ['  of which flat', full(M.s3flat)], ['S4 ATK buff, all allies', full(M.s4)], ['T5 dark, all allies at 20 stacks', pc(M.t5)], ['SW, highest-ATK ally 10 s', full(M.sw)]]);
   const Y = b.may; $('#oMay').innerHTML = outs([['ATK with Raider Growth', full(Y.atkPet)], ['Total ATK', full(Y.totAtk)], ['S1 buff on main DD', full(Y.dd), 1], ['S1 buff', full(Y.s1)], ['SW', pc(Y.sw)]]);
   if (typeof drawTM === 'function') drawTM(); $('#undo').disabled = !hist.length;
 }

@@ -648,13 +648,14 @@
     o.lavril = { total: lTot, s2: .5 + L.uw + ((lTot + L.uw + L.esker + L.vero + L.mechT2 + L.sheaSW + L.sheaUT3 + L.artifact + L.medUT) / 100 * 15) + L.ut2 };
 
     const M = S.mediana, mPet = up(M.sheetAtk), mTot = fl(mPet * (1 + sum(M.atk)) + sum(M.flat));
-    // Mediana at Lv.100 5 stars, all books (SPRK tables): T3 S1 light 60004110 +10% ATK, all allies, 10 s. S3 4130 (all allies,
-    // 15 s): op 2 flat ATK = 20% of her ATK and op 1 flat 180 + 180 x level scaling (42,740), both x1.5 from books 4131-4133
-    // (+10/15/25%). S4 4140 (all allies, always): 25 + 25 x level scaling = 5,937, books 4141-4142 +25%, UT4 91004145 +50%
-    // more. T5 dark 60004151: +2% ATK, all allies (the v1.3 sheet had 40%). SW 93004100: 20% of her ATK to the ally with
-    // the highest ATK, 10 s, x1.5 from Advancement 2 (93004102).
+    // Mediana at Lv.100 5 stars, all books (SPRK tables): T3 S1 light 60004110 +10% ATK, all allies, 10 s. S3 4130 (the ally
+    // with the highest ATK, TargetCount 1; 2 with T3 S3 light 60004130; 15 s): op 2 flat ATK = 20% of her ATK and op 1 flat
+    // 180 + 180 x level scaling (42,740), both x1.5 from books 4131-4133 (+10/15/25%). S4 4140 (all allies, always): 25 +
+    // 25 x level scaling = 5,937, books 4141-4142 +25%, UT4 91004145 +50% more; she is never the highest-ATK ally with 2+
+    // allies (4146). T5 dark 60004151: all allies +2% ATK each time she takes DMG, state MaxStack 20: +40% at full stacks.
+    // SW 93004100: 20% of her ATK to the ally with the highest ATK, 10 s, x1.5 from Advancement 2 (93004102).
     const s3flat = fl(42740 * 1.5), s4 = fl(5937 * (1.25 + (M.ut4 ? .5 : 0)));
-    o.mediana = { atkPet: mPet, totAtk: mTot, s1: .1, s3pct: fl(mTot * .3), s3flat, s3: fl(mTot * .3) + s3flat, s4, t5: .02, sw: fl(mTot * .3) };
+    o.mediana = { atkPet: mPet, totAtk: mTot, s1: .1, s3pct: fl(mTot * .3), s3flat, s3: fl(mTot * .3) + s3flat, s4, t5: .4, sw: fl(mTot * .3) };
 
     const Y = S.may, yPet = up(Y.sheetAtk, Y.petAtk, Y.petFlat), n = Y.stacks;
     const yTot = fl(((yPet * (1 + sum(Y.atk)) + sum(Y.flat)) + 7833 * n) * (1 + .0075 * n));
