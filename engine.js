@@ -60,7 +60,7 @@
       ut1: .14, ut2: .14, ut3: .14, ut4: .14, accAtk: 46659, accLine: .32, accEnch: .08, orbLine: .32, orbEnch: .04 },
     crit: { base: .3, wRune: 0, a1Line: 0, a1Ench: .04, a1Rune: 0, a2Line: 0, a2Ench: .04, a2Rune: 0,
       ut1: .28, ut2: .28, ut3: 0, ut4: 0, accLine: 0, accEnch: 0, orbLine: 0, orbEnch: 0 },
-    pet: { owned: '', id: 0, star: 5, atk: .125, flat: 1200, pen: 95, aspd: 0 },  // owned: 'petId:star,...' (pets.js); id/star: one pet (older saves); typed values when none
+    pet: { atk: .125, flat: 1200, pen: 95, aspd: 0 },  // the v1.3 sheet's pet row: legacy only (SPRK removed pet stats; Raider Growth takes its place)
     classAtk: .24, guildAtk: .1, bossAmp: 0,
     raider: { atk: .125, flat: 1200, pen: 95, aspd: 95, content: '', step: 6 },  // Raider Growth Buff, every option at max (see RAIDER_DMG); content: what you fight, for content-only DMG; step: its DMG dealt node, -1 locked, 0 unlocked, 1-6 enhanced
     team: {
@@ -101,7 +101,7 @@
   const defaults = () => {
     const S = sheetExample(), zero = o => { for (const k in o) {
       if (Array.isArray(o[k])) o[k] = o[k].map(() => 0); else if (typeof o[k] === 'number') o[k] = 0; else if (o[k] && typeof o[k] === 'object') zero(o[k]); } };
-    zero(S.atk); zero(S.crit); zero(S.pet); zero(S.def); zero(S.aspd); zero(S.art4); S.pet.star = 5;
+    zero(S.atk); zero(S.crit); zero(S.pet); zero(S.def); zero(S.aspd); zero(S.art4);
     ['pris', 'vero', 'annette', 'lavril', 'mediana', 'may'].forEach(k => zero(S[k]));
     S.classAtk = 0; S.guildAtk = 0; S.bossAmp = 0;
     TEAM_ROWS.forEach(([k, , kind]) => { S.team[k] = S.team[k].map(() => kind === 'mult' ? 1 : 0); });
@@ -453,36 +453,11 @@
   // names a content (the DMG dealt and Arena nodes).
   const RAIDER_DMG = { tm: .035, dragon: .035, field: .035, shakmeh: .035, eclipse: .035, wb1: .035, wb2: .035, wb3: .035, wb: .035, guild: .015 };  // wb: older saves
 
-  // Pets (Lil' Raiders): every owned pet's option counts (the user's call, 2026-12-14: "as long as you have the pet it's
-  // active"; the decoded client code, PetManager.GetPetStatDataBaseList, reads only the main pet, MainPetAvatarIndex).
-  // Each pet has one option from pets.js at its star (only Legendary values grow with stars); the same options add up.
-  // A content-only option ("DMG dealt +3.5% in all Dragon Raids") counts when the fight's content matches; Arena ones never
-  // do here. Options that are not damage stats (HP, DEF, toughness) count nothing. No pet owned: the typed values (older
-  // saves; the sheet's "pet" row).
-  const petOwned = pet => {
-    const o = String((pet && pet.owned) || '').split(',').map(x => x.split(':').map(Number)).filter(([id]) => id > 0);
-    return o.length || !pet || !+pet.id ? o : [[+pet.id, +pet.star]];  // an older save's single pet
-  };
-  function petTotals(pet, data, content) {
-    const t = { atk: 0, flat: 0, pen: 0, aspd: 0, amp: 0, typed: true, items: [] };
-    pet = pet || {};
-    const own = petOwned(pet);
-    if (!own.length) return { ...t, atk: +pet.atk || 0, flat: +pet.flat || 0, pen: +pet.pen || 0, aspd: +pet.aspd || 0 };
-    for (const [id, star] of own) {
-      const p = data && data.pets.find(x => x.id === id);
-      if (!p) continue;
-      const v = p.v[Math.max(0, Math.min(5, Math.round(star || 0)))];
-      const counted = ['atk', 'flat', 'pen', 'aspd', 'amp'].includes(p.k) && (!p.content || p.content === content);
-      if (counted) t[p.k] += v;
-      t.items.push({ pet: p, star, v, counted });
-    }
-    for (const k of ['atk', 'amp']) t[k] = Math.round(t[k] * 1e6) / 1e6;
-    return { ...t, typed: false };
-  }
-
   function compute(S, opt = {}) {
-    const Ra = S.raider || {}, Pt = opt.legacy ? null : petTotals(S.pet, opt.pets || root.KR_PETS, Ra.content);
-    if (Pt) S = { ...S, pet: { ...S.pet, atk: Pt.atk, flat: Pt.flat, pen: Pt.pen, aspd: Pt.aspd } };  // the picked pet, for the support-hero tabs too
+    const Ra = S.raider || {};
+    // SPRK removed the pets' stats (the user, 2026-12-17): only Raider Growth (team level) adds stats before battle. It
+    // takes the sheet's pet slot, so every hero's "ATK before battle" (the support tabs' too) is sheet x (1 + %) + flat.
+    if (!opt.legacy) S = { ...S, pet: { atk: +Ra.atk || 0, flat: +Ra.flat || 0, pen: 0, aspd: 0 }, may: { ...S.may, petAtk: +Ra.atk || 0, petFlat: +Ra.flat || 0 } };
     // picked support heroes: their team buffs join their ally column (on top of anything typed there)
     const SUP = !opt.legacy && opt.heroes ? supTotals(opt.heroes, S) : [];
     if (SUP.length) {
@@ -503,24 +478,23 @@
     r.sup = SUP; r.teamEff = S.team; r.art = ART;
     const SD = SUP.reduce((a, { M }) => ({ weak: a.weak + M.weak, shred: a.shred + M.shred, flatShred: a.flatShred + M.flatShred, pen: a.pen + M.pen, race: a.race + M.race }),
       { weak: ART ? ART.weak : 0, shred: 0, flatShred: 0, pen: ART ? ART.pen : 0, race: ART ? ART.race : 0 });  // their debuffs on the enemy, and team pen (artifacts' too)
-    r.pet = Pt;
     // the content's DMG dealt node at its enhance step (pets.js; 0.7% unlocked to 3.5% at +6, Guild Conquest 0.3% to 1.5%)
     const node = (opt.pets || root.KR_PETS || { raider: { content: [] } }).raider.content.find(c => c.k === 'amp' && c.content === Ra.content);
     const step = Ra.step == null || Ra.step === '' ? 6 : Math.round(+Ra.step);
     const raAmp = step < 0 ? 0 : node && node.steps ? node.steps[Math.min(step, node.steps.length - 1)] : RAIDER_DMG[Ra.content] || 0;
     r.raider = { atk: +Ra.atk || 0, flat: +Ra.flat || 0, pen: +Ra.pen || 0, aspd: +Ra.aspd || 0, amp: raAmp };
-    // ATK speed (StatController, faber's decode): pet and Raider Growth are ModAttackSpeed, a flat add to the stat before battle;
-    // skill buffs are ModAttackSpeedR, a % of that: (sheet + pet + raider) x (1 + buffs). The legacy sheet multiplied the pet in.
-    r.aspdTotal = (S.aspd.sheet + S.pet.aspd + r.raider.aspd) * (1 + r.aspdBuffs); r.aspd = aspdCurve(r.aspdTotal);
-    r.petAtk = r.sheetAtk * (1 + S.pet.atk + r.raider.atk) + S.pet.flat + r.raider.flat;  // pet and Raider Growth: one pool of extra stats
+    // ATK speed (StatController, faber's decode): Raider Growth is ModAttackSpeed, a flat add to the stat before battle;
+    // skill buffs are ModAttackSpeedR, a % of that: (sheet + raider) x (1 + buffs). The legacy sheet multiplied the pet in.
+    r.aspdTotal = (S.aspd.sheet + r.raider.aspd) * (1 + r.aspdBuffs); r.aspd = aspdCurve(r.aspdTotal);
+    r.petAtk = r.sheetAtk * (1 + r.raider.atk) + r.raider.flat;  // ATK before battle: sheet + Raider Growth (name kept from the sheet's pet row)
     r.buffedAtk = fl(r.petAtk * (1 + r.atkBuffPct));
-    r.amp += raAmp + Pt.amp;
+    r.amp += raAmp;
     const M = opt.heroes && S.mods ? modTotals(opt.heroes, S.pick, S.mods, { atk: r.petAtk, race: S.target.race || '' }) : null;  // ticked hero modifiers
     if (M) { r.atkBuffPct += M.atk; r.flatBuff += M.atkFlat; r.cdmg += M.cdmg; r.amp += M.amp; r.boss *= 1 + M.boss; r.nonHero *= 1 + M.nonHero; r.mods = M; }
     const T = S.team, H = S.hit, G = S.target, D = S.def;
     const base = {
       ratio: S.skill.ratio, flat: S.skill.flat, targetDef: D.target, defBuff: G.defBuff, shred: r.shredSum + (M ? M.shred : 0) + SD.shred, flatShred: D.flat + (M ? M.flatShred : 0) + SD.flatShred,
-      pen: D.pen + r.runes.pen + S.pet.pen + r.raider.pen + (M ? M.pen : 0) + SD.pen, pctPen: G.pctPen, ignoresDef: H.ignoresDef || !!(M && M.ign), atkLv: G.atkLv, defLv: G.defLv,
+      pen: D.pen + r.runes.pen + r.raider.pen + (M ? M.pen : 0) + SD.pen, pctPen: G.pctPen, ignoresDef: H.ignoresDef || !!(M && M.ign), atkLv: G.atkLv, defLv: G.defLv,
       weakness: G.weakness + (M ? M.weak : 0) + SD.weak, tough: G.tough, crit: H.crit, critTaken: G.critTaken, type: H.type,
       skillPower: H.skillPower, bookPower: H.bookPower + (M ? M.sp : 0), skillPowerFlat: H.skillPowerFlat, stacks: H.stacks,
       ignoreDefPow: r.ignoreDef, dotPow: r.cont, amp: r.amp, dmgRed: G.dmgRed, boss: r.boss, nonHero: r.nonHero, race: 1 + (M ? M.race : 0) + SD.race, raceName: G.race,
@@ -539,14 +513,14 @@
     if (H.crit && H.critAvg && H.type !== 'dot') { r.critHit = r.totalDmg; r.totalDmg = fl(r.critChance * r.totalDmg + (1 - r.critChance) * r.noCrit);
       r.steps = [...r.steps, ['Average by crit chance', +(r.critChance * 100).toFixed(1) + '%', r.totalDmg]]; }
 
-    const P = S.pet, A = S.atk, flatGear = A.base + A.uw + A.sw + A.accAtk;
+    const A = S.atk, flatGear = A.base + A.uw + A.sw + A.accAtk;
     // ATK or CDMG: move some gear lines between %ATK and %CDMG. "Alone" counts the hero's own buffs (This hero column,
     // class, guild, Hero modifiers); "team" counts everything entered, so its Current equals the Damage tab (as a crit).
     const L = S.swap.line || { atk: .32, cdmg: .28, n: 1 }, nL = Math.max(+L.n || 0, 0);
     const own = { pct: T.atk[0] + S.classAtk + S.guildAtk + (M ? M.atk : 0), flat: T.flat[0] + (M ? M.atkFlat : 0), cd: T.cdmg[0] + (M ? M.cdmg : 0) };
     const scen = [['Keep as is', 0, 0], ['More CDMG', -L.atk * nL, L.cdmg * nL], ['More ATK', L.atk * nL, -L.cdmg * nL]];
     r.swap = scen.map(([n, da, dc]) => {
-      const pa = r.gearAtkPct + da, pc = r.gearCdmg + dc, pet = fl(flatGear * (1 + pa)) * (1 + P.atk + r.raider.atk) + P.flat + r.raider.flat;
+      const pa = r.gearAtkPct + da, pc = r.gearCdmg + dc, pet = fl(flatGear * (1 + pa)) * (1 + r.raider.atk) + r.raider.flat;
       const soloAtk = atkOf(pet, own.pct, own.flat), soloCd = pc + own.cd;
       const teamAtk = atkOf(pet, r.atkBuffPct, r.flatBuff), teamCd = r.cdmg + dc;
       const dm = (atk, cdmg) => hitDamage({ ...base, atk, cdmg, crit: true }).total;
@@ -827,6 +801,6 @@
     return sets.map(x => ({ ...x, gain: times.map(t => tmScore(S, r, x.counts, t) - 1) }));
   }
 
-  const api = { ARTIFACTS, ART_TEAM, artTotals, supTotals, SUP_ATK, runeTotals, petTotals, petOwned, RAIDER_DMG, XFER, transfer, compute, defaults, sheetExample, stackInfo, scaleMod, hitDamage, heroSkill, gearPart, partHits, raceOK, modTotals, stackCap, defK, soften, FORMULA, TEAM_COLS, TEAM_ROWS, AA_BUFFS, LAVRIL_OPTS, GALG_TIMES, GALG_MIXES, BOSSES, QUIRKS, TM_LINES, tmScore, tmRank, tmSetup, tmCurve, penCurve, critCurve, critResCurve, critChance, shredCurve, aspdCurve };
+  const api = { ARTIFACTS, ART_TEAM, artTotals, supTotals, SUP_ATK, runeTotals, RAIDER_DMG, XFER, transfer, compute, defaults, sheetExample, stackInfo, scaleMod, hitDamage, heroSkill, gearPart, partHits, raceOK, modTotals, stackCap, defK, soften, FORMULA, TEAM_COLS, TEAM_ROWS, AA_BUFFS, LAVRIL_OPTS, GALG_TIMES, GALG_MIXES, BOSSES, QUIRKS, TM_LINES, tmScore, tmRank, tmSetup, tmCurve, penCurve, critCurve, critResCurve, critChance, shredCurve, aspdCurve };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.KR = api;
 })(this);

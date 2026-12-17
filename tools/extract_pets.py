@@ -1,18 +1,9 @@
-"""Build pets.js for the calculator's Pet and Raider Growth cards from the decoded game client.
+"""Build pets.js (Raider Growth data) for the calculator from the decoded game client.
 Usage: python -I extract_pets.py <client folder> <out.js> [--label <source text>]
   <client folder>: a decoded client with output/TableJit/*.json, output/LocalizationJit/ and data/TableJit/*.jit,
   e.g. the SPRK client build.
 
-Two systems, read from separate tables:
-
-Lil' Raiders (pets). CreatureTable rows with PetOptionIndices: 91 pets in four grades (3 Rare, 4 Heroic, 5 Ancient,
-6 Legendary), each with one option from PetOptionTable; OptionValue0..5 is its value at 0..5 stars (only Legendary
-values grow with stars). Only the avatar pet counts in battle: PetManager.GetPetStatDataBaseList and
-GetPetContentsStatDataBaseList read the pet at PetMiscType.AvatarPetIndex, and the battle setup
-(CampaignContext.GetMyBuffStatInfo, BattleSimulationFacade) adds that list to the heroes' extra stats. The SPRK
-server does the same for Guild Conquest (server/src/api/community/conquest.rs) and sends no extra stats for Eclipse.
-A pet option with a ConditionType counts only in one kind of content (its ContentsOptionDescKey text names it).
-PetBonusIndices (PetBonusTable) are economy bonuses (gold, stamina, raid points), not battle stats.
+Pets are left out: SPRK removed their stats (2026-12-17), though PetOptionTable still lists them.
 
 Raider Growth (team level buff). TeamLevelTable gives a TeamLevelBuffOptionIndex at some team levels; each is a node of
 TeamLevelBuffOptionTable with its own OptionValue list (the value at each reinforce step: unlocked at the first, raised
@@ -24,7 +15,6 @@ Units: *R options (ModPowerR, ModMaxHpR, ...) and ModAttackPower are tenths of a
 """
 import argparse, csv, json, os, re, struct
 
-GRADES = {3: 'Rare', 4: 'Heroic', 5: 'Ancient', 6: 'Legendary'}
 # OptionType (OperationType enum) -> the calculator's key. atk/hp/pdef/mdef/amp are %, the rest points.
 KEYS = {45: 'atk', 42: 'flat', 57: 'pen', 105: 'aspd', 133: 'amp',
         31: 'hp', 30: 'hpFlat', 40: 'pdef', 35: 'pdefFlat', 41: 'mdef', 36: 'mdefFlat', 109: 'tough', 110: 'mtough'}
@@ -98,33 +88,6 @@ def main():
     def value(key, v):
         return v / 1000 if key in PCT else v
 
-    # pet options, with their content from the option table's own pool
-    opool = jit_pool(os.path.join(J, 'PetOptionTable.jit'))
-    opts = {}
-    for o in load(os.path.join(T, 'PetOptionTable.json')):
-        k = KEYS.get(o['OptionType'])
-        if not k: raise SystemExit(f"PetOptionTable {o['Index']}: unknown OptionType {o['OptionType']}")
-        e = {'k': k, 'v': [value(k, o[f'OptionValue{i}']) for i in range(6)]}
-        if o.get('ConditionType'):
-            desc = opool[o['ContentsOptionDescKey']]
-            if desc not in CONTENT: raise SystemExit(f'PetOptionTable {o["Index"]}: unknown content {desc!r}')
-            e['content'] = CONTENT[desc]
-            e['where'] = re.sub(r'^\{1\}\s*', '', tr(desc))
-        opts[o['Index']] = e
-
-    cpool = jit_pool(os.path.join(J, 'CreatureTable.jit'))
-    pets = []
-    for c in load(os.path.join(T, 'CreatureTable.json')):
-        if not c.get('PetOptionIndices'): continue
-        if len(c['PetOptionIndices']) != 1: raise SystemExit(f"pet {c['Index']}: {len(c['PetOptionIndices'])} options")
-        name = tr(cpool[c['ReplaceNameKey']]) or cpool[c['ReplaceNameKey']]
-        title = tr(cpool[c['ReplaceTitleKey']]) if c.get('ReplaceTitleKey') else ''
-        pets.append({'id': c['Index'], 'name': name.strip(), 'title': title.strip(), 'grade': GRADES[c['Grade']],
-                     **opts[c['PetOptionIndices'][0]]})
-    order = {'Legendary': 0, 'Ancient': 1, 'Heroic': 2, 'Rare': 3}
-    keyo = list(KEYS.values())
-    pets.sort(key=lambda p: (order[p['grade']], keyo.index(p['k']), p.get('content', ''), -p['v'][5], p['name']))
-
     # Raider Growth: every node a team level opens, start and max value, summed by option (and content)
     nodes = {o['Index']: o for o in load(os.path.join(T, 'TeamLevelBuffOptionTable.json'))}
     tpool = jit_pool(os.path.join(J, 'TeamLevelBuffOptionTable.jit'))
@@ -144,11 +107,10 @@ def main():
     rnd = lambda x: round(x, 4)
     for d in list(tot.values()) + list(cont.values()): d['v'] = [rnd(x) for x in d['v']]
 
-    out = {'source': a.label, 'grades': list(order), 'pets': pets,
+    out = {'source': a.label,
            'raider': {'stats': list(tot.values()), 'content': list(cont.values())}}
     with open(a.out, 'wb') as fh:
         fh.write(('window.KR_PETS=' + json.dumps(out, ensure_ascii=False, separators=(',', ':')) + ';\r\n').encode('utf-8'))
-    print(len(pets), 'pets;', ', '.join(f"{k} {sum(1 for p in pets if p['grade'] == k)}" for k in order))
     for d in tot.values(): print('raider', d['k'], d['v'], len(d['levels']), 'nodes')
     for d in cont.values(): print('raider', d['content'], d['k'], d['v'], d['levels'])
 

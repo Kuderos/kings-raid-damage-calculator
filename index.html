@@ -213,7 +213,7 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
 
   <div class="steps">
     <div class="card step"><span class="sn">1</span><div><h3>ATK</h3>
-      <p>Three layers, each multiplying the one before:</p><ol class="q"><li><b>Sheet ATK:</b> hero, gear, UW, soul weapon and Runehenge runes, with their %ATK lines.</li><li><b>Pet:</b> × (1 + pet %ATK) + pet flat ATK.</li><li><b>Battle buffs:</b> × (1 + all %ATK buffs and debuffs added together) + flat ATK buffs.</li></ol><p class="note">Inside the battle layer, +40% and −30% make +10%, not 1.4 × 0.7. A net debuff past −50% is softened (see below).</p></div></div>
+      <p>Three layers, each multiplying the one before:</p><ol class="q"><li><b>Sheet ATK:</b> hero, gear, UW, soul weapon and Runehenge runes, with their %ATK lines.</li><li><b>Raider Growth (team level):</b> × (1 + its %ATK) + its flat ATK.</li><li><b>Battle buffs:</b> × (1 + all %ATK buffs and debuffs added together) + flat ATK buffs.</li></ol><p class="note">Inside the battle layer, +40% and −30% make +10%, not 1.4 × 0.7. A net debuff past −50% is softened (see below).</p></div></div>
     <div class="card step"><span class="sn">2</span><div><h3>Raw amount</h3>
       <p>ATK × the skill's % + its flat damage. Skill books, perks, transcendence and UW changes all edit the skill's % directly.</p></div></div>
     <div class="card step"><span class="sn">3</span><div><h3>DEF and penetration</h3>
@@ -258,8 +258,8 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
     <ul class="q">
       <li><b>Buffs in the same bracket add; brackets multiply.</b> So a buff is worth less the more of its kind you already have.
         <ul class="ex">
-          <li><b>%ATK buffs:</b> 1,000,000 sheet ATK with a +12.5% pet gives 1,125,000. Battle buffs of +50% and +30% add to +80%: 1,125,000 × 1.8 = 2,025,000. One more +30% buff makes it ×2.1, only <b>+16.7%</b> more damage, not +30%.</li>
-          <li><b>Pet %ATK</b> is its own layer, so its +12.5% is a full +12.5% however many battle buffs you have.</li>
+          <li><b>%ATK buffs:</b> 1,000,000 sheet ATK with +12.5% Raider Growth gives 1,125,000. Battle buffs of +50% and +30% add to +80%: 1,125,000 × 1.8 = 2,025,000. One more +30% buff makes it ×2.1, only <b>+16.7%</b> more damage, not +30%.</li>
+          <li><b>Raider Growth %ATK</b> is its own layer, so its +12.5% is a full +12.5% however many battle buffs you have.</li>
           <li><b>Crit DMG</b> all adds into one crit bracket too: at +150% Crit DMG a hit crits for ×3.5, and another +30% makes it ×3.8, <b>+8.6%</b>.</li>
           <li><b>DMG to bosses</b> is the exception: every separate effect multiplies. Two different +30% effects give 1.3 × 1.3 = <b>×1.69</b>. Stacks of the <i>same</i> effect add: 1 + 0.3 × stacks.</li>
         </ul></li>
@@ -324,13 +324,13 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
 <div class="toast" id="toast" role="status"></div>
 
 <!-- ?v= makes browsers fetch new scripts after an update (GitHub Pages caches them 10 min): change it whenever a .js file changes -->
-<script src="heroes.js?v=2026-12-14r"></script>
-<script src="icons/index.js?v=2026-12-14r"></script>
-<script src="bosses.js?v=2026-12-14r"></script>
-<script src="runes.js?v=2026-12-14r"></script>
-<script src="pets.js?v=2026-12-14r"></script>
-<script src="engine.js?v=2026-12-14r"></script>
-<script src="ocr/read.js?v=2026-12-14r"></script>
+<script src="heroes.js?v=2026-12-14s"></script>
+<script src="icons/index.js?v=2026-12-14s"></script>
+<script src="bosses.js?v=2026-12-14s"></script>
+<script src="runes.js?v=2026-12-14s"></script>
+<script src="pets.js?v=2026-12-14s"></script>
+<script src="engine.js?v=2026-12-14s"></script>
+<script src="ocr/read.js?v=2026-12-14s"></script>
 <script>
 {
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -668,44 +668,14 @@ function runeCard() {
         f('crit.wRune', 'Rune CDMG, weapon', 'pct'), f('crit.a1Rune', 'Rune CDMG, armor 1', 'pct'), f('crit.a2Rune', 'Rune CDMG, armor 2', 'pct'))
     + `<p class="note">These add on top of the slots above. They hold rune values from before Runehenge and what the screenshot reader finds on a rune line.</p></details>`);
 }
-const PD = window.KR_PETS;
-const PET_STAT = { atk: 'ATK', flat: 'ATK', pen: 'Penetration', aspd: 'ATK Spd', amp: 'DMG dealt', hp: 'Max HP', hpFlat: 'Max HP', pdef: 'P.DEF', pdefFlat: 'P.DEF',
-  mdef: 'M.DEF', mdefFlat: 'M.DEF', tough: 'P.Tough', mtough: 'M.Tough' };
-const PET_PCT = ['atk', 'amp', 'hp', 'pdef', 'mdef'];
-const petVal = (k, v) => PET_PCT.includes(k) ? +(v * 100).toFixed(1) + '%' : full(v);
-const petOpt = p => `${PET_STAT[p.k]} +${p.v[0] === p.v[5] ? petVal(p.k, p.v[5]) : petVal(p.k, p.v[0]).replace('%', '') + '–' + petVal(p.k, p.v[5])}${p.where ? ' ' + p.where : ''}`;
+const PD = window.KR_PETS;  // pets.js: Raider Growth data only (SPRK removed the pets' stats)
 const CONTENTS = [['', 'Other content (no DMG dealt bonus)'], ['tm', 'Technomagic Kingdom Raids'], ['dragon', 'Dragon Raids'], ['field', 'Field Raids'], ['shakmeh', 'Shakmeh'],
   ['eclipse', 'Eclipse'], ['wb1', 'World Boss Mountain Fortress'], ['wb2', 'World Boss Protianus'], ['wb3', 'World Boss Xanadus'], ['guild', 'Guild Conquest']];
-let petsOpen = false;
-const ownMap = () => new Map(KR.petOwned(S.pet));
-function petCard() {
-  const own = ownMap(), typed = ['atk', 'flat', 'pen', 'aspd'].some(k => +S.pet[k]);
-  const pick = q => { const grows = q.v[0] !== q.v[5], cur = own.has(q.id) ? (grows ? Math.max(0, Math.min(5, own.get(q.id) || 0)) : 0) : -1;
-    const opts = grows ? [-1, 0, 1, 2, 3, 4, 5] : [-1, 0], lab = v => v < 0 ? 'Not owned' : grows ? v + '★ (' + petVal(q.k, q.v[v]) + ')' : 'Owned';
-    return `<label class="fld">${esc(q.name + (q.title ? ' (' + q.title + ')' : ''))}<span class="note" style="margin:0">${esc(petOpt(q))}</span><select data-own="${q.id}">${opts.map(v => `<option value="${v}" ${v === cur ? 'selected' : ''}>${lab(v)}</option>`).join('')}</select></label>`; };
-  const list = PD ? PD.grades.map(g => `<h3>${g}</h3>` + flds(...PD.pets.filter(q => q.grade === g).map(pick))).join('') : '';
-  return flds(opt('raider.content', 'Content you are fighting', CONTENTS.concat(S.raider.content === 'wb' ? [['wb', 'World Boss (older save: pick the boss)']] : []))) + `<h3>Pets</h3>`
-    + `<div class="out" id="oPet"></div>`
-    + `<details id="petList" ${petsOpen ? 'open' : ''} style="margin-top:10px"><summary class="lbl" id="petSum">Pets you own (${own.size} of ${PD ? PD.pets.length : 0})</summary>`
-    + `<div style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0"><button type="button" data-petall="5">Own all, Legendary at 5★</button><button type="button" data-petall="-1">Clear</button></div>${list}</details>`
-    + `<details ${typed && !own.size ? 'open' : ''} style="margin-top:10px"><summary class="lbl">Typed pet values (older saves, Rezin’s sheet)</summary>`
-    + flds(f('pet.atk', 'Pet %ATK', 'pct'), f('pet.flat', 'Pet flat ATK'), f('pet.pen', 'Pet penetration'), f('pet.aspd', 'Pet ATK speed'))
-    + `<p class="note">Used only when no pet is marked as owned above.</p></details>`;
-}
-function setOwned(m) { S.pet.owned = [...m].map(([id, st]) => id + ':' + st).join(','); S.pet.id = 0; }
 function raiderStep() {
   const n = PD && PD.raider.content.find(c => c.k === 'amp' && c.content === S.raider.content);
   if (!n || !n.steps) return '';
   return sel('raider.step', `DMG dealt node ${n.where} (team level ${n.levels[0]})`, [6, 5, 4, 3, 2, 1, 0, -1],
     v => v < 0 ? 'Not unlocked (0%)' : (v ? 'Enhanced +' + v : 'Unlocked') + ' (' + +(n.steps[v] * 100).toFixed(1) + '%)');
-}
-function petOut() {
-  const o = $('#oPet'); if (!o || !R.pet) return; const P = R.pet;
-  if (P.typed) { o.innerHTML = outs([['Pets', 'none owned: typed values'], ['Pet %ATK', pc(P.atk)], ['Pet flat ATK', full(P.flat)], ['Pet penetration', full(P.pen)]]); return; }
-  const off = P.items.filter(x => !x.counted).length;
-  o.innerHTML = outs([['Pets owned', String(P.items.length)], ['%ATK', pc(P.atk, 1), 1], ['Flat ATK', full(P.flat), 1], ['Penetration', full(P.pen), 1], ['ATK Spd', full(P.aspd), 1],
-    ['DMG dealt here', pc(P.amp, 1), 1], ['Not counted here', off + ' (HP, DEF, other content, Arena)']]);
-  const sm = $('#petSum'); if (sm) sm.textContent = `Pets you own (${P.items.length} of ${PD.pets.length})`;
 }
 function runeOut() {
   const o = $('#oRune'); if (!o || !R.runes) return; const T = R.runes, cls = heroClass();
@@ -733,9 +703,9 @@ function buildDamage() {
       + `<h3>Unique treasures, accessory, orb</h3>` + flds(...g('atk', [['ut1', 'UT 1', 'pct'], ['ut2', 'UT 2', 'pct'], ['ut3', 'UT 3', 'pct'], ['ut4', 'UT 4', 'pct'], ['accAtk', 'Accessory ATK'], ['accLine', 'Accessory line', 'pct'], ['accEnch', 'Accessory enchant', 'pct'], ['orbLine', 'Orb line', 'pct'], ['orbEnch', 'Orb enchant', 'pct']])), `<div class="out" id="oAtk"></div>`)
   + card('Hero CDMG', flds(f('hit.critStat', 'Crit on sheet, without runes', 'pct'), ...g('crit', [['base', 'Base CDMG', 'pct'], ['a1Line', 'Primary line', 'pct'], ['a1Ench', 'Primary enchant', 'pct'], ['a2Line', 'Secondary line', 'pct'], ['a2Ench', 'Secondary enchant', 'pct'], ['ut1', 'UT 1', 'pct'], ['ut2', 'UT 2', 'pct'], ['ut3', 'UT 3', 'pct'], ['ut4', 'UT 4', 'pct'], ['accLine', 'Accessory line', 'pct'], ['accEnch', 'Accessory enchant', 'pct'], ['orbLine', 'Orb line', 'pct'], ['orbEnch', 'Orb enchant', 'pct']])))
   + runeCard()
-  + card('Pet, Raider Growth, class and guild', petCard()
+  + card('Raider Growth, class and guild', flds(opt('raider.content', 'Content you are fighting', CONTENTS.concat(S.raider.content === 'wb' ? [['wb', 'World Boss (older save: pick the boss)']] : [])))
       + `<h3>Raider Growth Buff (team level)</h3>` + flds(f('raider.atk', '%ATK (max 12.5%)', 'pct'), f('raider.flat', 'Flat ATK (max 1,200)'), f('raider.pen', 'Penetration (max 95)'), f('raider.aspd', 'ATK speed (max 95)'), raiderStep())
-      + '<p class="note">Copy these from the game’s Raider Growth “Total Applied Buffs” popup; the max is team level 200 with every node reinforced (they start at 2.7%, 280, 20 and 20 when only unlocked). The DMG dealt node of the content picked above counts as AMP: pick its enhance level (0.7% unlocked to 3.5% at +6; Guild Conquest 0.3% to 1.5%). Picking a boss on the Bosses tab sets the content. As the game says, a node applies as soon as it unlocks, everywhere unless its text names a content.</p>'
+      + '<p class="note">Copy these from the game’s Raider Growth “Total Applied Buffs” popup; the max is team level 200 with every node reinforced (they start at 2.7%, 280, 20 and 20 when only unlocked). The DMG dealt node of the content picked above counts as AMP: pick its enhance level (0.7% unlocked to 3.5% at +6; Guild Conquest 0.3% to 1.5%). Picking a boss on the Bosses tab sets the content. As the game says, a node applies as soon as it unlocks, everywhere unless its text names a content. Pets no longer give stats on SPRK. The %ATK and flat ATK here also count for the heroes on the Support buffs tab.</p>'
       + `<h3>Class and guild</h3>` + flds(f('classAtk', 'Class buff %ATK (max 52%)', 'pct'), f('guildAtk', 'Guild buff %ATK (max 10%; Guild Raid 30%, Guild Conquest 20%)', 'pct'))
       + '<p class="note">Guild skills at level 10: ATK +10% everywhere, plus ATK +20% and Crit DMG +20% in Guild Raid, or ATK +10% and Crit DMG +20% in Guild Conquest. Enter the %ATK for your content here; put the Guild Raid or Guild Conquest Crit DMG in a team column.</p>')
   + card('Team buffs', team + `<div class="out" id="supDebuffs"></div>`, flds(f('bossAmp', 'Other AMP', 'pct')) + `<p class="note">Each column is one hero’s buffs on this hero; leave a cell at 0 (×1 for × rows) if it gives none. Flat ATK, %ATK, %CDMG and AMP add up. Boss and non-hero (×) multiply. %DMG multiplies across heroes and adds within one cell. Ignore DEF counts only on hits that ignore DEF, Continuous DMG only on DoT ticks, Normal AA only on normal attacks.</p>`)
@@ -746,7 +716,7 @@ function buildDamage() {
       f('target.weakness', 'Target weakness', 'pct'), f('target.tough', 'Target tough', 'pct'), f('target.critTaken', 'Target CDMG taken', 'pct'), f('target.critRes', 'Target Crit Resistance', 'pct'), f('target.dmgRed', 'Target DMG reduction (Def Power)', 'pct'), opt('target.race', 'Target race', [['', 'Other'], ['Dragon', 'Dragon'], ['Draconian', 'Draconian']])),
     `<div class="chips">${KR.BOSSES.flatMap(b => b[2]).map(([n, def, red, w, tg], i) => `<button data-boss="${i}" ${red < 0 ? 'title="DMG taken from Rezin’s v1.3 sheet (entered as negative DMG reduction). The game files have no such value: see Open questions."' : ''}>${n}: DEF ${def.toLocaleString('en-US')}${red < 0 ? ', takes +' + pc(-red, 0) + ' DMG (sheet)' : red ? ', DMG red. ' + pc(red, 0) : ''}${w ? ', weakness +' + pc(w, 0) : ''}${tg ? ', Toughness +' + Math.round(tg * 1000) : ''}</button>`).join('')}</div><p class="note">Raids, Challenge Raid, Shakmeh and more: pick one on the <a href="#bosses">Bosses</a> tab.</p><div class="out" id="oDef"></div>`)
   + (S.hit.type === 'aa' ? card('Normal attack buffs', flds(...KR.AA_BUFFS.map(([n, o], i) => sel('aa.' + i, n, o)))) : '')
-  + card('Attack speed', flds(f('aspd.sheet', 'ATK speed on sheet'), ...S.aspd.buffs.map((_, i) => f('aspd.buffs.' + i, 'ATK speed buff ' + (i + 1)))), `<div class="out" id="oSpd"></div><p class="note">Pet and Raider Growth ATK speed add to the sheet value before battle; skill buffs are a % of that total (1000 = ×1.0): (sheet + pet + Raider Growth) × (1 + buffs).</p>`)
+  + card('Attack speed', flds(f('aspd.sheet', 'ATK speed on sheet'), ...S.aspd.buffs.map((_, i) => f('aspd.buffs.' + i, 'ATK speed buff ' + (i + 1)))), `<div class="out" id="oSpd"></div><p class="note">Raider Growth ATK speed adds to the sheet value before battle; skill buffs are a % of that total (1000 = ×1.0): (sheet + Raider Growth) × (1 + buffs).</p>`)
   + card('ATK or CDMG?', `<p class="note" style="margin:0 0 10px">Should your gear roll more %ATK or more %CDMG? This swaps gear lines one way or the other and shows how much more (or less) one critical hit deals. The more ATK or CDMG your buffs already give, the less another line of it is worth.</p>` + flds(f('swap.line.n', 'Lines to swap'), f('swap.line.atk', '%ATK on one line', 'pct'), f('swap.line.cdmg', '%CDMG on one line', 'pct')), `<p id="swapVerdict" class="verdict"></p><div class="scroll"><table id="oSwap"></table></div><p class="note">“Alone”: your gear plus your own buffs (This hero column, class, guild, Hero modifiers). “With your team”: everything entered on this tab. Hover a % to see the ATK, CDMG and damage behind it.</p>`)
 }
 
@@ -754,13 +724,13 @@ function buildBuffs() {
   const lst = (pfx, names, kind) => names.map((n, i) => f(`${pfx}.${i}`, n, kind));
   const sup = ['Support 1', 'Support 2', 'Support 3', 'Support 4', 'Support 5'], L = KR.LAVRIL_OPTS;
   $('#buffIn').innerHTML =
-    card('Priscilla', `<h3>Defense</h3>` + flds(f('pris.pdefBase', 'Base PDEF'), f('pris.bracelet', 'Bracelet PDEF'), f('pris.pdefGear', 'PDEF on gear'), f('pris.pdefGearPct', '%PDEF on gear', 'pct'), f('pris.pdefRunePct', '%PDEF runes', 'pct'), f('pris.mdefBase', 'Base MDEF'), f('pris.necklace', 'Necklace MDEF'), f('pris.mdefGear', 'MDEF on gear'), f('pris.mdefGearPct', '%MDEF on gear', 'pct'), f('pris.mdefRunePct', '%MDEF runes', 'pct'), f('pris.petDefPct', 'Pet %DEF', 'pct'), f('pris.petDefFlat', 'Pet flat DEF'))
+    card('Priscilla', `<h3>Defense</h3>` + flds(f('pris.pdefBase', 'Base PDEF'), f('pris.bracelet', 'Bracelet PDEF'), f('pris.pdefGear', 'PDEF on gear'), f('pris.pdefGearPct', '%PDEF on gear', 'pct'), f('pris.pdefRunePct', '%PDEF runes', 'pct'), f('pris.mdefBase', 'Base MDEF'), f('pris.necklace', 'Necklace MDEF'), f('pris.mdefGear', 'MDEF on gear'), f('pris.mdefGearPct', '%MDEF on gear', 'pct'), f('pris.mdefRunePct', '%MDEF runes', 'pct'), f('pris.petDefPct', 'Raider Growth %DEF (max 12.5%)', 'pct'), f('pris.petDefFlat', 'Raider Growth flat DEF (max 600)'))
       + `<h3>ATK and team buffs</h3>` + flds(f('pris.sheetAtk', 'Sheet ATK'), ...lst('pris.flat', ['Priscilla flat ATK', ...sup, 'Artifact flat ATK']), ...lst('pris.atk', ['Priscilla %ATK', ...sup, 'TM %ATK', 'Artifact %ATK', 'Guild %ATK', 'Class %ATK'], 'pct'), ...lst('pris.def', ['Priscilla %DEF', ...sup, 'TM %DEF', 'Artifact %DEF', 'Guild %DEF'], 'pct')), `<div class="out" id="oPris"></div>`, 'Priscilla')
   + card('Veronica', flds(sel('vero.stacks', 'S4 stacks', Array.from({ length: 16 }, (_, i) => i), v => v)), `<div class="out" id="oVero"></div>`, 'Veronica')
   + card('Annette', flds(f('annette.sheetAtk', 'Sheet ATK'), ...lst('annette.flat', ['Annette flat ATK', 'TM flat ATK', 'Artifact flat ATK', 'Guild flat ATK', 'Class flat ATK']), ...lst('annette.atk', ['Annette %ATK', 'TM %ATK', 'Artifact %ATK', 'Guild %ATK', 'Class %ATK'], 'pct')), `<div class="out" id="oAnn"></div>`, 'Annette')
   + card('Lavril', flds(f('lavril.base', 'Base CDMG', 'pct'), f('lavril.gear', '%CDMG on gear', 'pct'), f('lavril.rune', '%CDMG runes', 'pct'), sel('lavril.uw', 'Lavril UW', L.uw), sel('lavril.ut2', 'Lavril UT2', L.ut2), sel('lavril.esker', 'Esker S2', L.esker), sel('lavril.vero', 'Veronica UT4', L.vero), f('lavril.mechT2', 'Mechanic T2', 'pct'), sel('lavril.sheaSW', 'Shea SW', L.sheaSW), sel('lavril.sheaUT3', 'Shea UT3', L.sheaUT3), f('lavril.artifact', 'Artifact %CDMG', 'pct'), sel('lavril.medUT', 'Mediana UT2', L.medUT)), `<div class="out" id="oLav"></div>`, 'Lavril')
   + card('Mediana', flds(f('mediana.sheetAtk', 'Sheet ATK'), ...lst('mediana.flat', ['Mediana flat ATK', ...sup, 'Artifact flat ATK']), ...lst('mediana.atk', ['Mediana %ATK', ...sup, 'TM %ATK', 'Artifact %ATK', 'Guild %ATK', 'Class %ATK'], 'pct')), `<div class="out" id="oMed"></div>`, 'Mediana')
-  + card('May', flds(f('may.sheetAtk', 'Sheet ATK'), f('may.petAtk', 'Pet %ATK', 'pct'), f('may.petFlat', 'Pet flat ATK'), sel('may.stacks', 'S1 stacks', [1, 2, 3, 4, 5, 6, 7, 8], v => v), ...lst('may.flat', ['May flat ATK', ...sup, 'Artifact flat ATK']), ...lst('may.atk', ['May %ATK', ...sup, 'TM %ATK', 'Artifact %ATK', 'Guild %ATK', 'Class %ATK'], 'pct')), `<div class="out" id="oMay"></div>`, 'May');
+  + card('May', flds(f('may.sheetAtk', 'Sheet ATK'), sel('may.stacks', 'S1 stacks', [1, 2, 3, 4, 5, 6, 7, 8], v => v), ...lst('may.flat', ['May flat ATK', ...sup, 'Artifact flat ATK']), ...lst('may.atk', ['May %ATK', ...sup, 'TM %ATK', 'Artifact %ATK', 'Guild %ATK', 'Class %ATK'], 'pct')), `<div class="out" id="oMay"></div>`, 'May');
     + '<p class="note">Count every piece on every hero in the fight: up to 16 with 4 heroes, 32 with 8 (World Boss).</p>';
 }
 
@@ -791,8 +761,8 @@ function render() {
   $('#rKv').innerHTML = [['Total ATK', fmt(R.totalAtk)], ['%CDMG', pc(R.cdmg)], ['Crit chance', pc(R.critChance, 1)], ['AMP', pc(R.amp)], ['Damage kept after DEF', pc(R.defMult, 1)]].map(([l, v]) => `<div class="lbl">${l}<b style="color:var(--ink)">${v}</b></div>`).join('');
   const top = Math.log10(Math.max(R.totalDmg, 10)), rows = [['Total ATK', '', R.totalAtk], ...R.steps].map(([l, m, v]) => [l + (m ? ' ' + m : ''), m, v]);
   $('#ladder').innerHTML = rows.map(([l, m, v]) => `<div class="lad"><span>${l}</span><span title="${full(v)}">${fmt(v)}</span><div class="bar"><i style="width:${Math.max(2, Math.log10(Math.max(v, 1)) / top * 100).toFixed(1)}%"></i></div></div>`).join('');
-  runeOut(); petOut();
-  $('#oAtk').innerHTML = outs([['Gear %ATK', pc(R.gearAtkPct)], ['Sheet ATK', full(R.sheetAtk)], ['With pet and Raider Growth', full(R.petAtk)], ['Team %ATK', pc(R.atkBuffPct)], ['Total ATK', full(R.totalAtk), 1]]);
+  runeOut();
+  $('#oAtk').innerHTML = outs([['Gear %ATK', pc(R.gearAtkPct)], ['Sheet ATK', full(R.sheetAtk)], ['With Raider Growth', full(R.petAtk)], ['Team %ATK', pc(R.atkBuffPct)], ['Total ATK', full(R.totalAtk), 1]]);
   $('#oDef').innerHTML = outs([['Net DEF change', pc(R.netDef)], ['Target DEF after shred', full(R.finalDef)], ['Pen points', full(R.penTotal)], ['Pen', pc(R.pen, 1)],
     ['Effective DEF', full(R.effDef)], ['Level constant K', full(R.K)], ['Damage kept', pc(R.defMult, 1), 1]]);
   $('#oSpd').innerHTML = outs([['Buffs', '+' + full(R.aspdBuffs * 1000)], ['Total ATK speed', full(R.aspdTotal)], ['Actual speed', R.aspd.toFixed(3) + '×', 1]]);
@@ -805,12 +775,12 @@ function render() {
   $('#swapVerdict').innerHTML = !(R.swap[0].team[0] > 0) ? 'Fill in the Hero ATK card first to compare.' : bs === bt ? `<b>${say(bt)[0].toUpperCase() + say(bt).slice(1)}</b>${bt === R.swap[0] ? ': neither swap gains damage.' : `: ${sg(bt.teamGain)} damage with your team, ${sg(bt.soloGain)} alone.`}`
     : `<b>With your team, ${say(bt)}</b>${bt === R.swap[0] ? '' : ` (${sg(bt.teamGain)})`}. Alone, ${say(bs)}${bs === R.swap[0] ? '' : ` (${sg(bs.soloGain)})`}.`;
   const P = b.pris;
-  $('#oPris').innerHTML = outs([['Total PDEF', full(P.pdef)], ['Total MDEF', full(P.mdef)], ['PDEF with pet', full(P.petPdef)], ['MDEF with pet', full(P.petMdef)], ['Buffed DEF', full(P.totDef)], ['T2 self-buff', full(P.t2)], ['Total ATK', full(P.totAtk)], ['T5D ATK buff', full(P.t5Atk)], ['T5D PDEF buff', full(P.t5Def)], ['S2 ATK buff', full(P.s2), 1]]);
+  $('#oPris').innerHTML = outs([['Total PDEF', full(P.pdef)], ['Total MDEF', full(P.mdef)], ['PDEF with Raider Growth', full(P.petPdef)], ['MDEF with Raider Growth', full(P.petMdef)], ['Buffed DEF', full(P.totDef)], ['T2 self-buff', full(P.t2)], ['Total ATK', full(P.totAtk)], ['T5D ATK buff', full(P.t5Atk)], ['T5D PDEF buff', full(P.t5Def)], ['S2 ATK buff', full(P.s2), 1]]);
   $('#oVero').innerHTML = outs([['S1 CC', b.vero.s1cc.toFixed(2) + '×'], ['S2 ATK buff', full(b.vero.s2atk), 1], ['S3 AMP', pc(b.vero.s3amp)], ['S3 CC', b.vero.s3cc.toFixed(2) + '×']]);
-  $('#oAnn').innerHTML = outs([['ATK with pet', full(b.annette.atkPet)], ['Total ATK', full(b.annette.totAtk)], ['ATK buff (11.5%)', full(b.annette.buff), 1]]);
+  $('#oAnn').innerHTML = outs([['ATK with Raider Growth', full(b.annette.atkPet)], ['Total ATK', full(b.annette.totAtk)], ['ATK buff (11.5%)', full(b.annette.buff), 1]]);
   $('#oLav').innerHTML = outs([['Sheet CDMG', pc(b.lavril.total)], ['S2 CDMG buff', pc(b.lavril.s2), 1]]);
-  const M = b.mediana; $('#oMed').innerHTML = outs([['ATK with pet', full(M.atkPet)], ['Total ATK', full(M.totAtk)], ['S1', pc(M.s1)], ['S3 ATK buff', full(M.s3), 1], ['S4 ATK buff', full(M.s4)], ['T5D', pc(M.t5)], ['SW ATK buff', full(M.sw)]]);
-  const Y = b.may; $('#oMay').innerHTML = outs([['ATK with pet', full(Y.atkPet)], ['Total ATK', full(Y.totAtk)], ['S1 buff on main DD', full(Y.dd), 1], ['S1 buff', full(Y.s1)], ['SW', pc(Y.sw)]]);
+  const M = b.mediana; $('#oMed').innerHTML = outs([['ATK with Raider Growth', full(M.atkPet)], ['Total ATK', full(M.totAtk)], ['S1', pc(M.s1)], ['S3 ATK buff', full(M.s3), 1], ['S4 ATK buff', full(M.s4)], ['T5D', pc(M.t5)], ['SW ATK buff', full(M.sw)]]);
+  const Y = b.may; $('#oMay').innerHTML = outs([['ATK with Raider Growth', full(Y.atkPet)], ['Total ATK', full(Y.totAtk)], ['S1 buff on main DD', full(Y.dd), 1], ['S1 buff', full(Y.s1)], ['SW', pc(Y.sw)]]);
   if (typeof drawTM === 'function') drawTM(); $('#undo').disabled = !hist.length;
 }
 
@@ -819,11 +789,6 @@ function render() {
 const snap = () => { hist.push(JSON.stringify(S)); if (hist.length > 30) hist.shift(); };
 const save = () => store.set(KEY, S);
 let typing;
-document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-petall]'); if (!b || !PD) return;
-  const v = +b.dataset.petall; snap(); setOwned(v < 0 ? new Map() : new Map(PD.pets.map(q => [q.id, q.v[0] !== q.v[5] ? v : 0]))); save(); buildDamage(); render(); });
-document.addEventListener('change', e => { const el = e.target; if (!el.dataset || el.dataset.own == null) return;
-  const m = ownMap(), v = +el.value; snap(); if (v < 0) m.delete(+el.dataset.own); else m.set(+el.dataset.own, v); setOwned(m); save(); render(); });
-document.addEventListener('toggle', e => { if (e.target.id === 'petList') petsOpen = e.target.open; }, true);
 document.addEventListener('toggle', e => { const c = e.target.dataset && e.target.dataset.card; if (c) { e.target.open ? closedCards.delete(c) : closedCards.add(c); store.set(CLOSED_KEY, [...closedCards]); } if (e.target.id === 'fine') fineOpen = e.target.open; if (e.target.id === 'browse') browseOpen = e.target.open; }, true);
 document.addEventListener('input', e => {
   const el = e.target, p = el.dataset?.p;
@@ -863,7 +828,7 @@ function draw() {
   if (hero) {
     const atk = rows.filter(r => r.stat === 'atk' && !r.pct).map(r => r.value), cd = rows.filter(r => r.stat === 'cdmg' && r.pct).map(r => r.value);
     $('#scanSum').innerHTML = `<p class="note">Check only, nothing is written. Game: ATK ${atk.length ? full(Math.max(...atk)) : 'not read'}, Crit DMG ${cd.length ? pc(Math.max(...cd)) : 'not read'}. `
-      + `This sheet: ATK ${full(R.sheetAtk)} (${full(R.petAtk)} with pet), gear Crit DMG ${pc(R.gearCdmg)}. Whether the game's figure includes the pet is an open question.</p>`;
+      + `This sheet: ATK ${full(R.sheetAtk)} (${full(R.petAtk)} with Raider Growth), gear Crit DMG ${pc(R.gearCdmg)}. Whether the game's figure includes Raider Growth is an open question.</p>`;
     $('#scanWrite').disabled = true; return;
   }
   const T = SC.totals(rows, to), ks = Object.keys(T);
