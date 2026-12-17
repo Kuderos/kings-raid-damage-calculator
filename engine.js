@@ -626,10 +626,12 @@
 
   function buffs(S, r) {
     const o = {}, Pr = S.pris, pet = S.pet;
+    // ATK before battle; a blank sheet ATK stays 0 (Raider Growth's flat ATK alone is not a support's ATK)
+    const up = (sheet, pct = pet.atk, flat = pet.flat) => +sheet ? fl(sheet * (1 + pct) + flat) : 0;
     const pdef = fl((Pr.pdefBase + Pr.bracelet + Pr.pdefGear) * (1 + Pr.pdefGearPct + Pr.pdefRunePct));
     const mdef = fl((Pr.mdefBase + Pr.necklace + Pr.mdefGear) * (1 + Pr.mdefGearPct + Pr.mdefRunePct));
     const petPdef = fl(pdef * (1 + Pr.petDefPct) + Pr.petDefFlat), petMdef = fl(mdef * (1 + Pr.petDefPct) + Pr.petDefFlat);
-    const atkPet = fl(Pr.sheetAtk * (1 + pet.atk) + pet.flat);
+    const atkPet = up(Pr.sheetAtk);
     const totDef = fl(petPdef * (1 + sum(Pr.def))), t2 = fl(totDef / 2);
     const totAtk = fl(atkPet * (1 + sum(Pr.atk)) + sum(Pr.flat) + t2);
     const s2pct = fl(totAtk * .3), s2flat = fl(18518 * 1.5);
@@ -638,14 +640,14 @@
     const st = S.vero.stacks, k = 1 + st / 10;
     o.vero = { s1cc: 2 * k, s2atk: fl(56992 * (1 + (.5 + st / 10))), s3amp: .3 * k, s3cc: 5 * k };
 
-    const An = S.annette, anPet = fl(An.sheetAtk * (1 + pet.atk) + pet.flat);
+    const An = S.annette, anPet = up(An.sheetAtk);
     const anTot = fl(anPet * (1 + sum(An.atk)) + sum(An.flat));
     o.annette = { atkPet: anPet, totAtk: anTot, buff: fl(anTot * .115) };
 
     const L = S.lavril, lTot = L.base + L.gear + L.rune;
     o.lavril = { total: lTot, s2: .5 + L.uw + ((lTot + L.uw + L.esker + L.vero + L.mechT2 + L.sheaSW + L.sheaUT3 + L.artifact + L.medUT) / 100 * 15) + L.ut2 };
 
-    const M = S.mediana, mPet = fl(M.sheetAtk * (1 + pet.atk) + pet.flat), mTot = fl(mPet * (1 + sum(M.atk)) + sum(M.flat));
+    const M = S.mediana, mPet = up(M.sheetAtk), mTot = fl(mPet * (1 + sum(M.atk)) + sum(M.flat));
     // Mediana at Lv.100 5 stars, all books (SPRK tables): T3 S1 light 60004110 +10% ATK, all allies, 10 s. S3 4130 (all allies,
     // 15 s): op 2 flat ATK = 20% of her ATK and op 1 flat 180 + 180 x level scaling (42,740), both x1.5 from books 4131-4133
     // (+10/15/25%). S4 4140 (all allies, always): 25 + 25 x level scaling = 5,937, books 4141-4142 +25%, UT4 91004145 +50%
@@ -654,7 +656,7 @@
     const s3flat = fl(42740 * 1.5), s4 = fl(5937 * (1.25 + (M.ut4 ? .5 : 0)));
     o.mediana = { atkPet: mPet, totAtk: mTot, s1: .1, s3pct: fl(mTot * .3), s3flat, s3: fl(mTot * .3) + s3flat, s4, t5: .02, sw: fl(mTot * .3) };
 
-    const Y = S.may, yPet = fl(Y.sheetAtk * (1 + Y.petAtk) + Y.petFlat), n = Y.stacks;
+    const Y = S.may, yPet = up(Y.sheetAtk, Y.petAtk, Y.petFlat), n = Y.stacks;
     const yTot = fl(((yPet * (1 + sum(Y.atk)) + sum(Y.flat)) + 7833 * n) * (1 + .0075 * n));
     o.may = { atkPet: yPet, totAtk: yTot, dd: fl((yTot + 7833 * (2.98475 * n)) * (.0075 * (2.98475 * n))), s1: fl((yTot + 7833 * n) * (.0075 * n)), sw: .8 };
     return o;
