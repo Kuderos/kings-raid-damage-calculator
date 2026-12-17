@@ -1278,6 +1278,76 @@ for h in heroes:
         h['skills'].append({'slot': 7, 'name': 'Extra hits', 'hits': 1, 'books': [], 'ops': parts,
                             'desc': 'Extra hits from the unique weapon, treasures, perks and passives. Each part is one proc; tick its source under Hero modifiers.'})
 
+# Summons that fight with the summoner's stats (SPRK: SpawnCreature.SprkInheritSummonerStats, in faberuser/sprk and the
+# installed client DLL): a summoned creature with no stat rows of its own (only Maya's wolf Seves, creature 25004, summoned
+# by S2 1420_1 and SW Advancement 2 93001400_6) takes the summoner's final battle stats at the moment of the summon, her
+# buffs included, as his BASE stats; his own buffs multiply on top. Every summon (S2 cast) takes a fresh copy.
+# Slot 8 lists his damage, each part flagged sm (the engine uses his ATK); 'satk' effects are his own ATK % (ModPowerR on
+# a skill Maya makes him use, UseSommoneeSkill), put on the row that switches it on (ops cited per entry).
+_SKROW = {}
+for _r in (_st if isinstance(_st, list) else _st.values()):
+    if 'DurationTimeMs' in _r and _r.get('Index') not in _SKROW: _SKROW[_r['Index']] = _r
+def tick_count(skill, op):
+    """How many times one cast runs op: TickTimeValue lists 'ms' (every op) or 'ms[a,b]' (those ops only); none = once."""
+    ticks = [str(sv(t)) for t in (_SKROW.get(skill, {}).get('TickTimeValue') or [])]
+    if not ticks: return 1
+    n = 0
+    for t in ticks:
+        m = re.fullmatch(r'\s*\d+\s*(?:\[([\d,\s]+)\])?\s*', t)
+        if m and (not m.group(1) or op in [int(x) for x in m.group(1).split(',')]): n += 1
+    return n
+def mod_power_r(skill):
+    """Value of the skill's ModPowerR op, as a fraction (1000 = +100%)."""
+    o = next((o for o in ops(skill) if OPN.get(o['Type']) == 'ModPowerR'), None)
+    return num(sv((o.get('Value') or [None])[0])) / 1000 if o else None
+SUMMONS = {'Maya': {'creature': 25004, 'name': 'Seves',
+    # (row src, row label if a new row is needed, Seves skill(s) holding the ModPowerR, duration in s, 'at': Maya's op)
+    'atk': [('t5d', None, [2500455], 0, '1420:7'), ('sw', None, [2500470], 12, '93001400:2'),
+            ('ut2', None, [2500460, 2500461, 2500462, 2500463, 2500464, 2500465], 15, '1465:1'),
+            ('skill', 'S2 Start Hunting book IV: Seves ATK +30% for 10 sec after each summon', [2500451], 10, '1420:3')],
+    'parts': {2500400: 'Seves auto attack', 2500410: 'Seves skill 1 (every 7 s)', 2500420: 'Seves skill 2 (every 25 s)',
+              2500430: 'Seves dash on Maya\'s S3', 2500435: 'Seves dash on Maya\'s S3 (T3 S3 dark)',
+              2500440: 'Seves, each of his hits on a Bleeding target'}}}
+SUMMON_LOG = []
+for h in heroes:
+    cf = SUMMONS.get(h['name'])
+    if not cf: continue
+    cr = CRE.get(cf['creature']) or {}
+    roots = [cr.get('BaseSkillIndex')] + [cr.get(f'SkillIndex{i}') for i in range(1, 6)] + list(cr.get('ExtraSkill') or [])
+    parts, seen = [], set()
+    for root in [x for x in roots if x]:
+        sk, chain = root, []
+        while sk and sk not in chain: chain.append(sk); sk = _SKROW.get(sk, {}).get('NextIndex')   # a chain (NextIndex) is one cast
+        for sk in chain:
+            for d in damage_ops(sk):
+                if (d['skill'], d['op']) in seen: continue
+                n = tick_count(d['skill'], d['op'])
+                if not n: continue   # a tick list that never runs this op (2500430's 110% hit: its one tick is '0[2]', the dash)
+                seen.add((d['skill'], d['op']))
+                d = {**d, 'sm': 1, 'perk': cf['parts'].get(root, cf['name']) + (f' ({chain.index(sk) + 1}/{len(chain)} of the chain)' if len(chain) > 1 else '')}
+                if n > 1: d['n'] = n
+                d.pop('cond', None)
+                if root == 2500440: d['cond'] = 1
+                parts.append(d); SUMMON_LOG.append((sk, d['op'], d['r'], n))
+    if parts:
+        h['skills'].append({'slot': 8, 'name': cf['name'], 'hits': 1, 'books': [], 'ops': parts,
+                            'desc': f"{cf['name']} fights with Maya's stats as they are when S2 summons him (her buffs included); his own ATK buffs multiply on top. Each S2 cast takes a fresh copy."})
+    for src, label, sks, dur, at in cf['atk']:
+        vs = [mod_power_r(s) for s in sks]
+        if None in vs: raise SystemExit(f'summon ATK: no ModPowerR in {sks}')
+        e = {'k': 'satk', 'who': 'summon', 'v': vs[-1], 'at': at}
+        if dur: e['dur'] = dur
+        if len(vs) > 1: e['vs'] = vs
+        if label: h['mods'].append({'src': src, 'label': label, 'fx': [e]}); continue
+        i = gear_row(h, src) if src.startswith('ut') else next((k for k, m in enumerate(h['mods']) if m['src'] == src), None)
+        if i is None: raise SystemExit(f'summon ATK: no {src} row on {h["name"]}')
+        h['mods'][i]['fx'].append(e)
+    # Soul weapon: each pounce puts P.Weakness on every Bleeding enemy near Maya for 3 s (93001411_2, ModPhysicalWeakness)
+    o = next((o for o in ops(93001411) if o['OperationNo'] == 2 and OPN.get(o['Type']) == 'ModPhysicalWeakness'), None)
+    i = next((k for k, m in enumerate(h['mods']) if m['src'] == 'sw'), None)
+    if o and i is not None and not any(x.get('at') == '93001411:2' for x in h['mods'][i]['fx']):
+        h['mods'][i]['fx'].append({'k': 'pweak', 'v': num(sv(o['Value'][0])) / 1000, 'dur': 3, 'cond': 'while a state is on', 'at': '93001411:2'})
+print('summon parts (skill, op, ratio, hits):', SUMMON_LOG)
 factors = {str(t): [0] + [r.get(f'Factor{t}', 0) for r in sorted(lvl, key=lambda r: r['Level'])] for t in sorted(used_types)}
 if A.scaling:  # that version's own level scaling (multipliers; ×1000 to match the table's permille)
     sc = json.load(open(A.scaling, encoding='utf-8'))['level_scaling']
