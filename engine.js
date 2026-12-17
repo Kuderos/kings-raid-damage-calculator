@@ -93,6 +93,9 @@
     mods: { hero: '', n: {}, g: {}, k: {}, c: {}, t1: [], t2: [], enemies: 1, mana: 120, pdef: 0, mdef: 0, hp: 0, manaOrbs: 0, hpLost: 0, stk: {} },  // ticked hero modifiers, see modTotals
     art: { own: { n: '', s: 5 }, ally: Array.from({ length: 4 }, () => ({ n: '', s: 5 })) },  // artifacts (artTotals)
     sup: Array.from({ length: 7 }, () => ({ hero: '' })),  // support heroes picked for Ally 1-7, each with its own board (supTotals)
+    // Buffs a skill puts on one ally (tools/hero_mods.py ONE_ALLY): 1 = your hero is that ally. p: the highest P.ATK
+    // ally, m: the highest M.ATK ally, low: the lowest-HP ally.
+    top: { p: 1, m: 1, low: 0 },
   });
 
   // A blank sheet for people to fill in: every stat, buff and support value is 0 (×1 for the multiplying rows).
@@ -333,17 +336,19 @@
   }
 
   function supTotals(D, S) {
-    const B = buffs(S), out = [];
+    const B = buffs(S), out = [], top = S.top;
+    const held = new Set(D && S.mods ? modTotals(D, S.pick, S.mods, { top }).t2 : []);
     (S.sup || []).forEach((sel, i) => {
       if (!sel || !sel.hero || !D) return;
       const atk = +sel.atk || (SUP_ATK[sel.hero] ? SUP_ATK[sel.hero](B) : 0);
-      const M = modTotals(D, S.pick, sel, { support: sel.hero, atk, race: (S.target || {}).race || '' });
+      const M = modTotals(D, S.pick, sel, { support: sel.hero, atk, race: (S.target || {}).race || '', top, t2held: new Set(held) });
+      M.t2.forEach(x => held.add(x));
       out.push({ col: i + 1, hero: sel.hero, atkUsed: atk, M });
     });
     return out;
   }
   function modTotals(D, pick, sel, ctx = {}) {
-    const T = { atk: 0, atkFlat: 0, cdmg: 0, pen: 0, amp: 0, boss: 0, nonHero: 0, race: 0, weak: 0, shred: 0, flatShred: 0, sp: 0, ign: false, lines: [], partOn: false };
+    const T = { atk: 0, atkFlat: 0, cdmg: 0, pen: 0, amp: 0, boss: 0, nonHero: 0, race: 0, weak: 0, shred: 0, flatShred: 0, sp: 0, ign: false, lines: [], partOn: false, t2: [] };
     // ctx.support: a support hero's board (sel) counted on the damage dealer's hit (pick): only its team buffs and its
     // debuffs on the enemy, with magic/physical from the damage dealer's part.
     const dd = D && D.heroes.find(x => x.name === pick.hero), s = dd && dd.skills.find(x => x.slot === +pick.slot);
@@ -354,13 +359,19 @@
     const scaled = (v, vf) => scaleMod(D, ctx.support ? { ...pick, hero: h.name } : pick, v, vf);  // a support: its own star table, at your hero's level and stars
     const mana = Math.max(0, sel.mana == null || sel.mana === '' ? 120 : +sel.mana || 0);  // Mana Recovery/Sec, for $ByTargetMpOnTime
     const stat = k => Math.max(0, k === 'atk' ? +ctx.atk || 0 : +sel[k] || 0);
+    // one-ally buffs: they reach the damage dealer only if it is that ally; 'ex' (a Friend target) never the caster itself
+    const top = { p: 1, m: 1, low: 0, ...(ctx.top || {}) }, reach = e => !(e.ex && !ctx.support) && !!+top[e.one];
+    // Class T2 team perks (Moral Rise, Amplified Gunpower, Eagle Eye): op 1 while the perk's state is off, op 2 while it is
+    // on, so the first wearer gives op 1 and each later wearer op 2 (text: "only ... additional"). t2held: worn already.
+    const t2held = ctx.t2held || new Set();
     const pct = k => Math.max(0, Math.min(100, +sel[k] || 0)) / 100;  // HP lost, % typed on the card
     const orbs = Math.max(0, Math.min(6, +sel.manaOrbs || 0)) / 6;  // the mana bar holds 6 orbs (seen in game)
     const stk = e => Math.max(0, Math.min(e.cap || 99, +((sel.stk || {})[e.stack]) || 0));  // a hero's own counter (Soul, Blade...)
-    const val = (e, star) => e.perStack != null ? e.perStack * stk(e) : e.byStat ? fl(e.r * stat(e.byStat)) : e.manaRatio != null ? e.manaRatio * orbs : e.hpLost != null ? e.hpLost * pct('hpLost') : e.perEnemy != null ? e.perEnemy * enemies : e.perMana != null ? e.perMana * mana : e.vs && star != null ? (e.vs[star] ?? e.v) : scaled(e.v, e.vf);
+    const val = (e, star) => e.perStack != null ? e.perStack * stk(e) : e.byStat === 'cdmg' ? e.r * stat('cdmg') / 100 : e.byStat ? fl(e.r * stat(e.byStat)) : e.manaRatio != null ? e.manaRatio * orbs : e.hpLost != null ? e.hpLost * pct('hpLost') : e.perEnemy != null ? e.perEnemy * enemies : e.perMana != null ? e.perMana * mana : e.vs && star != null ? (e.vs[star] ?? e.v) : scaled(e.v, e.vf);
     let rowSp = new Map();
     const apply = (e, n, star, why) => {
       if (e.who === 'other' || e.base) return;  // another ally's (OTHER_ALLY in tools/hero_mods.py); an add-on (counted with its base)
+      if (e.one && !reach(e)) return;  // one ally's buff, and your hero isn't that ally
       if (ctx.support && e.k !== 'on' && !(e.who === 'team' || (!e.who && TEAM_DEBUFF.has(e.k)))) return;  // a support: team buffs and enemy debuffs only
       if (e.race && e.k !== 'race' && !raceOK(e, ctx.race)) return;
       if (e.onPart && !(e.skill === part.skill && isPart(e))) return;  // one damage part only (Rodina S1 book IV: Crit DMG +50%)  // only against one race (Yanne SW: +60% vs Dragons; 'Hero' = PvP)
@@ -434,7 +445,9 @@
       // a value another ticked mod sets (SetSkill: Kasel SW Advancement 1 makes the cast's ATK +30% into +50%) counts at the
       // set value, where the effect lives (so with its stacks); the setter's own copy then counts nothing
       rowSp = new Map();
-      m.fx.forEach(e0 => { const sx = e0.k !== 'on' && setV.get(e0.at + '|' + e0.k), e = sx ? { ...e0, v: val(sx.g, sx.star), vs: null, vf: null } : e0;
+      const t2w = m.src === 't2' && m.fx.some(e => /^while a state is (on|off)$/.test(e.cond || '')), again = t2w && t2held.has(m.label);
+      if (t2w) T.t2.push(m.label);
+      m.fx.forEach(e0 => { if (t2w && /^while a state is (on|off)$/.test(e0.cond || '') && (e0.cond === 'while a state is on') !== again) return; const sx = e0.k !== 'on' && setV.get(e0.at + '|' + e0.k), e = sx ? { ...e0, v: val(sx.g, sx.star), vs: null, vf: null } : e0;
         if ((e.off && !enabled.has(e.at)) || gone(e) || !chosen(e)) return; if (e.k === 'on' && inMods.has(e.skill + ':' + e.part)) return apply({ ...e, gives: null }, each(e), starOf(e)); apply(e, each(e), starOf(e)); });
       if (rowSp.size) T.sp += Math.max(...rowSp.values());
       T.lines.push(m.label.split(':')[0] + (gear ? ` ${n - 1}★` : '') + (pick ? ` (${pick.name.split(':')[0]})` : '') + (times > 1 && (!pick || m.fx.some(e => m.stk && e.k in m.stk && chosen(e))) ? ` ×${times}` : ''));
@@ -489,7 +502,7 @@
     r.petAtk = r.sheetAtk * (1 + r.raider.atk) + r.raider.flat;  // ATK before battle: sheet + Raider Growth (name kept from the sheet's pet row)
     r.buffedAtk = fl(r.petAtk * (1 + r.atkBuffPct));
     r.amp += raAmp;
-    const M = opt.heroes && S.mods ? modTotals(opt.heroes, S.pick, S.mods, { atk: r.petAtk, race: S.target.race || '' }) : null;  // ticked hero modifiers
+    const M = opt.heroes && S.mods ? modTotals(opt.heroes, S.pick, S.mods, { atk: r.petAtk, race: S.target.race || '', top: S.top }) : null;  // ticked hero modifiers
     if (M) { r.atkBuffPct += M.atk; r.flatBuff += M.atkFlat; r.cdmg += M.cdmg; r.amp += M.amp; r.boss *= 1 + M.boss; r.nonHero *= 1 + M.nonHero; r.mods = M; }
     const T = S.team, H = S.hit, G = S.target, D = S.def;
     const base = {

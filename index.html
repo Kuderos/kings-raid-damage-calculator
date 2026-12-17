@@ -324,13 +324,13 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
 <div class="toast" id="toast" role="status"></div>
 
 <!-- ?v= makes browsers fetch new scripts after an update (GitHub Pages caches them 10 min): change it whenever a .js file changes -->
-<script src="heroes.js?v=2026-12-14v"></script>
-<script src="icons/index.js?v=2026-12-14v"></script>
-<script src="bosses.js?v=2026-12-14v"></script>
-<script src="runes.js?v=2026-12-14v"></script>
-<script src="pets.js?v=2026-12-14v"></script>
-<script src="engine.js?v=2026-12-14v"></script>
-<script src="ocr/read.js?v=2026-12-14v"></script>
+<script src="heroes.js?v=2026-12-14w"></script>
+<script src="icons/index.js?v=2026-12-14w"></script>
+<script src="bosses.js?v=2026-12-14w"></script>
+<script src="runes.js?v=2026-12-14w"></script>
+<script src="pets.js?v=2026-12-14w"></script>
+<script src="engine.js?v=2026-12-14w"></script>
+<script src="ocr/read.js?v=2026-12-14w"></script>
 <script>
 {
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -431,13 +431,17 @@ function pickCard() {
 /* Hero modifiers card: perks, UW, UT and passives from the game's operations (tools/hero_mods.py). */
 // slot null: the skill is not one of S1–S4 (a normal attack or a hidden skill), so it never changes the picked part
 const where = e => e.slot === 'sw' ? 'the soul weapon' : e.slot == null ? `a normal attack or hidden skill (skill ${e.skill})` : `S${e.slot} part ${e.part}`;
+// Who a team effect reaches: everyone, or one ally the skill picks (tools/hero_mods.py ONE_ALLY; S.top says if it is your hero)
+const ONE_TXT = { p: 'the ally with the highest P.ATK', m: 'the ally with the highest M.ATK', low: 'the ally with the lowest HP' };
+const allyTxt = e => e.who !== 'team' ? '' : !e.one ? ' (all allies)' : ` (${ONE_TXT[e.one]}${e.ex ? ', never the caster' : ''})`;
 const fxText = (e, star, mult = 1) => {
   const mana = +(S.mods.mana ?? 120) || 0;
   const v = mult * (e.perEnemy != null ? e.perEnemy : e.perMana != null ? e.perMana * mana : e.vs && star != null ? (e.vs[star] ?? e.v) : KR.scaleMod(HD, S.pick, e.v, e.vf)), p = x => (x > 0 ? '+' : '') + +(x * 100).toFixed(1) + '%';
+  if (e.byStat === 'cdmg') return `+${+(e.r * 100).toFixed(1)}% of own Crit DMG as Crit DMG` + allyTxt(e) + (e.dur ? ` · ${e.dur}s` : '');  // Lavril S2
   if (e.byStat) {  // a share of the hero's own stat, added as flat ATK
     const nm = { atk: 'ATK', pdef: 'P.DEF', mdef: 'M.DEF', hp: 'Max HP' }[e.byStat];  // the amount shows as Flat ATK in the summary above
     return `+${+(e.r * 100).toFixed(2)}% of own ${nm} as ATK`
-      + (e.who === 'other' ? ' (another ally only; not counted for this hero)' : e.who === 'team' ? ' (all allies)' : '') + (e.cond ? ` · when: ${e.cond}` : '') + (e.dur ? ` · ${e.dur}s` : '');
+      + (e.who === 'other' ? ' (another ally only; not counted for this hero)' : allyTxt(e)) + (e.cond ? ` · when: ${e.cond}` : '') + (e.dur ? ` · ${e.dur}s` : '');
   }
   if (e.perStack != null) {  // per stack of the hero's own counter; the count is typed below
     const amt = x => e.k === 'pen' ? `+${Math.round(x * 1000)}` : `+${+(x * 100).toFixed(1)}%`, nm = { atk: 'ATK', cdmg: 'Crit DMG', pen: 'DEF penetration', sp: `DMG (skill power) on ${where(e)}` }[e.k] || e.k;
@@ -448,7 +452,7 @@ const fxText = (e, star, mult = 1) => {
     return `${amt} ${nm} ` + (e.manaRatio != null ? `at full mana (6 orbs): ${e.k === 'pen' ? '+' + Math.round(x * 1000 / 6) : '+' + +(x * 100 / 6).toFixed(1) + '%'} per orb` : 'at 0 HP, in proportion to HP lost')
       + (e.cond ? ` · when: ${e.cond}` : '') + (e.dur ? ` · ${e.dur}s` : '');
   }
-  const per = e.perEnemy != null ? ' per enemy' : e.perMana != null ? ` (${+(e.perMana * 100).toFixed(3)}% per Mana Recovery/Sec × ${mana})` : '', ally = e.who === 'team' ? ' (all allies)' : '';
+  const per = e.perEnemy != null ? ' per enemy' : e.perMana != null ? ` (${+(e.perMana * 100).toFixed(3)}% per Mana Recovery/Sec × ${mana})` : '', ally = allyTxt(e);
   const t = { atk: () => `${p(v)} ATK${per}`, atkFlat: () => `+${full(v)} ATK`, cdmg: () => `${p(v)} Crit DMG${per}`, pen: () => `+${Math.round(v * 1000)} DEF penetration`,
     amp: () => `${p(v)} DMG dealt`, boss: () => `${p(v)} DMG to bosses`, nonHero: () => `${p(v)} DMG to non-hero enemies`, race: () => `${p(v)} DMG to ${RACEN[e.race] || e.race} (only with that target race)`,
     weak: () => `target takes ${p(v)} DMG`, pweak: () => `target takes ${p(v)} P.DMG`, mweak: () => `target takes ${p(v)} M.DMG`,
@@ -480,7 +484,7 @@ function modsCard(BP = 'mods', si = -1) {
   const usesManaPct = h.mods.some(m => JSON.stringify(m.fx).includes('"manaRatio"')), usesHpLost = h.mods.some(m => JSON.stringify(m.fx).includes('"hpLost"'));
   const stacksUsed = [...new Map(h.mods.flatMap(m => m.fx).flatMap(e => [e, ...(e.k === 'on' && e.gives || [])]).filter(e => e.perStack != null).map(e => [e.stack, e.cap])).entries()];  // a perk's switched-on effect too
   if (!MS.stk) MS.stk = {};
-  const statsUsed = (sup ? ['atk', 'pdef', 'mdef', 'hp'] : ['pdef', 'mdef', 'hp']).filter(k => sup ? h.mods.some(m => JSON.stringify(m.fx).includes(`"byStat":"${k}"`)) : true).filter(k => h.skills.some(s => s.ops.some(o => o.stat === k || (o.stat === 'adef' && k !== 'hp'))) || h.mods.some(m => JSON.stringify(m.fx).includes(`"byStat":"${k}"`) && !JSON.stringify(m.fx).includes('"who":"other"')));
+  const statsUsed = (sup ? ['atk', 'pdef', 'mdef', 'hp', 'cdmg'] : ['pdef', 'mdef', 'hp']).filter(k => sup ? h.mods.some(m => JSON.stringify(m.fx).includes(`"byStat":"${k}"`)) : true).filter(k => h.skills.some(s => s.ops.some(o => o.stat === k || (o.stat === 'adef' && k !== 'hp'))) || h.mods.some(m => JSON.stringify(m.fx).includes(`"byStat":"${k}"`) && !JSON.stringify(m.fx).includes('"who":"other"')));
   MS.k = MS.k || {}; MS.c = MS.c || {}; MS.t1 = MS.t1 || []; MS.t2 = MS.t2 || [];
   const s = h.skills.find(x => x.slot === +S.pick.slot), part = s && s.ops[Math.min(+S.pick.op || 0, s.ops.length - 1)];
   const hits = e => !sup && part && ['sp', 'ign', 'on'].includes(e.k) && e.skill === part.skill && e.part === part.op;
@@ -537,11 +541,11 @@ function modsCard(BP = 'mods', si = -1) {
     + (swr.length ? `<h3>Soul weapon</h3><p class="note" style="margin:0 0 6px">On while the soul weapon is active (its duration is on each effect). Advancements need the cast on too.</p>` + swr.map(x => row(x.m.stk ? numSel(x.i, cnt(x), v => v ? `On ×${v}` : 'Off') : numSel(x.i, [0, 1], v => v ? 'On' : 'Off'), x.m)).join('') : '')
     + (pas.length ? `<h3>Passives, marks and stacks</h3><p class="note" style="margin:0 0 6px">Set how many are active: 0 is off, 1 is on, higher is stacks.</p>` + pas.map(x => row(x.m.with ? `<span class="note" style="min-width:52px">With ${esc((M.find(y => y.m.src === x.m.with) || { m: { label: x.m.with } }).m.label.split(':')[0])}</span>` : numSel(x.i, cnt(x), v => v), x.m)).join('') : '')
     + flds(f(BP + '.enemies', 'Enemies (for per-enemy effects)'), ...(usesMana ? [f(BP + '.mana', 'Mana Recovery/Sec')] : []),
-        ...statsUsed.map(k => f(BP + '.' + k, { atk: KR.SUP_ATK[h.name] ? 'ATK in battle (0 = Support buffs tab)' : 'ATK in battle (stat page)', pdef: 'P.DEF (stat page)', mdef: 'M.DEF (stat page)', hp: 'Max HP (stat page)' }[k])),
+        ...statsUsed.map(k => f(BP + '.' + k, { atk: KR.SUP_ATK[h.name] ? 'ATK in battle (0 = Support buffs tab)' : 'ATK in battle (stat page)', pdef: 'P.DEF (stat page)', mdef: 'M.DEF (stat page)', hp: 'Max HP (stat page)', cdmg: 'Crit DMG (stat page; 550 = 550%)' }[k])),
         ...(usesManaPct ? [f(BP + '.manaOrbs', 'Mana orbs held (0–6)')] : []), ...(usesHpLost ? [f(BP + '.hpLost', 'HP lost, %')] : []),
         ...stacksUsed.map(([nm, cap]) => f(BP + '.stk.' + nm, `${nm} stacks` + (cap ? ` (0–${cap})` : ''))))
     + (usesManaPct || usesHpLost ? `<p class="note">${usesManaPct ? 'Mana orbs: how many of the 6 orbs are full while the hit lands. ' : ''}${usesHpLost ? 'HP lost: 0 at full HP, 90 at 10% HP. ' : ''}Left at 0, these add nothing.</p>` : '')
-    + (statsUsed.length ? `<p class="note">Some of ${esc(h.name)}’s effects or hits are worth a share of P.DEF, M.DEF or Max HP. Type those from the hero’s stat page; left at 0 they add nothing.</p>` : '')
+    + (statsUsed.length ? `<p class="note">Some of ${esc(h.name)}’s effects or hits are worth a share of ${statsUsed.includes('cdmg') ? 'Crit DMG' : 'P.DEF, M.DEF or Max HP'}. Type those from the hero’s stat page; left at 0 they add nothing.</p>` : '')
     + (usesMana ? `<p class="note">${esc(h.name)}’s ATK grows with Mana Recovery/Sec (0.165% ATK per point, “+1% per 6”). Type the Mana Recovery/Sec from the hero’s stat page in battle: S4 sets it to 120, and the UW, UT4 and gear add to it.</p>` : ''));
 }
 let fineOpen = false;
@@ -689,7 +693,10 @@ function runeOut() {
 function buildDamage() {
   const g = (pfx, rows) => rows.map(([k, l, kind]) => f(pfx + '.' + k, l, kind));
   const T = KR.TEAM_COLS, cols = teamCols(), team = `<div class="scroll"><table class="team"><thead><tr><th></th>${cols.map(i => `<th>${T[i]}</th>`).join('')}<th>Total</th></tr>${HD ? `<tr><th class="note" style="font-weight:400">Hero</th>${cols.map(i => `<th>${i >= 1 && i <= 7 ? supSel(i - 1) : ''}</th>`).join('')}<th></th></tr>` : ''}</thead><tbody>${KR.TEAM_ROWS.map(([k, l, kind]) => `<tr><td>${l}</td>${cols.map(i => `<td>${f(`team.${k}.${i}`, '', kind).replace(/<label class="fld">|<\/label>/g, '')}<div class="note supadd" id="sa-${k}-${i}"></div></td>`).join('')}<td class="num ttot" id="tt-${k}"></td></tr>`).join('')}</tbody></table></div>`
-    + `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px"><button data-allies>${cols.includes(4) ? 'Hide allies 4–7' : 'Show allies 4–7 (8-hero World Boss team)'}</button><button data-example>Load Rezin’s sheet example</button></div><ul class="note flags" id="teamWarn"></ul>`;
+    + `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px"><button data-allies>${cols.includes(4) ? 'Hide allies 4–7' : 'Show allies 4–7 (8-hero World Boss team)'}</button><button data-example>Load Rezin’s sheet example</button></div><ul class="note flags" id="teamWarn"></ul>`
+    + `<h3>Buffs that reach one ally</h3>` + flds(sel('top.p', 'Your hero has the highest P.ATK', [1, 0], v => v ? 'Yes' : 'No'),
+        sel('top.m', 'Your hero has the highest M.ATK', [1, 0], v => v ? 'Yes' : 'No'), sel('top.low', 'Your hero has the lowest HP', [0, 1], v => v ? 'Yes' : 'No'))
+    + `<p class="note">Some support skills pick one ally: Mediana S3 and soul weapon, May, Veronica's and Estelle's soul weapons, Valance and Aselica S2 the highest P.ATK; Priscilla and Lavril S2 the highest M.ATK; Rephy and Laias the lowest HP. Their effects count for your hero only when it is that ally. In an 8-hero World Boss team only one damage dealer gets them. A buff marked "never the caster" doesn't count on the caster's own board.</p>`;
   $('#dmgIn').innerHTML =
     card('Skill', pickCard() + `<h3>This hit</h3>` + flds(opt('hit.type', 'Hit type', [['skill', 'Skill'], ['aa', 'Normal attack'], ['dot', 'DoT tick']]), yn('hit.crit', 'Crits'), yn('hit.critAvg', 'Average by crit chance'), yn('hit.ignoresDef', 'Ignores DEF'), f('hit.stacks', 'Copies (× the whole hit)'))
       + (S.hit.type !== 'aa' && S.aa.some(v => +v) ? `<p class="note">${S.aa.filter(v => +v).length} normal attack buff(s) set. They count on normal attacks here and in the TM tab; set Hit type to Normal attack to change them.</p>` : '')

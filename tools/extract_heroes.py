@@ -350,11 +350,15 @@ SKILL_STK = {('Talisha', 3): {'atk': 10},
              # Esker S2: ATK and Crit DMG "stacked up to max 10 times"; the DMG/DEF Pen part (10+ S4 stacks) also up to 10
              ('Esker', 2): {'atkFlat': 10, 'cdmg': 10, 'pen': 10},
              # May S1 [Take Anything!]: "All effects excluding Mana Recovery can be stacked up to max 8 times"
-             ('May', 1): {'atkFlat': 8, 'pen': 8}}
+             ('May', 1): {'atkFlat': 8, 'pen': 8},
+             # Annette S1: M.DMG taken +25% (state 380); used in [Overcharge] its extra hit (3410:3, off otherwise) adds
+             # "additionally ... 25%" (3410:4, state 9020, its own state): 2 = during Overcharge
+             ('Annette', 1): {'mweak': 2}}
 # A skill row that another row replaces: it doesn't count while that passive is on (May's S1 becomes skill 9014,
 # [Only the Best of the Best!!], after 20 uses; that skill has all of S1's effects plus its own).
 SKILL_UNLESS = {('May', 1): 9014}
-SKILL_LABEL = {('Morrah', 1): 'S1 Flame stacks on the target: M.DMG taken +0.5% each (S1, its auto attacks and S4 add them)'}
+SKILL_LABEL = {('Morrah', 1): 'S1 Flame stacks on the target: M.DMG taken +0.5% each (S1, its auto attacks and S4 add them)',
+               ('Annette', 1): 'S1 debuff: 1 = normal, 2 = used during [Overcharge] (a second M.DMG taken +25%)'}
 _V = [0.02, 0.024, 0.029, 0.035, 0.042, 0.05]
 STACKS = {
     'Laudia': {5840: {'stk': {'pen': 10}, 'by': [{'src': 'uw', 'set': [14, 15, 16, 17, 18, 20]}]}},
@@ -368,7 +372,12 @@ STACKS = {
               't3s4l': {'per': {'nonHero': ('T3 S4 light', 8)}}, 't5d': {'per': {'cdmg': ('T5 dark', 10)}}},
     'Aisha': {2634: {'stk': {'defDown': 10}}, 2648: {'stk': {'cdmg': 10}}},
     'Theo': {4014: {'stk': {'cdmg': 30}}, 't5d': {'per': {'nonHero': ('T5 dark', 20)}}},
-    'Lavril': {5434: {'stk': {'mweak': 10}, 'by': [{'src': 'ut3', 'add': 2}]}},
+    'Lavril': {5434: {'stk': {'mweak': 10}, 'by': [{'src': 'ut3', 'add': 2}]},
+               # 2026-12-17, caps from StateTable MaxStack: T5 dark +3% ATK per stack (state 60005451, 20). Soul Mischief
+               # (Lavril_SoulWeapon_Debuff, 3): the cast (93005400:3) and each later skill (93005411:2) add to one state, so
+               # one copy counts, x3; Advancement 2 sets both to 12%, and its setter for the dropped copy goes too.
+               't5d': {'per': {'atk': ('T5 dark', 20)}}, 'sw': {'stk': {'mweak': 3}, 'one': ['mweak']},
+               'sw2': {'_drop_at': ['93005400:']}},
     'Seria': {5540: {'stk': {'cdmg': 15, 'nonHero': 15}}, 5545: {'stk': {'cdmg': 15, 'nonHero': 15}}, 't3s3d': {'per': {'sp': ('T3 S3 dark', 10)}}},
     'Erze': {5640: {'stk': {'atkFlat': 25, 'nonHero': 25}, 'label': 'S4 [Life Drinker] per kill'},
              # UW: each Skill hit +0.5% ATK for 30 sec (skill 5649, switched on by the UW), up to {0} stacks: 80..200 by star
@@ -475,6 +484,12 @@ STACKS = {
               't3s4l': {'per': {'mweak': ('Void', 40)}},  # M.DMG taken +2% per [Void] stack (20, 40 with UT3)
               8144: {'vs': {'atk': [.2, .24, .29, .35, .42, .5]}, 'vsFrom': 'ut4'}},  # [Void Frenzy] ATK, switched on by UT4
     'Rehartna': {4840: {'stk': {'boss': 3, 'cdmg': 3}, 'by': [{'src': 'ut4', 'set': 6}], 'vs': {'boss': [.03, .036, .043, .052, .062, .075]}, 'vsFrom': 'ut4'}},
+    # 2026-12-17 support audit, caps from StateTable MaxStack (the state names are the op's own):
+    'Mediana': {'t5d': {'per': {'atk': ('T5 dark', 20)}}},  # +2% ATK per stack to all allies, state 60004151, 20 (40%)
+    'Sonia': {'t5d': {'per': {'mweak': ('T5 dark', 30)}}},  # M.DMG taken +0.5% per stack, state 6340, 30 (15%)
+    # Judgment of Ignisius: M.DMG taken +2% (3% with Advancement 2) and, with Advancement 1, M.DEF -2% per stack, 20;
+    # the cast's ATK +30% for all allies counts once
+    'Aselica': {'sw': {'stk': {'mweak': 20, 'defDown': 20}}},
 }
 
 # T2 perks that stack: kind -> (counter, cap). Concentration: Crit DMG +4% every 5 s, 25 stacks.

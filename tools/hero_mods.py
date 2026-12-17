@@ -66,6 +66,7 @@ WHO_FROM_TEXT = {
     (7520, 3): 'self',     # Dakaris S2: "increasing ATK by 387 + ..." (his own heal-over-time target is himself)
     (1820, 1): 'self',     # Reina S2: "increases ATK by 171 + ... for 20 sec"
 }
+ONE_ALLY = {17: ('p', 0), 19: ('p', 1), 20: ('m', 0), 22: ('m', 1), 8: ('low', 0), 10: ('low', 1)}  # target type -> (who, not the caster)
 DMG_OPS = {'GetPhysicalDamageR', 'GetMagicalDamageR', 'GetDamageR', 'GetStateDamageR', 'GetPhysicalDotR', 'GetMagicalDotR'}
 
 
@@ -111,6 +112,10 @@ class Mods:
         if m:
             stat = {'PhysicalAttack': 'atk', 'MagicalAttack': 'atk', 'PhysicalDefense': 'pdef', 'MagicalDefense': 'mdef', 'MaxHp2': 'hp'}[m.group(1)]
             return ('byStat', (stat, int(m.group(2)) / (10000 if m.group(1) == 'MaxHp2' else 1000)))
+        # A share of the caster's own Crit DMG: Lavril S2 $ByMagicalCriticalPower(150) = "+15% of Lavril's Crit DMG"
+        # (the only one in the tables, 2026-12-17). Read with the support's Crit DMG typed on its card.
+        m = re.match(r'\$By(?:Physical|Magical)CriticalPower\((-?\d+)\)$', str(v))
+        if m: return ('byStat', ('cdmg', int(m.group(1)) / 1000))
         return None
 
     # Op types that never read a ModSkillPowerR aimed at them. The game reads skill power only in damage and heal
@@ -197,6 +202,7 @@ class Mods:
                     e = {'k': BUFF[t], 'who': who, 'stack': v[1][0], 'perStack': v[1][1] / 1000, **({'cap': 5} if v[1][0] in ('Sweet Blood', 'Soul') else {})}
                 elif isinstance(v, tuple) and v[0] == 'byStat':
                     if t == 'ModPower': e = {'k': 'atkFlat', 'who': who, 'byStat': v[1][0], 'r': v[1][1]}  # flat ATK = share × own stat
+                    elif t == 'ModCriticalPower' and v[1][0] == 'cdmg': e = {'k': 'cdmg', 'who': who, 'byStat': 'cdmg', 'r': v[1][1]}
                 elif v is not None: e = {'k': BUFF[t], 'who': who, **({'v': v / scale} if not isinstance(v, tuple) else {v[0]: v[1] / scale})}
                 vf = o.get('ValueFactor') or []
                 if e and len(vf) > 1 and vf[1] and 'v' in e: e['vf'] = [vf[0], vf[1] / scale]  # grows with skill level, like damage parts
@@ -238,6 +244,14 @@ class Mods:
                 self.unmapped[t] = self.unmapped.get(t, 0) + 1
                 continue
             if skill in OTHER_ALLY and e.get('who') == 'team': e['who'] = 'other'
+            # A team buff on the skill's own target, where the skill picks one ally (SkillTargetType, NShared): 17/19
+            # MaxPhysicalPowerAlly/Friend, 20/22 MaxMagicalPowerAlly/Friend, 8/10 MinHpAlly/Friend. 'Friend' leaves the
+            # caster out. It reaches the damage dealer only if that hero is the one picked (the Damage tab says so).
+            # Checked 2026-12-17 on every 'team' effect: Mediana S3/SW, May 9015/SW, Priscilla S2, Lavril, Veronica SW...
+            # An op with a radius around the target (TargetType 0) is an area: not tagged.
+            if e.get('who') == 'team' and o.get('TargetType') in (1, 3) and who_skill in ONE_ALLY:
+                e['one'], ex = ONE_ALLY[who_skill]
+                if ex: e['ex'] = 1
             if o['ConditionType']: e['cond'] = COND.get(o['ConditionType'], f'condition {o["ConditionType"]}')
             if o['ConditionType'] == 19:  # only against a race, as on damage parts: 'Dragon', '!Hero' (the engine checks it)
                 e['race'] = ('!' if o.get('ConditionReverseCheck') else '') + '|'.join(str(self.sv(x)) for x in (o.get('ConditionValue') or []))
