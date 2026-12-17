@@ -59,6 +59,9 @@
       defFlat: 0, boss: '', kind: '' },  // defFlat: the flat part of the target's DEF; boss/kind: set by a Bosses-tab Use (P or M)
     // Velkazar: breaks so far, 'during a break' (8 s), and where DMG taken starts (0: game files, 1: faber's post)
     velk: { breaks: 0, brk: 0, start: 0 },
+    // Maya's Seves: snap 1 = summoned while Maya has the buffs set here (his base = her battle ATK), 0 = summoned with none
+    // of her battle buffs on (his base = her ATK before battle)
+    seves: { snap: 1 },
     atk: { base: 24688, uw: 140520, sw: 190422, wRune: .75, a1Line: .32, a1Ench: .04, a1Rune: .11, a2Line: .32, a2Ench: .04, a2Rune: .11,
       ut1: .14, ut2: .14, ut3: .14, ut4: .14, accAtk: 46659, accLine: .32, accEnch: .08, orbLine: .32, orbEnch: .04 },
     crit: { base: .3, wRune: 0, a1Line: 0, a1Ench: .04, a1Rune: 0, a2Line: 0, a2Ench: .04, a2Rune: 0,
@@ -358,7 +361,7 @@
     return out;
   }
   function modTotals(D, pick, sel, ctx = {}) {
-    const T = { atk: 0, atkFlat: 0, cdmg: 0, pen: 0, amp: 0, boss: 0, nonHero: 0, race: 0, weak: 0, shred: 0, flatShred: 0, sp: 0, ign: false, lines: [], partOn: false, t2: [] };
+    const T = { atk: 0, atkFlat: 0, cdmg: 0, pen: 0, amp: 0, boss: 0, nonHero: 0, race: 0, weak: 0, shred: 0, flatShred: 0, sp: 0, ign: false, lines: [], partOn: false, t2: [], satk: 0, sm: false };
     // ctx.support: a support hero's board (sel) counted on the damage dealer's hit (pick): only its team buffs and its
     // debuffs on the enemy, with magic/physical from the damage dealer's part.
     const dd = D && D.heroes.find(x => x.name === pick.hero), s = dd && dd.skills.find(x => x.slot === +pick.slot);
@@ -366,6 +369,9 @@
     if (!h || !s || !sel || sel.hero !== h.name) return T;
     const part = s.ops[Math.min(+pick.op || 0, s.ops.length - 1)], magic = part.kind === 'magic' || (part.kind === 'state' && dd.dmg === 'magic'), enemies = Math.max(1, +sel.enemies || 1);
     const isPart = e => e.part === part.op || (part.same || []).includes(e.part);  // same = identical copies merged into this part
+    // A summon's hit (Seves, part.sm): his ATK % is his own ('satk'); DMG vs a race is a damage modifier on Maya, not a stat,
+    // so it isn't in the stats he copies (his own, who: 'summon', counts).
+    T.sm = !!part.sm && !ctx.support;
     const scaled = (v, vf) => scaleMod(D, ctx.support ? { ...pick, hero: h.name } : pick, v, vf);  // a support: its own star table, at your hero's level and stars
     const mana = Math.max(0, sel.mana == null || sel.mana === '' ? 120 : +sel.mana || 0);  // Mana Recovery/Sec, for $ByTargetMpOnTime
     const stat = k => Math.max(0, k === 'atk' ? +ctx.atk || 0 : +sel[k] || 0);
@@ -385,8 +391,10 @@
       if (ctx.support && e.k !== 'on' && !(e.who === 'team' || (!e.who && TEAM_DEBUFF.has(e.k)))) return;  // a support: team buffs and enemy debuffs only
       if (e.race && e.k !== 'race' && !raceOK(e, ctx.race)) return;
       if (e.onPart && !(e.skill === part.skill && isPart(e))) return;  // one damage part only (Rodina S1 book IV: Crit DMG +50%)  // only against one race (Yanne SW: +60% vs Dragons; 'Hero' = PvP)
+      if (T.sm && (e.k === 'nonHero' || e.k === 'race') && e.who !== 'summon') return;
       const v = (val(e, star) + (addAt.get(e.at + '|' + e.k) || 0)) * n * boost(e);
       switch (e.k) {
+        case 'satk': if (T.sm) T.satk += v; break;
         case 'atk': T.atk += v; break; case 'atkFlat': T.atkFlat += v; break; case 'cdmg': T.cdmg += v; break;
         case 'pen': T.pen += v * 1000; break; case 'amp': T.amp += v; break;
         case 'boss': T.boss += v; break; case 'nonHero': T.nonHero += v; break;
@@ -537,11 +545,17 @@
     // Battle ATK: base × max(1 + Σ%, 0) + Σflat, with the < −50% softening
     const atkOf = (petAtk, pct, flat) => fl(petAtk * Math.max(1 + soften(pct), 0)) + flat;
     r.totalAtk = atkOf(r.petAtk, r.atkBuffPct, r.flatBuff);
+    // Seves (SPRK SpawnCreature.SprkInheritSummonerStats): his base stats are Maya's final stats when S2 summons him, so his
+    // ATK = that copy x (1 + his own ATK %). Her Crit DMG, pen and the enemy's debuffs carry over as they are.
+    const SV = S.seves || {};
+    r.seves = M && M.sm ? { snap: +SV.snap !== 0, pct: M.satk } : null;
+    if (r.seves) { r.seves.base = r.seves.snap ? r.totalAtk : fl(r.petAtk); r.seves.atk = fl(r.seves.base * Math.max(1 + soften(M.satk), 0)); }
+    r.atkUsed = r.seves ? r.seves.atk : r.totalAtk;
     r.hitBase = base;
-    const h = hitDamage({ ...base, atk: r.totalAtk, cdmg: r.cdmg });
+    const h = hitDamage({ ...base, atk: r.atkUsed, cdmg: r.cdmg });
     Object.assign(r, { steps: h.steps, totalDmg: h.total, raw: h.raw, netDef: h.defPct, finalDef: h.tgtDef, penTotal: h.penPts, pen: h.pen,
       effDef: h.effDef, K: h.K, defMult: h.defMult, reduc: 1 - h.defMult, afterDef: h.total, dmgMult: base.dmg });
-    r.noCrit = hitDamage({ ...base, atk: r.totalAtk, cdmg: r.cdmg, crit: false }).total;
+    r.noCrit = hitDamage({ ...base, atk: r.atkUsed, cdmg: r.cdmg, crit: false }).total;
     // Crit chance from the sheet's Crit (without runes) + rune Crit, against the target's Crit Resistance. With "Average by crit
     // chance" the result is chance × crit + (1 − chance) × non-crit; otherwise Crits Yes/No decides, as before.
     r.critPts = (+H.critStat || 0) * 1000 + r.runes.crit + (ART ? ART.crit : 0); r.critChance = critChance(r.critPts, (+G.critRes || 0) * 1000);

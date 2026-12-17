@@ -321,13 +321,13 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
 <div class="toast" id="toast" role="status"></div>
 
 <!-- ?v= makes browsers fetch new scripts after an update (GitHub Pages caches them 10 min): change it whenever a .js file changes -->
-<script src="heroes.js?v=2026-12-17b"></script>
-<script src="icons/index.js?v=2026-12-17b"></script>
-<script src="bosses.js?v=2026-12-17b"></script>
-<script src="runes.js?v=2026-12-17b"></script>
-<script src="pets.js?v=2026-12-17b"></script>
-<script src="engine.js?v=2026-12-17b"></script>
-<script src="ocr/read.js?v=2026-12-17b"></script>
+<script src="heroes.js?v=2026-12-17c"></script>
+<script src="icons/index.js?v=2026-12-17c"></script>
+<script src="bosses.js?v=2026-12-17c"></script>
+<script src="runes.js?v=2026-12-17c"></script>
+<script src="pets.js?v=2026-12-17c"></script>
+<script src="engine.js?v=2026-12-17c"></script>
+<script src="ocr/read.js?v=2026-12-17c"></script>
 <script>
 {
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -418,7 +418,8 @@ function pickCard() {
     o.fromText && 'Numbers taken from the newer SPRK skill text (the published tables are older).', o.textSays && `The SPRK skill text gives ${esc(o.textSays)}; the table value is used. Check in game.`,
     o.variant && 'This part is a doubled or tripled version of the main hit (a chance or a mode in the skill text).',
     o.stat && `This part is worth ${+(o.sr * 100).toFixed(1)}% of the hero’s ${STATN[o.stat]}: type ${o.stat === 'adef' ? 'P.DEF and M.DEF' : STATN[o.stat]} in the field${o.stat === 'adef' ? 's' : ''} on the Hero modifiers card. Left at 0, this part adds nothing from it.`,
-    o.perk && `This hit comes from the ${o.perk} perk: count it only if you take that perk.`,
+    o.sm && `Seves's hit (${esc(o.perk)}). He fights with a copy of Maya's stats taken when S2 summons him, her buffs included; his own ATK buffs (T5 dark, SW, UT2, S2 book IV, ticked under Hero modifiers) multiply that copy. Crit DMG, pen and the enemy's debuffs are hers too. Maya's skill-power perks and gear don't reach his skills, and her DMG vs non-heroes isn't copied.`,
+    o.perk && !o.sm && `This hit comes from the ${o.perk} perk: count it only if you take that perk.`,
     o.nc && 'This hit can’t crit, so Crits is off.',
     o.sidePart && 'This part is a side effect (summon, enhanced attack…) the skill text gives no formula for; the game table value is used.',
     s.hitsUnknown && !o.dot && 'The skill text gives no hit count: check Hits.'].filter(Boolean);
@@ -428,6 +429,7 @@ function pickCard() {
       opt('pick.op', 'Damage part', s.ops.map((o, i) => [String(i), part(o)])),
       f('pick.level', 'Hero level'), sel('pick.stars', 'Stars', [1, 2, 3, 4, 5], v => v + '★'),
       sel('pick.book', 'Skill book', [0, 1, 2, 3].filter(i => !i || s.books[i - 1] != null), v => ['None', 'II', 'III', 'IV'][v]), f('pick.hits', 'Hits'),
+      ...(o.sm ? [sel('seves.snap', 'When S2 summoned Seves', [1, 0], v => v ? 'Maya had the buffs set here' : 'Maya had no battle buffs on')] : []),
       ...(o.ps ? [f('pick.stacks', 'Target stacks at the first hit'), opt('pick.grow', 'Each hit adds a stack', [['', `Auto (${KR.stackInfo(s, o, {}).growDefault ? 'yes' : 'no'})`], ['1', 'Yes'], ['0', 'No']])] : []))
     + `</div></div>` + (flags.length ? `<ul class="note flags">${flags.map(x => `<li>${x}</li>`).join('')}</ul>` : '') + grid + `<div class="out" id="pickOut"></div>
      <details style="margin-top:8px"><summary class="lbl">Skill text</summary><p class="note">${esc(s.desc)}</p></details>`;
@@ -466,6 +468,7 @@ const fxText = (e, star, mult = 1) => {
     ign: () => `${where(e)} ignores DEF`,
     on: () => e.gives ? e.gives.map(g => fxText(g, star)).join(', ') : `switches on ${where(e)}`,
     extraHit: () => 'adds its own hit (not counted in this hit)',
+    satk: () => `Seves ${p(v)} ATK (his own: multiplies the copy of Maya's stats; counted on Seves's hits)`,
     disable: () => `turns off the row marked (skill ${e.skill}): its effects stop counting` }[e.k];
   const race = !e.race || e.k === 'race' ? '' : RACEN[e.race] ? ` · only vs ${RACEN[e.race]}` : e.race[0] === '!' ? ` · not vs ${RACEN[e.race.slice(1)] || e.race.slice(1)}` : ` · only vs ${e.race}`, base = e.base ? ` · adds to that effect (counts where it counts, ×its stacks)` : '';
   const one = e.onPart && e.k !== 'sp' ? ` · on ${where(e)} only` : '';
@@ -491,7 +494,7 @@ function modsCard(BP = 'mods', si = -1) {
   const statsUsed = (sup ? ['atk', 'pdef', 'mdef', 'hp', 'cdmg'] : ['pdef', 'mdef', 'hp']).filter(k => sup ? h.mods.some(m => JSON.stringify(m.fx).includes(`"byStat":"${k}"`)) : true).filter(k => h.skills.some(s => s.ops.some(o => o.stat === k || (o.stat === 'adef' && k !== 'hp'))) || h.mods.some(m => JSON.stringify(m.fx).includes(`"byStat":"${k}"`) && !JSON.stringify(m.fx).includes('"who":"other"')));
   MS.k = MS.k || {}; MS.c = MS.c || {}; MS.t1 = MS.t1 || []; MS.t2 = MS.t2 || [];
   const s = h.skills.find(x => x.slot === +S.pick.slot), part = s && s.ops[Math.min(+S.pick.op || 0, s.ops.length - 1)];
-  const hits = e => !sup && part && ['sp', 'ign', 'on'].includes(e.k) && e.skill === part.skill && e.part === part.op;
+  const hits = e => !sup && part && ((['sp', 'ign', 'on'].includes(e.k) && e.skill === part.skill && e.part === part.op) || (e.k === 'satk' && !!part.sm));
   const other = e => ['sp', 'ign'].includes(e.k) || (e.k === 'on' && !e.gives);
   const starOf = (e, star) => { if (!e.vsFrom) return star; const gi = h.mods.findIndex(x => x.src === e.vsFrom), g = +(MS.n[gi] || 0); return g ? g - 1 : star; };  // Reina S4 by her UT4
   const BA = KR.modTotals(HD, S.pick, MS, sup ? { support: h.name } : {}).boostAt || {}, mult = e => !['sp', 'on', 'ign', 'extraHit', 'disable'].includes(e.k) && BA[e.at] ? 1 + BA[e.at] : 1;
@@ -567,7 +570,7 @@ function applyPick() {
 /* Stacking parts: one row per hit with the target's stacks then, its % of ATK and its share of the result.
    Damage is linear in (ATK × ratio + flat) for one hit setup, so each hit's damage is the total split by that. */
 function stackTable(q) {
-  const per = q.perHit.flat, w = q.byHit.map(r => R.totalAtk * r + per), tw = w.reduce((a, b) => a + b, 0);
+  const per = q.perHit.flat, w = q.byHit.map(r => (R.atkUsed || R.totalAtk) * r + per), tw = w.reduce((a, b) => a + b, 0);
   const rows = q.byHit.map((r, k) => `<tr><td>${k + 1}</td><td>${q.stack.start + (q.stack.grow ? k : 0)}</td><td class="num">${+(r * 100).toFixed(1)}%</td><td class="num">${tw > 0 ? fmt(R.totalDmg * w[k] / tw) : '—'}</td></tr>`).join('');
   return `<details class="stacks" style="grid-column:1/-1" ${stackOpen ? 'open' : ''}><summary class="lbl">Each hit by stacks (${q.hits} hits${q.stack.grow ? `, ${q.stack.start} → ${q.stack.start + q.hits - 1} stacks` : `, ${q.stack.start} stacks`})</summary>
     <div class="scroll" style="max-height:320px"><table><thead><tr><th>Hit</th><th>Stacks</th><th>% ATK</th><th>Damage</th></tr></thead><tbody>${rows}</tbody></table></div></details>`;
@@ -762,7 +765,7 @@ function render() {
   const q = HD && KR.heroSkill(HD, S.pick, S.mods), po = $('#pickOut'), mo = $('#modOut'), HM = R.mods;
   if (mo) mo.innerHTML = HM && HM.lines.length ? `<p class="note" style="grid-column:1/-1;margin:0">Counted: ${esc(HM.lines.map(l => l.replace(/ \(skill \d+\)/, '')).join(', '))}</p>` + outs([['ATK', '+' + pc(HM.atk, 1)], ...(HM.atkFlat ? [['Flat ATK', '+' + full(HM.atkFlat)]] : []), ['Crit DMG', '+' + pc(HM.cdmg, 1)], ['Skill power, this part', '+' + pc(HM.sp, 1)],
     ['DMG dealt', '+' + pc(HM.amp, 1)], ['Target DEF', '−' + pc(HM.shred, 1)], ...(HM.flatShred ? [['Target DEF, flat', '−' + full(HM.flatShred)]] : []), ['Target takes', '+' + pc(HM.weak, 1)], ['Pen', '+' + Math.round(HM.pen)], ['Ignores DEF', HM.ign ? 'Yes' : 'No']]) : 'Nothing ticked yet.';
-  if (po && q) po.innerHTML = outs([[q.byHit ? 'First hit' : 'Per hit', `${+(q.perHit.ratio * 100).toFixed(1)}% + ${full(q.perHit.flat)}`], ['× ' + q.hits + (q.hits > 1 ? ' hits' : ' hit'), `${+(q.ratio * 100).toFixed(1)}% + ${full(q.flat)}`, 1], ['Book skill power', '+' + pc(q.books, 0)]])
+  if (po && q) po.innerHTML = outs([...(R.seves ? [['Seves ATK', `${full(R.seves.base)} (Maya${R.seves.snap ? '' : ', before battle'}) × ${+(1 + R.seves.pct).toFixed(2)} = ${full(R.seves.atk)}`, 1]] : []), [q.byHit ? 'First hit' : 'Per hit', `${+(q.perHit.ratio * 100).toFixed(1)}% + ${full(q.perHit.flat)}`], ['× ' + q.hits + (q.hits > 1 ? ' hits' : ' hit'), `${+(q.ratio * 100).toFixed(1)}% + ${full(q.flat)}`, 1], ['Book skill power', '+' + pc(q.books, 0)]])
     + (q.byHit ? stackTable(q) : '');
   const ws = q && HD ? wholeSkill(q) : null;
   $('#wsName').textContent = ws ? `${q.hero.name} ${SN(q.skill)}: whole skill (${ws.n} of ${ws.rows.length} part${ws.rows.length > 1 ? 's' : ''})` : '';
@@ -778,8 +781,8 @@ function render() {
   $('#rTotal').textContent = fmt(R.totalDmg); $('#rTotal').title = full(R.totalDmg);
   $('#rAfter').textContent = S.hit.crit ? fmt(R.noCrit) : '';
   $('#rAfterL').textContent = S.hit.crit ? 'without a crit:' : 'not a crit';
-  $('#rKv').innerHTML = [['Total ATK', fmt(R.totalAtk)], ['%CDMG', pc(R.cdmg)], ['Crit chance', pc(R.critChance, 1)], ['AMP', pc(R.amp)], ['Damage kept after DEF', pc(R.defMult, 1)]].map(([l, v]) => `<div class="lbl">${l}<b style="color:var(--ink)">${v}</b></div>`).join('');
-  const top = Math.log10(Math.max(R.totalDmg, 10)), rows = [['Total ATK', '', R.totalAtk], ...R.steps].map(([l, m, v]) => [l + (m ? ' ' + m : ''), m, v]);
+  $('#rKv').innerHTML = [[R.seves ? 'Seves ATK' : 'Total ATK', fmt(R.atkUsed || R.totalAtk)], ['%CDMG', pc(R.cdmg)], ['Crit chance', pc(R.critChance, 1)], ['AMP', pc(R.amp)], ['Damage kept after DEF', pc(R.defMult, 1)]].map(([l, v]) => `<div class="lbl">${l}<b style="color:var(--ink)">${v}</b></div>`).join('');
+  const top = Math.log10(Math.max(R.totalDmg, 10)), rows = [[R.seves ? 'Seves ATK' : 'Total ATK', '', R.atkUsed || R.totalAtk], ...R.steps].map(([l, m, v]) => [l + (m ? ' ' + m : ''), m, v]);
   $('#ladder').innerHTML = rows.map(([l, m, v]) => `<div class="lad"><span>${l}</span><span title="${full(v)}">${fmt(v)}</span><div class="bar"><i style="width:${Math.max(2, Math.log10(Math.max(v, 1)) / top * 100).toFixed(1)}%"></i></div></div>`).join('');
   runeOut();
   const vo = $('#velkOut'); if (vo && R.velk) vo.innerHTML = outs([['DMG taken from DEF Power', '×' + +(1 - R.velk.red).toFixed(2), 1], ...(R.velk.brk ? [['Break: DEF', '20,000'], ['Break: DMG taken', '+100%']] : [])]);

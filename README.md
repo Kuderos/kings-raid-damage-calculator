@@ -266,6 +266,13 @@ Passives, UWs and UTs that stack (Laudia's [Blessing of Oasis], Lilia's UT3 Crit
 count on the Hero modifiers card, up to the cap from the skill text. A UW or UT that raises a cap (Laudia's UW, Yuria's
 UT4) raises it once its star is set.
 
+Maya's wolf **Seves** has his own skill slot: his auto attack, his two skills, the dash chain
+he does on Maya's S3 (1 + 9 hits of 110%) and his extra hit on a Bleeding target. In SPRK he
+fights with a copy of Maya's stats taken each time S2 summons him, her buffs included, and his
+own ATK buffs (T5 dark +100%, Soul Weapon +40%, UT2, S2 book IV) multiply that copy, so her
+buffs count twice. Pick whether Maya had the buffs you set when S2 summoned him. Maya's
+skill-power perks and gear don't reach his skills, and her DMG vs non-heroes isn't copied.
+
 ## Credits
 
 - Dunavin, for the original v1.3 calculator sheet.
