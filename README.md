@@ -51,9 +51,21 @@ Only its buffs on the team and its debuffs on the enemy count, not its self-buff
 fill that column, and anything typed in the column adds on top. Debuffs (Weakness,
 DEF down) and team pen go on the target, with magic or physical following your hit.
 Buffs that grow with skill level use your hero's level and stars. Buffs worth a share of
-the support's ATK (or P.DEF) use the ATK typed on its board, or else the Support buffs
-tab's total ATK for Annette, Mediana, May and Priscilla. Picked supports count as team buffs
-in the TM tab, so "count team buffs" off leaves them out.
+the support's ATK (or P.DEF, Crit DMG) use the stat typed on its board. ATK in battle can be
+typed, or worked out from its sheet ATK, Raider Growth and the %ATK and flat ATK buffs it has
+in battle. Picked supports count as team buffs in the TM tab, so "count team buffs" off
+leaves them out.
+
+Some support skills pick one ally: the highest P.ATK (Mediana S3 and soul weapon, May,
+Veronica's and Estelle's soul weapons, Valance, Aselica S2), the highest M.ATK (Priscilla,
+Lavril S2) or the lowest HP (Rephy, Laias). The skill table's target type says which. Under
+the Team buffs table you say whether your hero is that ally; in an 8-hero World Boss team
+only one damage dealer is. Class T2 team perks (Moral Rise, Amplified Gunpower, Eagle Eye)
+give their full value once and the smaller second value for every other wearer.
+
+The Support buffs tab (Rezin's Priscilla, Veronica, Annette, Lavril, Mediana and May cards)
+was removed on 2026-12-17: the ally cards read the same skills from the game's tables. The
+sheet's version of those cards stays in the engine for the legacy test.
 
 ## Artifacts
 
@@ -97,7 +109,7 @@ The **Raider Growth, class and guild** card holds the account-wide buffs, read f
 
 - **Content you are fighting**: decides which content-only "DMG dealt" bonus counts (as AMP). Picking a boss on the Bosses tab sets it (each World Boss on its own, Shakmeh, Dragon Raid, Technomagic Kingdom Raid, Guild Conquest, Field Raid; none for the others).
 - **Pets** (Lil' Raiders): removed. SPRK took the stats off pets (the user, 2026-12-17), so only Raider Growth adds stats before battle. The client tables still list pet options (PetOptionTable unchanged since 2025-12-01), so the removal is on SPRK's side and can't be seen in the client files. The legacy (v1.3 sheet) maths keeps the sheet's pet row.
-- **Raider Growth Buff** (team level; TeamLevelTable, TeamLevelBuffOptionTable): a node opens at many team levels (the same node can open several times, and each counts), and each node is reinforced with gold from a start value to a max. Enter the totals from the game's "Total Applied Buffs" popup. Fully reinforced at team level 200: ATK +12.5% (8 nodes) and +1,200 (6), DEF Penetration +95 and ATK Spd +95 (5 each), checked in game. Only unlocked, not reinforced: 2.7%, +280, 20 and 20. One "DMG dealt" node per content: 0.7% when unlocked, then 1.5%, 1.9% … 3.5% at enhance +6 (Guild Conquest 0.3% to 1.5%); pick the node's enhance level for the picked content (default +6). Its %ATK and flat ATK also count for the heroes on the Support buffs tab (each one's ATK before battle = sheet ATK × (1 + %) + flat); Priscilla's card has its own Raider Growth DEF fields (max +12.5% and +600). The Arena nodes (ATK and HP +8% in League of Victory, League of Honor, Guild War) are not counted. The sheet's own maths (legacy mode) leaves Raider Growth out.
+- **Raider Growth Buff** (team level; TeamLevelTable, TeamLevelBuffOptionTable): a node opens at many team levels (the same node can open several times, and each counts), and each node is reinforced with gold from a start value to a max. Enter the totals from the game's "Total Applied Buffs" popup. Fully reinforced at team level 200: ATK +12.5% (8 nodes) and +1,200 (6), DEF Penetration +95 and ATK Spd +95 (5 each), checked in game. Only unlocked, not reinforced: 2.7%, +280, 20 and 20. One "DMG dealt" node per content: 0.7% when unlocked, then 1.5%, 1.9% … 3.5% at enhance +6 (Guild Conquest 0.3% to 1.5%); pick the node's enhance level for the picked content (default +6). Its %ATK and flat ATK also count for a support's sheet ATK on its ally card (ATK before battle = sheet ATK × (1 + %) + flat); Raider Growth DEF (max +12.5% and +600) is not modelled: type a support's DEF from its stat page. The Arena nodes (ATK and HP +8% in League of Victory, League of Honor, Guild War) are not counted. The sheet's own maths (legacy mode) leaves Raider Growth out.
 - **Bonus tables** (PetBonusTable, TeamLevelBonusBuffOptionTable): gold, stamina, raid points, Technomagic Essence and other economy bonuses; nothing for battle.
 - **Where Raider Growth applies**: everywhere, unless a node's text names a content (the game: "The option effect will be applied instantly upon unlock"). Only the DMG dealt and Arena nodes are content-only. (The decoded client battle setup does not show where the team-level stats are added.)
 - **Guild buff** (GuildSkillTable, GuildSkillLevelTable; each skill goes to level 10): ATK +10% everywhere (ModPowerR 1% a level). Guild Raid only: ATK +20%, Crit DMG +20% (and DEF +20%, Max HP +10%). Guild Conquest only: ATK +10%, Crit DMG +20% (and DEF, Max HP +10%). So the %ATK field's max is 10%, 30% in Guild Raid and 20% in Guild Conquest; put the content Crit DMG in a team column. The table also lists Max HP and Crit DMG skills for all content, but neither has any levels in GuildSkillLevelTable (client and SPRK server), so they can't be learned.

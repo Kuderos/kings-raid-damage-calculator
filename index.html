@@ -144,7 +144,7 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
       <button id="saveB">Save build</button><button id="undo" disabled>Undo</button><button id="reset">Reset</button><button id="io">Import / export</button><button id="theme" title="Switch light / dark" aria-label="Switch light or dark theme">◐</button>
     </div>
   </div>
-  <nav id="tabs"><a href="#damage">Damage</a><a href="#buffs">Support buffs</a><a href="#tm">TM lines</a><a href="#bosses">Bosses</a><a href="#about">How damage works</a></nav>
+  <nav id="tabs"><a href="#damage">Damage</a><a href="#tm">TM lines</a><a href="#bosses">Bosses</a><a href="#about">How damage works</a></nav>
 </header>
 
 <main>
@@ -166,7 +166,6 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
   </div>
 </section>
 
-<section class="view" id="v-buffs"><div class="cols" id="buffIn"></div></section>
 
 <section class="view" id="v-tm">
   <div class="cols">
@@ -324,13 +323,13 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
 <div class="toast" id="toast" role="status"></div>
 
 <!-- ?v= makes browsers fetch new scripts after an update (GitHub Pages caches them 10 min): change it whenever a .js file changes -->
-<script src="heroes.js?v=2026-12-14w"></script>
-<script src="icons/index.js?v=2026-12-14w"></script>
-<script src="bosses.js?v=2026-12-14w"></script>
-<script src="runes.js?v=2026-12-14w"></script>
-<script src="pets.js?v=2026-12-14w"></script>
-<script src="engine.js?v=2026-12-14w"></script>
-<script src="ocr/read.js?v=2026-12-14w"></script>
+<script src="heroes.js?v=2026-12-14x"></script>
+<script src="icons/index.js?v=2026-12-14x"></script>
+<script src="bosses.js?v=2026-12-14x"></script>
+<script src="runes.js?v=2026-12-14x"></script>
+<script src="pets.js?v=2026-12-14x"></script>
+<script src="engine.js?v=2026-12-14x"></script>
+<script src="ocr/read.js?v=2026-12-14x"></script>
 <script>
 {
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -355,6 +354,13 @@ function raiderContent(b, cur) {
 function load(v) { const s = merge(KR.defaults(), v); if (v && v.hit && !('bookPower' in v.hit)) s.hit.bookPower = 0; s.tm.pieces = Math.max(1, Math.min(4, Math.round(+s.tm.pieces || 4)));
   if (v && v.mods) { s.mods.n = { ...(v.mods.n || {}) }; s.mods.g = { ...(v.mods.g || {}) }; s.mods.k = { ...(v.mods.k || {}) }; s.mods.c = { ...(v.mods.c || {}) }; s.mods.t1 = [...(v.mods.t1 || [])]; s.mods.t2 = [...(v.mods.t2 || [])]; s.mods.stk = { ...(v.mods.stk || {}) }; }
   if (v && Array.isArray(v.sup)) s.sup = s.sup.map((d, i) => v.sup[i] && v.sup[i].hero ? JSON.parse(JSON.stringify(v.sup[i])) : d);
+  // The Support buffs tab is gone (2026-12-17). A save whose Annette, Mediana or May card was filled in (not the example
+  // numbers it shipped with) hands its sheet ATK and ATK buffs to that hero's ally card, if the card has no ATK of its own.
+  // Priscilla's card also added half her DEF: her ally card takes ATK in battle typed instead.
+  const D0 = KR.defaults(), sm = a => (a || []).reduce((x, y) => x + (+y || 0), 0);
+  if (v) [['Annette', 'annette'], ['Mediana', 'mediana'], ['May', 'may']].forEach(([hero, k]) => { const o = v[k];
+    if (!o || !+o.sheetAtk || JSON.stringify(o) === JSON.stringify(D0[k])) return;
+    s.sup.forEach(x => { if (x.hero === hero && !+x.atk && !+x.sheetAtk) Object.assign(x, { sheetAtk: +o.sheetAtk, atkPct: sm(o.atk), atkFlat: sm(o.flat) }); }); });
   if (v && v.art) { if (v.art.own) s.art.own = { ...v.art.own }; if (Array.isArray(v.art.ally)) s.art.ally = s.art.ally.map((d, i) => v.art.ally[i] ? { ...v.art.ally[i] } : d); }
   // the "This hero (extra)" and "Artifacts" columns were replaced by the hero board and the Artifacts card (2026-12-13): typed values there are dropped
   KR.TEAM_ROWS.forEach(([k, , kind]) => [0, 8].forEach(i => { s.team[k][i] = kind === 'mult' ? 1 : 0; }));
@@ -541,7 +547,8 @@ function modsCard(BP = 'mods', si = -1) {
     + (swr.length ? `<h3>Soul weapon</h3><p class="note" style="margin:0 0 6px">On while the soul weapon is active (its duration is on each effect). Advancements need the cast on too.</p>` + swr.map(x => row(x.m.stk ? numSel(x.i, cnt(x), v => v ? `On ×${v}` : 'Off') : numSel(x.i, [0, 1], v => v ? 'On' : 'Off'), x.m)).join('') : '')
     + (pas.length ? `<h3>Passives, marks and stacks</h3><p class="note" style="margin:0 0 6px">Set how many are active: 0 is off, 1 is on, higher is stacks.</p>` + pas.map(x => row(x.m.with ? `<span class="note" style="min-width:52px">With ${esc((M.find(y => y.m.src === x.m.with) || { m: { label: x.m.with } }).m.label.split(':')[0])}</span>` : numSel(x.i, cnt(x), v => v), x.m)).join('') : '')
     + flds(f(BP + '.enemies', 'Enemies (for per-enemy effects)'), ...(usesMana ? [f(BP + '.mana', 'Mana Recovery/Sec')] : []),
-        ...statsUsed.map(k => f(BP + '.' + k, { atk: KR.SUP_ATK[h.name] ? 'ATK in battle (0 = Support buffs tab)' : 'ATK in battle (stat page)', pdef: 'P.DEF (stat page)', mdef: 'M.DEF (stat page)', hp: 'Max HP (stat page)', cdmg: 'Crit DMG (stat page; 550 = 550%)' }[k])),
+        ...statsUsed.flatMap(k => k === 'atk' ? [f(BP + '.atk', 'ATK in battle (0 = worked out from the next three)'), f(BP + '.sheetAtk', 'Sheet ATK (stat page)'),
+          f(BP + '.atkPct', 'Its %ATK buffs in battle', 'pct'), f(BP + '.atkFlat', 'Its flat ATK buffs in battle')] : [f(BP + '.' + k, { pdef: 'P.DEF (stat page)', mdef: 'M.DEF (stat page)', hp: 'Max HP (stat page)', cdmg: 'Crit DMG (stat page; 550 = 550%)' }[k])]),
         ...(usesManaPct ? [f(BP + '.manaOrbs', 'Mana orbs held (0–6)')] : []), ...(usesHpLost ? [f(BP + '.hpLost', 'HP lost, %')] : []),
         ...stacksUsed.map(([nm, cap]) => f(BP + '.stk.' + nm, `${nm} stacks` + (cap ? ` (0–${cap})` : ''))))
     + (usesManaPct || usesHpLost ? `<p class="note">${usesManaPct ? 'Mana orbs: how many of the 6 orbs are full while the hit lands. ' : ''}${usesHpLost ? 'HP lost: 0 at full HP, 90 at 10% HP. ' : ''}Left at 0, these add nothing.</p>` : '')
@@ -712,7 +719,7 @@ function buildDamage() {
   + runeCard()
   + card('Raider Growth, class and guild', flds(opt('raider.content', 'Content you are fighting', CONTENTS.concat(S.raider.content === 'wb' ? [['wb', 'World Boss (older save: pick the boss)']] : [])))
       + `<h3>Raider Growth Buff (team level)</h3>` + flds(f('raider.atk', '%ATK (max 12.5%)', 'pct'), f('raider.flat', 'Flat ATK (max 1,200)'), f('raider.pen', 'Penetration (max 95)'), f('raider.aspd', 'ATK speed (max 95)'), raiderStep())
-      + '<p class="note">Copy these from the game’s Raider Growth “Total Applied Buffs” popup; the max is team level 200 with every node reinforced (they start at 2.7%, 280, 20 and 20 when only unlocked). The DMG dealt node of the content picked above counts as AMP: pick its enhance level (0.7% unlocked to 3.5% at +6; Guild Conquest 0.3% to 1.5%). Picking a boss on the Bosses tab sets the content. As the game says, a node applies as soon as it unlocks, everywhere unless its text names a content. Pets no longer give stats on SPRK. The %ATK and flat ATK here also count for the heroes on the Support buffs tab.</p>'
+      + '<p class="note">Copy these from the game’s Raider Growth “Total Applied Buffs” popup; the max is team level 200 with every node reinforced (they start at 2.7%, 280, 20 and 20 when only unlocked). The DMG dealt node of the content picked above counts as AMP: pick its enhance level (0.7% unlocked to 3.5% at +6; Guild Conquest 0.3% to 1.5%). Picking a boss on the Bosses tab sets the content. As the game says, a node applies as soon as it unlocks, everywhere unless its text names a content. Pets no longer give stats on SPRK. The %ATK and flat ATK here also count for a support’s sheet ATK on its ally card.</p>'
       + `<h3>Class and guild</h3>` + flds(f('classAtk', 'Class buff %ATK (max 52%)', 'pct'), f('guildAtk', 'Guild buff %ATK (max 10%; Guild Raid 30%, Guild Conquest 20%)', 'pct'))
       + '<p class="note">Guild skills at level 10: ATK +10% everywhere, plus ATK +20% and Crit DMG +20% in Guild Raid, or ATK +10% and Crit DMG +20% in Guild Conquest. Enter the %ATK for your content here; put the Guild Raid or Guild Conquest Crit DMG in a team column.</p>')
   + card('Team buffs', team + `<div class="out" id="supDebuffs"></div>`, flds(f('bossAmp', 'Other AMP', 'pct')) + `<p class="note">Each column is one hero’s buffs on this hero; leave a cell at 0 (×1 for × rows) if it gives none. Flat ATK, %ATK, %CDMG and AMP add up. Boss and non-hero (×) multiply. %DMG multiplies across heroes and adds within one cell. Ignore DEF counts only on hits that ignore DEF, Continuous DMG only on DoT ticks, Normal AA only on normal attacks.</p>`)
@@ -727,25 +734,11 @@ function buildDamage() {
   + card('ATK or CDMG?', `<p class="note" style="margin:0 0 10px">Should your gear roll more %ATK or more %CDMG? This swaps gear lines one way or the other and shows how much more (or less) one critical hit deals. The more ATK or CDMG your buffs already give, the less another line of it is worth.</p>` + flds(f('swap.line.n', 'Lines to swap'), f('swap.line.atk', '%ATK on one line', 'pct'), f('swap.line.cdmg', '%CDMG on one line', 'pct')), `<p id="swapVerdict" class="verdict"></p><div class="scroll"><table id="oSwap"></table></div><p class="note">“Alone”: your gear plus your own buffs (This hero column, class, guild, Hero modifiers). “With your team”: everything entered on this tab. Hover a % to see the ATK, CDMG and damage behind it.</p>`)
 }
 
-function buildBuffs() {
-  const lst = (pfx, names, kind) => names.map((n, i) => f(`${pfx}.${i}`, n, kind));
-  const sup = ['Support 1', 'Support 2', 'Support 3', 'Support 4', 'Support 5'], L = KR.LAVRIL_OPTS;
-  $('#buffIn').innerHTML =
-    card('Priscilla', `<h3>Defense</h3>` + flds(f('pris.pdefBase', 'Base PDEF'), f('pris.bracelet', 'Bracelet PDEF'), f('pris.pdefGear', 'PDEF on gear'), f('pris.pdefGearPct', '%PDEF on gear', 'pct'), f('pris.pdefRunePct', '%PDEF runes', 'pct'), f('pris.mdefBase', 'Base MDEF'), f('pris.necklace', 'Necklace MDEF'), f('pris.mdefGear', 'MDEF on gear'), f('pris.mdefGearPct', '%MDEF on gear', 'pct'), f('pris.mdefRunePct', '%MDEF runes', 'pct'), f('pris.petDefPct', 'Raider Growth %DEF (max 12.5%)', 'pct'), f('pris.petDefFlat', 'Raider Growth flat DEF (max 600)'))
-      + `<h3>ATK and team buffs</h3>` + flds(f('pris.sheetAtk', 'Sheet ATK'), ...lst('pris.flat', ['Priscilla flat ATK', ...sup, 'Artifact flat ATK']), ...lst('pris.atk', ['Priscilla %ATK', ...sup, 'TM %ATK', 'Artifact %ATK', 'Guild %ATK', 'Class %ATK'], 'pct'), ...lst('pris.def', ['Priscilla %DEF', ...sup, 'TM %DEF', 'Artifact %DEF', 'Guild %DEF'], 'pct')), `<div class="out" id="oPris"></div>`, 'Priscilla')
-  + card('Veronica', flds(sel('vero.stacks', 'S4 stacks', Array.from({ length: 16 }, (_, i) => i), v => v)), `<div class="out" id="oVero"></div>`, 'Veronica')
-  + card('Annette', flds(f('annette.sheetAtk', 'Sheet ATK'), ...lst('annette.flat', ['Annette flat ATK', 'TM flat ATK', 'Artifact flat ATK', 'Guild flat ATK', 'Class flat ATK']), ...lst('annette.atk', ['Annette %ATK', 'TM %ATK', 'Artifact %ATK', 'Guild %ATK', 'Class %ATK'], 'pct')), `<div class="out" id="oAnn"></div>`, 'Annette')
-  + card('Lavril', flds(f('lavril.base', 'Base CDMG', 'pct'), f('lavril.gear', '%CDMG on gear', 'pct'), f('lavril.rune', '%CDMG runes', 'pct'), sel('lavril.uw', 'Lavril UW', L.uw), sel('lavril.ut2', 'Lavril UT2', L.ut2), sel('lavril.esker', 'Esker S2', L.esker), sel('lavril.vero', 'Veronica UT4', L.vero), f('lavril.mechT2', 'Mechanic T2', 'pct'), sel('lavril.sheaSW', 'Shea SW', L.sheaSW), sel('lavril.sheaUT3', 'Shea UT3', L.sheaUT3), f('lavril.artifact', 'Artifact %CDMG', 'pct'), sel('lavril.medUT', 'Mediana UT2', L.medUT)), `<div class="out" id="oLav"></div>`, 'Lavril')
-  + card('Mediana', flds(f('mediana.sheetAtk', 'Sheet ATK'), sel('mediana.ut4', 'UT4 Old Medical Report', [0, 1], v => v ? 'Yes (S4 ATK boost +50%)' : 'No'), ...lst('mediana.flat', ['Mediana flat ATK', ...sup, 'Artifact flat ATK']), ...lst('mediana.atk', ['Mediana %ATK', ...sup, 'TM %ATK', 'Artifact %ATK', 'Guild %ATK', 'Class %ATK'], 'pct')), `<div class="out" id="oMed"></div>`, 'Mediana')
-  + card('May', flds(f('may.sheetAtk', 'Sheet ATK'), sel('may.stacks', 'S1 stacks', [1, 2, 3, 4, 5, 6, 7, 8], v => v), ...lst('may.flat', ['May flat ATK', ...sup, 'Artifact flat ATK']), ...lst('may.atk', ['May %ATK', ...sup, 'TM %ATK', 'Artifact %ATK', 'Guild %ATK', 'Class %ATK'], 'pct')), `<div class="out" id="oMay"></div>`, 'May');
-    + '<p class="note">Count every piece on every hero in the fight: up to 16 with 4 heroes, 32 with 8 (World Boss).</p>';
-}
-
 const outs = (rows) => rows.map(([l, v, hi]) => `<div class="${hi ? 'hi' : ''}">${l}<b>${v}</b></div>`).join('');
 const COLORS = ['#a3122a', '#e3a012', '#2b6cb0', '#7a5c99', '#2f855a'];
 
 function render() {
-  R = KR.compute(S, { heroes: HD }); const b = R.buffs; teamExtras(); xfer();
+  R = KR.compute(S, { heroes: HD }); teamExtras(); xfer();
   const q = HD && KR.heroSkill(HD, S.pick, S.mods), po = $('#pickOut'), mo = $('#modOut'), HM = R.mods;
   if (mo) mo.innerHTML = HM && HM.lines.length ? `<p class="note" style="grid-column:1/-1;margin:0">Counted: ${esc(HM.lines.map(l => l.replace(/ \(skill \d+\)/, '')).join(', '))}</p>` + outs([['ATK', '+' + pc(HM.atk, 1)], ...(HM.atkFlat ? [['Flat ATK', '+' + full(HM.atkFlat)]] : []), ['Crit DMG', '+' + pc(HM.cdmg, 1)], ['Skill power, this part', '+' + pc(HM.sp, 1)],
     ['DMG dealt', '+' + pc(HM.amp, 1)], ['Target DEF', '−' + pc(HM.shred, 1)], ...(HM.flatShred ? [['Target DEF, flat', '−' + full(HM.flatShred)]] : []), ['Target takes', '+' + pc(HM.weak, 1)], ['Pen', '+' + Math.round(HM.pen)], ['Ignores DEF', HM.ign ? 'Yes' : 'No']]) : 'Nothing ticked yet.';
@@ -781,13 +774,6 @@ function render() {
   const bs = pickBest('soloGain'), bt = pickBest('teamGain'), say = x => x === R.swap[0] ? 'keep your gear as it is' : x.name.replace('More', 'more') + ' is better';
   $('#swapVerdict').innerHTML = !(R.swap[0].team[0] > 0) ? 'Fill in the Hero ATK card first to compare.' : bs === bt ? `<b>${say(bt)[0].toUpperCase() + say(bt).slice(1)}</b>${bt === R.swap[0] ? ': neither swap gains damage.' : `: ${sg(bt.teamGain)} damage with your team, ${sg(bt.soloGain)} alone.`}`
     : `<b>With your team, ${say(bt)}</b>${bt === R.swap[0] ? '' : ` (${sg(bt.teamGain)})`}. Alone, ${say(bs)}${bs === R.swap[0] ? '' : ` (${sg(bs.soloGain)})`}.`;
-  const P = b.pris;
-  $('#oPris').innerHTML = outs([['Total PDEF', full(P.pdef)], ['Total MDEF', full(P.mdef)], ['PDEF with Raider Growth', full(P.petPdef)], ['MDEF with Raider Growth', full(P.petMdef)], ['Buffed DEF', full(P.totDef)], ['T2 self-buff', full(P.t2)], ['Total ATK', full(P.totAtk)], ['T5D ATK buff', full(P.t5Atk)], ['T5D PDEF buff', full(P.t5Def)], ['S2 ATK buff', full(P.s2), 1]]);
-  $('#oVero').innerHTML = outs([['S1 CC', b.vero.s1cc.toFixed(2) + '×'], ['S2 ATK buff', full(b.vero.s2atk), 1], ['S3 AMP', pc(b.vero.s3amp)], ['S3 CC', b.vero.s3cc.toFixed(2) + '×']]);
-  $('#oAnn').innerHTML = outs([['ATK with Raider Growth', full(b.annette.atkPet)], ['Total ATK', full(b.annette.totAtk)], ['ATK buff (11.5%)', full(b.annette.buff), 1]]);
-  $('#oLav').innerHTML = outs([['Sheet CDMG', pc(b.lavril.total)], ['S2 CDMG buff', pc(b.lavril.s2), 1]]);
-  const M = b.mediana; $('#oMed').innerHTML = outs([['ATK with Raider Growth', full(M.atkPet)], ['Total ATK', full(M.totAtk)], ['T3 S1 light, all allies 10 s', pc(M.s1)], ['S3 ATK buff, highest-ATK ally 15 s', full(M.s3), 1], ['  of which 30% of her ATK', full(M.s3pct)], ['  of which flat', full(M.s3flat)], ['S4 ATK buff, all allies', full(M.s4)], ['T5 dark, all allies at 20 stacks', pc(M.t5)], ['SW, highest-ATK ally 10 s', full(M.sw)]]);
-  const Y = b.may; $('#oMay').innerHTML = outs([['ATK with Raider Growth', full(Y.atkPet)], ['Total ATK', full(Y.totAtk)], ['S1 buff on main DD', full(Y.dd), 1], ['S1 buff', full(Y.s1)], ['SW', pc(Y.sw)]]);
   if (typeof drawTM === 'function') drawTM(); $('#undo').disabled = !hist.length;
 }
 
@@ -816,7 +802,7 @@ document.addEventListener('click', e => {
   if ('example' in t.dataset) { snap(); S = KR.sheetExample(); rebuild(); toast('Loaded Rezin’s sheet example. Undo brings yours back.'); }
   if (t.dataset.tmmix) { snap(); const m = MIXES[t.dataset.tmmix][1]; ['skill', 'aa', 'dot', 'ign'].forEach((k, i) => S.tm[k] = m[i]); save(); buildTM(); render(); }
 });
-const rebuild = () => { buildDamage(); buildBuffs(); buildTM(); render(); save(); };
+const rebuild = () => { buildDamage(); buildTM(); render(); save(); };
 /* Read from screenshot (ocr/read.js): read a gear screen, show every line and where it would go, write only ticked fields. */
 {
 const SC = window.KRScan, D = $('#scanDlg'), slotSel = $('#scanSlot'), msg = t => $('#scanMsg').textContent = t;
@@ -1061,13 +1047,13 @@ function drawTMChart(T) {
   $('#tmLeg').innerHTML = cur.map((c, ci) => `<div class="${ci === bi ? 'best' : ''}"><i style="background:${COLORS[ci]}"></i><span>${esc(c.label)}${ci === 0 ? ': ' + esc(Object.entries(counts).map(([i, n]) => n + '× ' + L[i].name).join(' + ')) : ''}</span><span>+${pc(avg[ci], 1)}</span><span class="lbl">over ${fight} s</span></div>`).join('');
 }
 new ResizeObserver(() => R && $('#v-tm').classList.contains('on') && drawTM()).observe(tmSvg);
-const VIEWS = ['damage', 'buffs', 'tm', 'bosses', 'about'];
+const VIEWS = ['damage', 'tm', 'bosses', 'about'];
 if (location.hash === '#galgoria') location.hash = '#tm';
 const route = () => { const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'damage';
   VIEWS.forEach(n => $('#v-' + n).classList.toggle('on', n === v));
   document.querySelectorAll('#tabs a').forEach(a => a.toggleAttribute('aria-current', a.hash === '#' + v)); if (v === 'tm') drawTM(); if (v === 'bosses' && !$('#bossList').innerHTML) buildBosses(); };
 addEventListener('hashchange', route);
-fillBuilds(); buildDamage(); buildBuffs(); buildTM(); render(); route();
+fillBuilds(); buildDamage(); buildTM(); render(); route();
 }
 </script>
 </body>

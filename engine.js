@@ -259,8 +259,9 @@
   }
   const TEAM_DEBUFF = new Set(['weak', 'mweak', 'pweak', 'defDown', 'defFlat']);
   // Support heroes picked for the Team buffs ally columns (S.sup[0..6] = Ally 1..7): each one's board (same shape as S.mods)
-  // read from heroes.js. ATK-scaling buffs use that support's ATK: its own field, else the Support buffs tab's total.
-  const SUP_ATK = { Annette: o => o.annette.totAtk, Mediana: o => o.mediana.totAtk, May: o => o.may.totAtk, Priscilla: o => o.pris.totAtk };
+  // read from heroes.js. ATK-scaling buffs use that support's ATK in battle: typed, or worked out from its sheet ATK,
+  // Raider Growth (as for your hero) and the %ATK and flat ATK buffs it has in battle (supAtk).
+  const supAtk = (sel, Ra = {}) => +sel.atk || (+sel.sheetAtk ? fl(fl(+sel.sheetAtk * (1 + (+Ra.atk || 0)) + (+Ra.flat || 0)) * (1 + (+sel.atkPct || 0)) + (+sel.atkFlat || 0)) : 0);
   /* Artifacts that change damage, from the game tables (EquipItemTable PartType 5 -> EquipOptionTable -> one skill per star,
      80000xxx-80010xxx; values for stars 0-5 from the item text, checked against the 5-star skill's operations).
      to: who it lands on. self = the wearer; all = every ally; top = the ally with the highest ATK (taken to be the damage
@@ -336,11 +337,11 @@
   }
 
   function supTotals(D, S) {
-    const B = buffs(S), out = [], top = S.top;
+    const out = [], top = S.top;
     const held = new Set(D && S.mods ? modTotals(D, S.pick, S.mods, { top }).t2 : []);
     (S.sup || []).forEach((sel, i) => {
       if (!sel || !sel.hero || !D) return;
-      const atk = +sel.atk || (SUP_ATK[sel.hero] ? SUP_ATK[sel.hero](B) : 0);
+      const atk = supAtk(sel, S.raider);
       const M = modTotals(D, S.pick, sel, { support: sel.hero, atk, race: (S.target || {}).race || '', top, t2held: new Set(held) });
       M.t2.forEach(x => held.add(x));
       out.push({ col: i + 1, hero: sel.hero, atkUsed: atk, M });
@@ -469,7 +470,7 @@
   function compute(S, opt = {}) {
     const Ra = S.raider || {};
     // SPRK removed the pets' stats (the user, 2026-12-17): only Raider Growth (team level) adds stats before battle. It
-    // takes the sheet's pet slot, so every hero's "ATK before battle" (the support tabs' too) is sheet x (1 + %) + flat.
+    // takes the sheet's pet slot, so every hero's "ATK before battle" (an ally card's sheet ATK too) is sheet x (1 + %) + flat.
     if (!opt.legacy) S = { ...S, pet: { atk: +Ra.atk || 0, flat: +Ra.flat || 0, pen: 0, aspd: 0 }, may: { ...S.may, petAtk: +Ra.atk || 0, petFlat: +Ra.flat || 0 } };
     // picked support heroes: their team buffs join their ally column (on top of anything typed there)
     const SUP = !opt.legacy && opt.heroes ? supTotals(opt.heroes, S) : [];
@@ -542,7 +543,7 @@
     const gain = (v, b) => b > 0 ? v / b - 1 : 0;  // a blank sheet deals 0: no gain either way
     r.swap.forEach(x => { x.soloGain = gain(x.solo[2], r.swap[0].solo[2]); x.teamGain = gain(x.team[2], r.swap[0].team[2]); });
 
-    const Gl = S.galg, cdNoTM = r.gearCdmg + sum(T.cdmg.slice(0, 9)) + r.buffs.lavril.s2;
+    const Gl = S.galg, cdNoTM = r.gearCdmg + sum(T.cdmg.slice(0, 9));  // Lavril's S2: her ally column, in T.cdmg
     r.galg = { phys: [], magic: [] };
     GALG_TIMES.forEach((t, i) => {
       const { g, wz } = galgRamp(t);
@@ -678,9 +679,10 @@
 
   function galg(S, r, legacy) {
     const G = S.galg, T = S.team, sk = S.skill;
-    // CDMG before the TM's own auras. The sheet left out gear CDMG and Support 7 and added Lavril's S2 buff (kept: it comes from the Support buffs tab).
+    // CDMG before the TM's own auras. The sheet left out gear CDMG and Support 7 and added Lavril's S2 buff from its Lavril card.
+    // The page has no such card now (2026-12-17): Lavril picked in an ally column is already in the team's Crit DMG.
     const cdNoTM = legacy ? T.cdmg[0] + T.cdmg[1] + T.cdmg[2] + T.cdmg[3] + T.cdmg[4] + T.cdmg[5] + T.cdmg[6] + T.cdmg[8] + r.buffs.lavril.s2
-      : r.gearCdmg + sum(T.cdmg.slice(0, 9)) + r.buffs.lavril.s2;
+      : r.gearCdmg + sum(T.cdmg.slice(0, 9));
     const out = { phys: [], magic: [] };
     GALG_TIMES.forEach((t, i) => {
       const { g, wz } = legacy ? { g: Math.min(.1225 + .0075 * (t - 15) / 5, .25), wz: Math.min(.245 + .015 * (t - 15) / 5, .5) } : galgRamp(t);
@@ -696,7 +698,7 @@
 
   const QUIRKS = [
     'Normal AA: the sheet multiplied only the TM column of the “Normal AA” row; every column now counts.',
-    'Galgoria comparison: the sheet left your gear CDMG and Support 7 out of the CDMG total and added Lavril’s S2 buff on top; it now uses the main calculator’s CDMG plus Lavril’s S2 buff from the Support buffs tab.',
+    'Galgoria comparison: the sheet left your gear CDMG and Support 7 out of the CDMG total and added Lavril’s S2 buff on top; it now uses the main calculator’s CDMG, with Lavril’s S2 from her ally column when she is picked.',
     'ATK ⇄ CDMG comparison: the three rows all used your current numbers, so they never differed; each scenario now has its own %ATK and %CDMG change.',
     'Galgoria set ramp: the sheet held the 4-set bonus at its 15 s value before 15 s and rose in 5 s steps; it now follows the game: from +10% (Crit DMG +20%) at the start, +0.3% (+0.6%) every 2 s, max 25% (50%) at 100 s.'];
 
@@ -823,6 +825,6 @@
     return sets.map(x => ({ ...x, gain: times.map(t => tmScore(S, r, x.counts, t) - 1) }));
   }
 
-  const api = { ARTIFACTS, ART_TEAM, artTotals, supTotals, SUP_ATK, runeTotals, RAIDER_DMG, XFER, transfer, compute, defaults, sheetExample, stackInfo, scaleMod, hitDamage, heroSkill, gearPart, partHits, raceOK, modTotals, stackCap, defK, soften, FORMULA, TEAM_COLS, TEAM_ROWS, AA_BUFFS, LAVRIL_OPTS, GALG_TIMES, GALG_MIXES, BOSSES, QUIRKS, TM_LINES, tmScore, tmRank, tmSetup, tmCurve, penCurve, critCurve, critResCurve, critChance, shredCurve, aspdCurve };
+  const api = { ARTIFACTS, ART_TEAM, artTotals, supTotals, supAtk, runeTotals, RAIDER_DMG, XFER, transfer, compute, defaults, sheetExample, stackInfo, scaleMod, hitDamage, heroSkill, gearPart, partHits, raceOK, modTotals, stackCap, defK, soften, FORMULA, TEAM_COLS, TEAM_ROWS, AA_BUFFS, LAVRIL_OPTS, GALG_TIMES, GALG_MIXES, BOSSES, QUIRKS, TM_LINES, tmScore, tmRank, tmSetup, tmCurve, penCurve, critCurve, critResCurve, critChance, shredCurve, aspdCurve };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.KR = api;
 })(this);
