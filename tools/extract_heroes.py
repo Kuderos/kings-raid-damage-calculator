@@ -1394,6 +1394,49 @@ for h in heroes:
     if o and i is not None and not any(x.get('at') == '93001411:2' for x in h['mods'][i]['fx']):
         h['mods'][i]['fx'].append({'k': 'pweak', 'v': num(sv(o['Value'][0])) / 1000, 'dur': 3, 'cond': 'while a state is on', 'at': '93001411:2'})
 print('summon parts (skill, op, ratio, hits):', SUMMON_LOG)
+# Normal attacks (slot 9; checked against KR Meter logs 2026-12-19, where they were 20-46% of several heroes' damage).
+# A hero's normal attacks are the skills from its BaseSkillIndex up to +9 that deal damage, minus its S1-S5 / extra skills
+# and skills that gear or a perk switches on (EnablePassiveSkill: Gladi UW 9104 is a proc, listed under Extra hits).
+# Runs of skills with the same damage ops are one set, labelled by its skill ids. Several sets are usually one combo
+# (Gladi 9100-9102 at 67%, then 9103 at 100%; Roi hits x3, x2, x1) and sometimes a form or gear's own attacks
+# (Hilda 8103-8106, which her UT boosts); the tables don't say which, so no set is named.
+ENABLED = set()
+for _k, _o in rb.operation_data.items():
+    if OPN.get(_o['Type']) != 'EnablePassiveSkill': continue
+    _v = _o.get('Value') or []
+    if _v and num(sv(_v[0])): ENABLED.add(int(num(sv(_v[0]))))
+AA_LOG = []
+for h in heroes:
+    cr = CRE.get(h['id']) or {}
+    base = cr.get('BaseSkillIndex')
+    if not base: continue
+    own = {cr.get(f'SkillIndex{i}') for i in range(1, 6)} | set(cr.get('ExtraSkill') or [])
+    sets = []
+    for sk in range(base, base + 10):
+        if sk in own or sk in ENABLED: continue
+        ds = [d for d in damage_ops(sk) if not d.get('off')]
+        if not ds: continue
+        for d in ds:
+            n = tick_count(sk, d['op'])
+            if n > 1: d['n'] = n
+        sig = tuple((d['kind'], d['r'], d['f'], d.get('n', 1), d.get('cond', 0)) for d in ds)
+        if sets and sets[-1]['sig'] == sig: sets[-1]['skills'].append(sk)
+        else: sets.append({'sig': sig, 'skills': [sk], 'ops': ds})
+    parts = []
+    for k, st in enumerate(sets):
+        rng = f"{st['skills'][0]}" + (f"-{st['skills'][-1]}" if len(st['skills']) > 1 else '')
+        for d in st['ops']:
+            d = {kk: v for kk, v in d.items() if not kk.startswith('_')}
+            d['aa'] = 1
+            d['aaSet'] = ('skill ' if '-' not in rng else 'skills ') + rng
+            parts.append(d)
+        AA_LOG.append((h['name'], rng, [(d['kind'], d['r'], d.get('n', 1)) for d in st['ops']]))
+    if parts:
+        h['skills'].append({'slot': 9, 'name': 'Normal attack', 'hits': 1, 'books': [], 'ops': parts,
+                            'desc': 'Normal attacks: each part is one hit of one attack. Skill power and books don\'t count on them; '
+                                    'normal-attack DMG buffs do (Hit type is set to Normal attack). Each part names its skill ids: a hero with '
+                                    'several sets attacks with them in a combo, or in a form or with gear; the tables don\'t say which.'})
+print('normal attack sets:', len(AA_LOG), 'heroes with several sets:', len({n for n, *_ in AA_LOG if [x[0] for x in AA_LOG].count(n) > 1}))
 factors = {str(t): [0] + [r.get(f'Factor{t}', 0) for r in sorted(lvl, key=lambda r: r['Level'])] for t in sorted(used_types)}
 if A.scaling:  # that version's own level scaling (multipliers; ×1000 to match the table's permille)
     sc = json.load(open(A.scaling, encoding='utf-8'))['level_scaling']
