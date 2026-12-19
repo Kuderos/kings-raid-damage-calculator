@@ -75,7 +75,7 @@ scales with level but not with stars (`BattleCreatureCreateInfo.Create`).
 | | P.DEF | — | 53 → 2,040 × 50 = **102,000** | ➕ missing |
 | | Defensive Mode | — | **+20,000 DEF** for 15 sec (skill 550120) | ➕ missing |
 | | Knocked down | 725 | Not found in the boss's skills | ❓ unverified |
-| | Def Power | −700 (M.DMG ×1.7) | Not in any skill; probably a base stat | ❓ unverified |
+| | Def Power | −700 (M.DMG ×1.7) | Base stat block: M.DefensePower **−700** (lookup 278), P.Toughness 200 | ✅ confirmed 2026-12-19 (KR Meter matches) |
 | WB2 Protianus | P.DEF | 143,250 | 75 → 2,887 × 50 = **144,350** | ⚠️ 0.8% lower; hit changes 0.2% |
 | | M.DEF | — | 82 → 3,156 × 50 = **157,800** | ➕ missing |
 | | After knock-down | — | **+100% Weakness, +140% P.Weakness** (skill 550225, "Skin of Protianus") | ❗ missing: up to ×3.4 physical, ×2 magic |
@@ -83,7 +83,7 @@ scales with level but not with stars (`BattleCreatureCreateInfo.Create`).
 | | M.DEF | 280,000 | Fixed at **280,000** | ✅ |
 | | Crit Resistance | — | 300 (skill 550350) | ➕ matters if crit chance is modelled |
 | | Extra effects | — | +10% Weakness in one phase; +2.4% DMG reduction in another (states 5015 / 7395) | ➕ situational |
-| | Def Power | −6,400 / −8,500 | Not in any skill; probably a base stat | ❓ unverified |
+| | Def Power | −6,400 / −8,500 | Base stat block: P **−8,500** / M **−6,400** (lookup 280) | ✅ confirmed 2026-12-19 (KR Meter matches) |
 
 **Caveat on the DEF numbers:** each monster also has a small set of per-star
 bonus stats (`CreatureStarGradeStatTable.LookupTableIndex`). The decoded
@@ -91,6 +91,11 @@ tables do not include them. They may explain the 900-point WB1 gap, and they
 are the likely home of "Def Power". Until that table is decoded, the ➕ / ⚠️
 DEF values above are at about 85% confidence. Xanadus's DEF is fixed by a
 skill, so it is certain.
+
+**Update 2026-12-19:** the per-star stat blocks are decoded now
+(`tools/extract_bosses.py` reads them from the `.jit`). They hold no DEF, so
+the DEF numbers stand; they do hold "Def Power" (DMG reduction), Toughness and
+Weakness, which the boss data now includes for every boss.
 
 ## 3. Fixes made after this audit
 
