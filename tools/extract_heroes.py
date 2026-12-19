@@ -1313,6 +1313,13 @@ for h in heroes:
                     if src.get(k): d[k] = 1
             parts.append(d)
     for i, m in enumerate(h['mods']): walk(m['fx'], i, m)
+    # The same hit listed in its own skill (Hanus S4 9746, Kirze S4 7145, Arch S4 3147...) is the gear's hit: there it takes
+    # the star picked on the gear's row too (checked against KR Meter logs, 2026-12-19), not the table's lowest value
+    rsby = {(d['skill'], d['op']): d for d in parts if d.get('rs')}
+    for s in h['skills']:
+        for o in s['ops']:
+            d = rsby.get((o['skill'], o['op']))
+            if d and o.get('xh') is None and not o.get('gs'): o['gs'] = {'xh': d['xh'], 'vs': d['rs']}
     if parts:
         h['skills'].append({'slot': 7, 'name': 'Extra hits', 'hits': 1, 'books': [], 'ops': parts,
                             'desc': 'Extra hits from the unique weapon, treasures, perks and passives. Each part is one proc; tick its source under Hero modifiers.'})
