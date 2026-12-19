@@ -40,6 +40,51 @@ lvl_rows = {r[0]: r for r in load('CreatureLevelStatTable2.json')}
 lf = {(r['FactorIndex'], r['Level']): r for r in load('CreatureLevelFactorTable.json')}
 tiers = {r['Index']: r for r in load('MonsterTierTable.json')}
 star = {(r['CreatureIndex'], r['Star'], r['Transcended']): r['LevelStatFactor'] for r in load('CreatureStarGradeStatTable.json')}
+# Each star row also points (LookupTableIndex) to a block of base stats: DMG reduction, Toughness, Weakness, crit, ...
+# The decoded JSON has only the rows; the blocks (Dictionary<StatType, long>) follow them in the .jit as count-prefixed
+# msgpack pairs. GetStatData adds them to the creature's base (Xanadus: DMG reduction -850% P / -640% M, seen in game).
+def star_lookups():
+    import struct, msgpack
+    st_src = open(ENUM / 'dlls/Assembly-CSharp/Assembly-CSharp/NShared/StatType.cs', encoding='utf-8-sig').read()
+    body = st_src[st_src.index('enum StatType'):]
+    names = [m.group(1) for m in re.finditer(r'^\s*([A-Z]\w*),?\s*$', body[:body.index('}')], re.M)]
+    d = (KR / 'data' / 'TableJit' / 'CreatureStarGradeStatTable.jit').read_bytes(); o = 0
+    for _ in range(2): o += 4 + struct.unpack_from('<i', d, o)[0]
+    c = struct.unpack_from('<i', d, o)[0]; o += 4
+    offs = struct.unpack_from(f'<{c}i', d, o); o += 4 * c
+    rows, lk, i = {}, [], 5
+    blob = lambda i: d[o + offs[i]:(o + offs[i + 1]) if i < c - 1 else len(d)]
+    while i < c:  # the rows first
+        try: x = msgpack.unpackb(blob(i), raw=False, strict_map_key=False)
+        except Exception: break
+        if not isinstance(x, list): break
+        rows[(x[0], x[1], x[2])] = x[4]; i += 1
+    for k in range(max(rows.values()) + 1):  # then one stat block per LookupTableIndex (a short trailer follows)
+        up = msgpack.Unpacker(); up.feed(blob(i + k)); it = list(up); kv = it[1:]
+        if not it or len(kv) != 2 * it[0]: raise SystemExit(f'CreatureStarGradeStatTable.jit: container {i + k} is not a stat block')
+        lk.append({names[kv[j]]: kv[j + 1] for j in range(0, len(kv), 2)})
+    if len(rows) != len(star): raise SystemExit(f'CreatureStarGradeStatTable.jit: {len(rows)} rows, the decoded JSON has {len(star)}')
+    return rows, lk
+star_lk, LOOKUPS = star_lookups()
+
+def soften_tough(x):
+    """Toughness as GetFinalStat returns it (StatAttenuationTable): as is up to 450, then 0.409x + 266, then toward 900.
+    Live check: Xanadus's +500 reads 470 in KR Meter logs."""
+    if x <= 450: return x
+    return int(0.409 * x + 266) if x <= 1000 else int(900 - 9e8 / (2 * x * x + 1000 * x + 1e6))
+
+def base_effects(cid, st):
+    """The base stat block's damage-taken stats, as always-on effects (summed into the variant like a passive)."""
+    i = star_lk.get((cid, st, 0))
+    lk = LOOKUPS[i] if i is not None and i < len(LOOKUPS) else {}
+    out = []
+    for stat, label in (('DefensePower', 'DMG reduction'), ('Weakness', 'Weakness'), ('Toughness', 'Tough')):
+        p, m = lk.get('Physical' + stat, 0), lk.get('Magical' + stat, 0)
+        for kind, v, pre in ((('Both', p, ''),) if p == m else (('Physical', p, 'P.'), ('Magical', m, 'M.'))):
+            if not v: continue
+            soft = f' (the game softens it to {pct(soften_tough(v))})' if stat == 'Toughness' and soften_tough(v) != v else ''
+            out.append({'skill': 'Base stats', 'text': f'{pre}{label} {pct(v)}{soft}', 'when': 'always (applied by Use)', 'mod': (stat, kind, v / 1000)})
+    return out
 COLS = {'patk': 1, 'matk': 3, 'hp': 5, 'pdef': 7, 'mdef': 9}
 TIERK = {'patk': 'PhysicalAttack', 'matk': 'MagicalAttack', 'hp': 'MaxHp', 'pdef': 'PhysicalDefense', 'mdef': 'MagicalDefense'}
 
@@ -79,7 +124,8 @@ WHEN = {1130163: 'when knocked down: Block its attacks 100 times during Avalanch
         880170: "when neutralized: destroy the Executioner's Casket before it disappears",
         770742: 'while its Avalanche Blast shield is up'}
 # Timing that replaces the op's own (it lasts all fight, but only works while a stack count holds)
-WHEN_ONLY = {1130140: 'after each Avalanche, while [Frozen Shell] stacks last: 15 from the first Avalanche, 4 more from each later one; '
+WHEN_ONLY = {550344: 'each Abyssal Nightmare heal, stacking (not in Use)',  # Xanadus: the live game shows none at the start
+             1130140: 'after each Avalanche, while [Frozen Shell] stacks last: 15 from the first Avalanche, 4 more from each later one; '
                        'each M.DMG DoT tick removes 1',  # 1130144; patch of 2026-12-11
              # Velkazar: one stack per break, for the rest of the fight (DefensePower -400, MaxStack 999); research 2026-12-17
              880172: 'each time it is neutralized (chained right after the 8 s window): for the rest of the fight, stacks; '
@@ -209,7 +255,7 @@ def add(group, boss, variant, c, name_hint=None, order=None):
     if not cr: return
     s = stats(cid, st, level, tier)
     if not s: return
-    eff = effects(cr, extra)
+    eff = effects(cr, extra) + base_effects(cid, st)
     s = apply_overrides(s, eff)
     key = (group, boss)
     g = groups.setdefault(key, {'group': group, 'name': boss, 'variants': [], 'effects': [], 'skills': [], '_seen': set()})
@@ -218,6 +264,8 @@ def add(group, boss, variant, c, name_hint=None, order=None):
     for kind, key in (('Physical', 'p'), ('Magical', 'm')):
         v['red' + key] = round(sum(e['mod'][2] for e in eff if 'mod' in e and e['mod'][0] == 'DefensePower' and e['mod'][1] in (kind, 'Both')), 4)
         v['weak' + key] = round(sum(e['mod'][2] for e in eff if 'mod' in e and e['mod'][0] == 'Weakness' and e['mod'][1] in (kind, 'Both')), 4)
+        t = round(sum(e['mod'][2] for e in eff if 'mod' in e and e['mod'][0] == 'Toughness' and e['mod'][1] in (kind, 'Both')), 4)
+        if t: v['tough' + key] = t  # raw: the engine softens Toughness itself (penCap), as the game does
     g['variants'].append(v)
     for e in eff:
         k = (e['skill'], e['text'], e['when'])
