@@ -637,3 +637,12 @@ heroes.js, bosses.js, runes.js and pets.js are rebuilt from the live client's ta
 
 ### Not in the live tables
 - **Velkazar's extra P.DMG reduction -30%** (skill 880176 on his wave, CampaignWaveTable 9900/3 and 9900/103) is in the test server's tables only. The calculator keeps his live -120% P / -190% M.
+
+## Normal attacks (2026-12-19)
+
+The calculator had no normal attacks. KR Meter logs from the test server show them at 20-46% of several heroes' damage: Veronica 46%, Priscilla 40%, Estelle 37%, Mediana 29%, Maya 28%. Each hero now has a **Normal attack** entry (slot 9). Picking a part sets Hit type to Normal attack, so Skill power is skipped and normal-attack DMG buffs count.
+
+- **Source:** the skills from the hero's BaseSkillIndex up to +9 that deal damage. Skills S1-S5, extra skills and skills that gear or a perk switches on are left out (Gladi's UW 9104 is a proc, under Extra hits).
+- **Sets:** skills in a row with the same damage ops are one set, labelled by their skill ids. 34 heroes have several sets. The whole-skill total counts one set, and the TM tab lists one row per set.
+- **Checked against the logs:** every normal-attack part they recorded matches (base damage = ratio × ATK, no flat). The two Kasel hits from skills 114/116 are in his S1 range and aren't normal attacks.
+- **Also found by the log check:** six gear hits listed in their own skill (Hanus S4, Kirze S4, Arch S4, Theo S3, Dark Lord Kasel S4, Lucikiel S4) now follow the gear's star (commit a713ae9). Theo S4 is 132% + 272 on the test server, while live is 171.6% + 353.
