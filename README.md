@@ -16,6 +16,18 @@ updated to use the game's damage formula from
 Or download the files and open `index.html` in a browser. Nothing needs to be
 installed. Your settings are saved in your browser.
 
+## From a KR Meter fight
+
+**Import / export → From a KR Meter fight** opens a fight log saved by KR Meter (its
+`KRMeter\logs` folder). Pick a hero and **Fill calculator** sets the page up with that
+hero's build: perks, UW and UT stars, gear lines, runes, TM gear, allies and the boss.
+Flat ATK is not in the log: the ATK before battle goes into Base ATK. The hit list runs each
+logged hit through this calculator's formula with the stats the log recorded at that hit and
+shows how close it lands; **Open** loads one hit exactly as logged. Logs from KR Meter
+0.1.22 on carry the stats, stack count and skill modifiers of every hit; older logs only
+have the end-of-fight stats, so their replay is rough. The file is read in your browser
+(`fight.js`); nothing is uploaded.
+
 ## Read from screenshot
 
 The **Read from screenshot** button on the Hero ATK card fills Hero ATK and Hero CDMG
