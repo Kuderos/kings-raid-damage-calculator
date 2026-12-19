@@ -37,18 +37,20 @@
     [.85,.855,.86,.865,.87,.875,.88,.885,.89,.895,.9,.905,.91,.915,.92,.925,.93,.935,.94,.945,.95,.955,.96,.965,.97,.975,.98,.985,.99,.995,1,1.005,1.01,1.015,1.02,1.025,1.03,1.035,1.039,1.043,1.04667,1.05033,1.054,1.05733,1.06067,1.064,1.06667,1.06933,1.072,1.07467,1.07733,1.08,1.08233,1.08467,1.087,1.089,1.091,1.093,1.095,1.097,1.099,1.10067,1.10233,1.104,1.10533,1.10667,1.108,1.10967,1.11133,1.113],
     Array(70).fill(1.1)];
 
-  // World boss quick-fills, all from the game files (2026-12-14; the sheet's WB1 M.DMG ×1.7 and WB3 +640% / +850% have no source).
+  // World boss quick-fills from the game files. Base DMG reduction / Weakness / Toughness come from each creature's stat block
+  // (CreatureStarGradeStatTable lookup, read by tools/extract_bosses.py since 2026-12-19; KR Meter logs match it).
   // [label, DEF, DMG reduction, weakness, toughness (500 = .5)]. DEF from the game tables (Lv80, tier ×50).
   // A knock-down window's DEF −999.9% goes through the DEF shred curve (soften) to −99.5%: the DEF typed here is that result.
-  // WB3: the SPRK server only records the score, and faber's in-game ×1.10 / ×0.63 match these values.
+  // WB3: Xanadus's stat block has P.DefensePower −8500, M −6400 (Stones −6600 / −5800); KR Meter read the same in 9 live fights.
+  // GiveDamage multiplies by (1 − DMG reduction): Rezin's sheet's +850% P / +640% M. faber's ×1.10 / ×0.63 are the Weakness / Toughness part only.
   const BOSSES = [
-    ['WB1 Mountain Fortress', 'M.DEF 75,050 · P.DEF 102,000 · Defensive Mode: DEF +20,000 for 15 sec · Core exposed (M.DMG during Defensive Mode), 10 sec: Weakness +90%, M.Weakness +350%, DEF −999.9% (≈355 M / ≈483 P after the shred curve) · no DMG taken bonus in the game files (the sheet’s M.DMG ×1.7 has no source)',
-      [['WB1 magic', 75050, 0, 0], ['WB1 Defensive Mode, magic', 95050, 0, 0], ['WB1 Core exposed, magic', 355, 0, 4.4],
-       ['WB1 physical', 102000, 0, 0], ['WB1 Defensive Mode, physical', 122000, 0, 0], ['WB1 Core exposed, physical', 483, 0, .9]]],
-    ['WB2 Protianus', 'P.DEF 144,350 · M.DEF 157,800 · Skin of Protianus, all fight: Weakness +100%, P.Weakness +140% · Knocked down, 10 sec: Weakness +30%, P.Weakness +120%, DEF −999.9% (≈684 P / ≈748 M after the shred curve) · DEF +30% for each living Dryad (up to 3)',
-      [['WB2 physical', 144350, 0, 2.4], ['WB2 knocked down, physical', 684, 0, 3.9], ['WB2 magic', 157800, 0, 1], ['WB2 knocked down, magic', 748, 0, 1.3]]],
-    ['WB3 Xanadus', 'DEF fixed at 300,000 P / 280,000 M (Resistance of Ancient Species) · Crit Resistance 300 · Stones M.DEF 275,000 / P.DEF 297,000 (game tables; the sheet says 270,000 / 298,845) · Weakness +10% (P and M) · DMG reduction +2.4% per S4 heal, permanent and stacking (0.3% on the global server; 42 stacks = no damage; Heal Rate Reduction stops it; enter any you let through as DMG reduction) · [Abyssal Nightmare]: Toughness +500 for 15 sec, so ×0.63 instead of ×1.10 (faber measured both in game) · Rezin’s sheet’s +640% M.DMG / +850% P.DMG taken has no source in the game or the server · Crystal DMG transfer 3%',
-      [['WB3 magic', 280000, 0, .1], ['WB3 physical', 300000, 0, .1], ['WB3 Abyssal Nightmare, magic', 280000, 0, .1, .5], ['WB3 Abyssal Nightmare, physical', 300000, 0, .1, .5]]]];
+    ['WB1 Mountain Fortress', 'M.DEF 75,050 · P.DEF 102,000 · Defensive Mode: DEF +20,000 for 15 sec · Core exposed (M.DMG during Defensive Mode), 10 sec: Weakness +90%, M.Weakness +350%, DEF −999.9% (≈355 M / ≈483 P after the shred curve) · base stats (creature table): M.DMG reduction −70%, so ×1.7 M.DMG (the sheet’s ×1.7), and P.Tough +20%',
+      [['WB1 magic', 75050, -.7, 0], ['WB1 Defensive Mode, magic', 95050, -.7, 0], ['WB1 Core exposed, magic', 355, -.7, 4.4],
+       ['WB1 physical', 102000, 0, 0, .2], ['WB1 Defensive Mode, physical', 122000, 0, 0, .2], ['WB1 Core exposed, physical', 483, 0, .9, .2]]],
+    ['WB2 Protianus', 'P.DEF 144,350 · M.DEF 157,800 · Skin of Protianus, all fight: Weakness +100%, P.Weakness +140% · Knocked down, 10 sec: Weakness +30%, P.Weakness +120%, DEF −999.9% (≈684 P / ≈748 M after the shred curve) · DEF +30% for each living Dryad (up to 3) · base stats (creature table): P.DMG reduction −85% (×1.85 P.DMG), P.Weakness +140% (on top of the Skin’s), M.Tough +10%',
+      [['WB2 physical', 144350, -.85, 3.8], ['WB2 knocked down, physical', 684, -.85, 5.3], ['WB2 magic', 157800, 0, 1, .1], ['WB2 knocked down, magic', 748, 0, 1.3, .1]]],
+    ['WB3 Xanadus', 'DEF fixed at 300,000 P / 280,000 M (Resistance of Ancient Species) · Crit Resistance 300 · Stones M.DEF 275,000 / P.DEF 297,000 (game tables; the sheet says 270,000 / 298,845) · Weakness +10% (P and M) · DMG reduction +2.4% per S4 heal, permanent and stacking (0.3% on the global server; 42 stacks = no damage; Heal Rate Reduction stops it; add any you let through to the DMG reduction) · [Abyssal Nightmare]: Toughness +500 (the game softens it to +47%) for 15 sec, so ×0.63 instead of ×1.10 (faber measured both in game) · DMG reduction −850% P / −640% M all fight, so she takes ×9.5 P.DMG / ×7.4 M.DMG (her base stats in the creature table; Rezin’s +850% / +640%; KR Meter reads the same in game) · Stones: −660% P / −580% M (×7.6 / ×6.8) · Crystal DMG transfer 3%',
+      [['WB3 magic', 280000, -6.4, .1], ['WB3 physical', 300000, -8.5, .1], ['WB3 Abyssal Nightmare, magic', 280000, -6.4, .1, .5], ['WB3 Abyssal Nightmare, physical', 300000, -8.5, .1, .5]]]];
 
   // Rezin's v1.3 sheet example: a full World Boss team. The tests check the sheet port against it; "Load sheet example" loads it.
   const sheetExample = () => ({
@@ -181,7 +183,7 @@
        - DEF: the boss's DEF with the hero's penetration, unless IgnoreDefence (then × ignore-DEF power);
        - weakness/tough, AMP, the boss's DMG reduction, DMG-to-boss and DMG-taken effects apply again.
      Boss states while the link exists: Velkazar's 36% Casket only spawns while he is neutralized (Weakness +100%, skill 880170);
-     Xanadus's link only lasts through [Abyssal Nightmare], which gives her Toughness +500 (skill 550340).
+     Xanadus's link only lasts through [Abyssal Nightmare], which gives her Toughness +500 (skill 550340; 47% after the game's softening).
      B = r.hitBase (the Damage tab's setup, with the boss as the target). */
   const XFER = [
     { id: 'velk24', boss: 'Velkazar', target: 'Casket', taken: .7, share: .24, ign: true, noRace: true },
