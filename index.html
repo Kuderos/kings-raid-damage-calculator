@@ -309,6 +309,10 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
   <textarea id="ioTxt" spellcheck="false"></textarea>
   <div class="acts" style="margin-top:10px"><button id="ioCopy">Copy</button><button id="ioLoad">Load</button><button id="ioClose">Close</button></div>
   <p class="note" id="ioMsg"></p>
+  <h2 style="margin-top:18px">From a KR Meter fight</h2>
+  <p class="note">Open a fight log saved by KR Meter (its <code>KRMeter\logs</code> folder) and pick a hero. <b>Fill calculator</b> sets this page up with that hero's build: perks, UW and UT stars, gear lines, runes, TM gear, allies and the boss. The hit list runs each of the hero's logged hits through this calculator's formula, with the stats the log recorded at that hit, and shows how close it lands. The file is read in your browser; nothing is uploaded.</p>
+  <div class="acts"><input type="file" id="fgFile" accept=".json,application/json"><label class="fld" style="margin:0" hidden id="fgHeroL">Hero <select id="fgHero"></select></label><button id="fgFill" disabled>Fill calculator</button></div>
+  <div id="fgOut"></div>
 </dialog>
 <dialog id="scanDlg" aria-labelledby="scanH"><h2 id="scanH">Read from screenshot</h2>
   <p class="note">Pick the screen the picture shows, then upload, drop or paste (Ctrl+V) a screenshot. A gear panel scrolls: add one picture per scroll of the same piece and the lines add up (lines two pictures share count once). Nothing goes into the sheet until you press Write. The first read downloads the text reader (about 7 MB, kept by your browser).</p>
@@ -323,13 +327,14 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
 <div class="toast" id="toast" role="status"></div>
 
 <!-- ?v= makes browsers fetch new scripts after an update (GitHub Pages caches them 10 min): change it whenever a .js file changes -->
-<script src="heroes.js?v=2026-12-19d"></script>
-<script src="icons/index.js?v=2026-12-19d"></script>
-<script src="bosses.js?v=2026-12-19d"></script>
-<script src="runes.js?v=2026-12-19d"></script>
-<script src="pets.js?v=2026-12-19d"></script>
-<script src="engine.js?v=2026-12-19d"></script>
-<script src="ocr/read.js?v=2026-12-19d"></script>
+<script src="heroes.js?v=2026-12-19e"></script>
+<script src="icons/index.js?v=2026-12-19e"></script>
+<script src="bosses.js?v=2026-12-19e"></script>
+<script src="runes.js?v=2026-12-19e"></script>
+<script src="pets.js?v=2026-12-19e"></script>
+<script src="engine.js?v=2026-12-19e"></script>
+<script src="ocr/read.js?v=2026-12-19e"></script>
+<script src="fight.js?v=2026-12-19e"></script>
 <script>
 {
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -923,6 +928,40 @@ const dlg = $('#dlg');
 $('#io').onclick = () => { $('#ioTxt').value = JSON.stringify(S); $('#ioMsg').textContent = ''; dlg.showModal(); };
 $('#ioClose').onclick = () => dlg.close();
 $('#ioCopy').onclick = async () => { try { await navigator.clipboard.writeText($('#ioTxt').value); $('#ioMsg').textContent = 'Copied.'; } catch { $('#ioTxt').select(); $('#ioMsg').textContent = 'Select all and copy with Ctrl+C.'; } };
+/* KR Meter fight import (fight.js): fill the page from one hero of a logged fight, and replay its hits */
+let FG = null, FGB = null;
+const fgOut = h => { $('#fgOut').innerHTML = h; };
+$('#fgFile').onchange = async e => {
+  const f = e.target.files[0]; FG = null; $('#fgFill').disabled = true; $('#fgHeroL').hidden = true; if (!f) return fgOut('');
+  try { FG = KR_FIGHT.parse(await f.text()); } catch { return fgOut('<p class="note">That file is not a KR Meter fight log.</p>'); }
+  const hs = KR_FIGHT.heroes(FG);
+  $('#fgHero').innerHTML = hs.map(h => `<option value="${h.uid}"${h.known ? '' : ' disabled'}>${esc(h.name)}${h.known ? '' : ' (not in the calculator)'}</option>`).join('');
+  $('#fgHeroL').hidden = !hs.length; fgShow();
+};
+$('#fgHero').onchange = () => fgShow();
+function fgShow() {
+  const uid = +$('#fgHero').value; FGB = null; $('#fgFill').disabled = true; if (!FG || !uid) return fgOut('');
+  try { FGB = KR_FIGHT.build(FG, uid); } catch (err) { return fgOut(`<p class="note">${esc(err.message)}</p>`); }
+  $('#fgFill').disabled = false;
+  const rows = KR_FIGHT.hits(FG, uid), pct = x => (x * 100).toFixed(1) + '%', med = a => { const s = [...a].sort((x, y) => x - y); return s[s.length >> 1]; };
+  const exact = rows.some(r => r.exact), groups = {};
+  for (const r of rows) { const k = (r.name || 'skill ' + r.sub) + (r.kind === 'dot' ? ' (over time)' : ''); (groups[k] = groups[k] || []).push(r); }
+  const gl = Object.entries(groups).sort((a, b) => b[1].reduce((s, r) => s + r.dmg, 0) - a[1].reduce((s, r) => s + r.dmg, 0));
+  const gtab = gl.map(([k, a]) => { const q = med(a.map(r => r.ratio)), ok = a.filter(r => Math.abs(r.ratio - 1) < .02).length;
+    return `<tr><td>${esc(k)}</td><td class="num">${a.length}</td><td class="num">${fmt(a.reduce((s, r) => s + r.dmg, 0) / a.length)}</td><td class="num">${pct(q)}</td><td class="num">${pct(ok / a.length)}</td></tr>`; }).join('');
+  const sec = ms => ((ms - (FG.hits[0] || [0])[0]) / 1000).toFixed(1);
+  const list = rows.slice(0, 400).map(r => `<tr><td class="num">${sec(r.ms)}s</td><td>${esc(r.name || 'skill ' + r.sub)}${r.crit ? ' <span class="muted">crit</span>' : ''}</td><td>${esc(r.tgt)}</td><td class="num">${fmt(r.dmg)}</td><td class="num">${fmt(r.calc)}</td><td class="num">${pct(r.ratio)}</td><td class="muted">${esc(r.why.join('; '))}</td><td><button data-fghit="${r.i}">Open</button></td></tr>`).join('');
+  fgOut(`<p class="note"><b>${esc(FGB.hero)}</b>${FGB.boss ? ' vs ' + esc(FGB.boss) : ''} · ${esc(FG.app || 'KR Meter')} · ${rows.length} hits replayed.
+    ${exact ? 'This log has the hero\'s stats and skill modifiers at every hit.' : 'This log is from a meter before 0.1.22: it only has the hero\'s stats at the end of the fight, so early hits and skill hits land off. Logs from 0.1.22 on have them at every hit.'}</p>
+    ${FGB.notes.length ? `<ul class="note">${FGB.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}
+    <div class="scroll" style="max-height:240px"><table><thead><tr><th>Skill</th><th>Hits</th><th>Avg logged</th><th>Calculator ÷ logged (median)</th><th>Within 2%</th></tr></thead><tbody>${gtab}</tbody></table></div>
+    <details style="margin-top:8px"><summary>Each hit${rows.length > 400 ? ' (first 400)' : ''}</summary><p class="note"><b>Open</b> puts that hit in the calculator exactly as logged: its ATK, Crit DMG, DMG dealt, skill power, and the boss's DEF, weakness, toughness and DMG reduction then. The skill's base damage is the logged one.</p>
+    <div class="scroll" style="max-height:320px"><table><thead><tr><th>Time</th><th>Skill</th><th>Target</th><th>Logged</th><th>Calculator</th><th>÷</th><th>Note</th><th></th></tr></thead><tbody>${list}</tbody></table></div></details>`);
+}
+$('#fgOut').onclick = e => { const b = e.target.closest('[data-fghit]'); if (!b || !FG) return;
+  const me = FG.units.find(u => u.uid === +$('#fgHero').value), st = KR_FIGHT.hitState(FG, +b.dataset.fghit, KR_FIGHT.booksOf(FG, me).b); if (!st) return;
+  snap(); S = load(st.S); rebuild(); dlg.close(); toast(`Logged hit: ${fmt(st.r.dmg)} logged, ${fmt(R.totalDmg)} calculated`); };
+$('#fgFill').onclick = () => { if (!FGB) return; snap(); S = load(FGB.S); partChanged(); applyPick(); rebuild(); dlg.close(); toast(`${FGB.hero}'s build filled from the fight`); };
 $('#ioLoad').onclick = () => { try { const v = JSON.parse($('#ioTxt').value); snap(); S = load(v); rebuild(); dlg.close(); toast('Setup loaded'); } catch { $('#ioMsg').textContent = 'That text is not a saved setup.'; } };
 
 // The boss's share runs the damage formula again with this setup (KR.transfer); the Damage tab's target stands for the boss.
