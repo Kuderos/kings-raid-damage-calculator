@@ -616,3 +616,24 @@ After the Erze stacking fixes, every hero was checked for the same bug: an effec
 - **Chase S2** ("Crit DMG and ATK Spd grow stronger over time": 7325, S2 normal attacks +10%/+8% a stack, 60 stacks) and **Shamilla S1** ("grows stronger up to max 600%": 5314, +50% a stack, 25) are not clear enough from the text to count per stack; they still count once.
 - **Gremory T3 S1 dark** (M.DEF -6% on [Pochi's Mark]; its state stacks 5) counts once: the text doesn't say the mark stacks.
 - **Counters start at 0**, so ticking a stacking perk counts nothing until its counter is set.
+
+## Live patches of 2026-12-15 and 2026-12-19 (2026-12-19)
+
+heroes.js, bosses.js, runes.js and pets.js are rebuilt from the live client's tables as of 2026-12-19 (downloaded 2026-12-15 and 2026-12-19; 14 tables changed since the 2026-12-12 build). Runes and pets only get the new date; one boss skill text changed. Every hero row keeps its position.
+
+### Changed by the patches (now in the data)
+- **Aisha:** S2 Destruction Ray is now 265.7% + 638 (was 241.6% + 580). Mystic Boost (S3's hits, T5 dark's extra hits) is now 45% + 95 (was 60% + 127). UT4 is reworked: [Mystic Boost] DMG +20-50% by star and a flat own Crit DMG +40% (was DMG +50% and Crit DMG +1-2.5% a stack, up to 20; that stack, passive 2647, is no longer switched on by anything). T5 dark's cooldown is now 1 sec (timing only).
+- **Cleo:** T3 S3 light is now DMG +60% (was 40%).
+- **Erze:** T3 S1 dark is now +12% a use (was 10%), still up to 30. T5 dark's [Sweet Blood] now gives Crit DMG +20% a stack (was ATK +10%).
+- **Esker:** the soul weapon now gives ATK +12% and Crit DMG +20% a stack to all allies, up to 5; Advancement 1 now raises the cap to 7 and cuts S2's cooldown, with no Crit DMG of its own. T3 S3 light is now +40% (was 60%).
+- **Isolet:** S2 is now 153% + 242 a hit (was 102% + 161) and its Explosive Reaction 128.5% + 204 (was 85.7% + 136). T3 S2 dark is now +60% (was 80%). UT2 no longer adds DMG (it now lengthens Freeze), so its row is kept, empty. UT3: P.DMG taken +30% for 5 sec, flat (was 10-25% by star); the star value now reduces the enemy's ATK. SW Advancement 2 is now +20% DMG to non-Heroes (was 35%).
+- **Pansirone:** S2 now also inflicts a P.DMG DoT, 43.5% + 175 a tick for 10 sec (and Recovery -25%); his UW's +2.5% a stack applies to it.
+- **Viska, Seria:** text only. Viska's S4, book IV and T3 S1 light text now matches the tables the calculator already had.
+
+### How the refresh handles the newer tables
+- The SPRK skill text (faber's kingsraid-data, 2026-12-12) is older than these tables. Before this refresh, a damage part that didn't match the text took the text's numbers. With `--changed-since <older decoded client>`, a part whose table op changed since that client keeps the table's numbers (marked `tableNewer`; the page says so), and the text only gives its hit count. This applies to Aisha S2 and S3 and both Isolet S2 parts.
+- Text the patch changed in the client (gear, perks, soul weapon) replaces faber's in the labels. Skill descriptions keep faber's, because they carry the formulas.
+- A sweep of every changed op that heroes.js points to found each one in a changed row, so no other hard-coded value is stale.
+
+### Not in the live tables
+- **Velkazar's extra P.DMG reduction -30%** (skill 880176 on his wave, CampaignWaveTable 9900/3 and 9900/103) is in the test server's tables only. The calculator keeps his live -120% P / -190% M.

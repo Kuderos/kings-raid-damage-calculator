@@ -9,9 +9,13 @@ Hero data now comes from **SPRK** (faber's server emulator):
 - since 2026-12-13, the tables are the live patch of 2026-12-11/12 (Morrah, Esker, Shea, Isolet, Lewisia, Requina, Gladi,
   Kara, Tyrfas and others; see HERO_AUDIT.md, "Live patch of 2026-12-11/12"). That patch also changed the state table, so
   `--states` must point at the StateTable.jit of the same build as the tables.
+- since 2026-12-19, the tables are the live client of 2026-12-19 (patches of 2026-12-15 and 2026-12-19: Aisha, Cleo, Erze,
+  Esker, Isolet, Pansirone; see HERO_AUDIT.md, "Live patches of 2026-12-15 and 2026-12-19"). These tables are newer than
+  the SPRK text, so the rebuild passes `--changed-since <the previous decoded client>`: a damage part whose op changed since
+  then keeps the table's numbers (`tableNewer`), and gear, perk and soul weapon text the patch changed replaces faber's.
 
 Rebuild with:
-`python -I tools/extract_heroes.py <merged tables> heroes.js --text <kingsraid-data>/table-data/sprk/en/heroes --scaling <kingsraid-data>/table-data/sprk/formula-scaling.json --label "SPRK game client tables of 2026-12-12" --order-from heroes.js --states <decoded client>/data/TableJit/StateTable.jit`
+`python -I tools/extract_heroes.py <merged tables> heroes.js --text <kingsraid-data>/table-data/sprk/en/heroes --scaling <kingsraid-data>/table-data/sprk/formula-scaling.json --label "SPRK game client tables of 2026-12-19" --order-from heroes.js --states <decoded client>/data/TableJit/StateTable.jit --changed-since <previous decoded client>`
 (`<merged tables>` is the decoded client folder: `output/TableJit`, `output/TableData` and `output/heroes`.)
 
 ## What's new in the data
