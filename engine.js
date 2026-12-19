@@ -243,7 +243,7 @@
     // flags from the tables: ign = the part skips DEF; cond = it only fires while a condition holds (marks, HP...)
     // dot = damage over time: each tick is one hit, ticks can't crit (NoCritical in the tables), 'Continuous DMG' boosts it
     return { hero: h, skill: s, part: o, perHit: { ratio: byHit ? byHit[0] : ratio, flat }, ratio: total, flat: flat * hits, hits, books,
-      ignoresDef: !!o.ign, conditional: !!o.cond, dot: !!o.dot, noCrit: !!o.nc, stat: o.stat || null, stack: st, byHit, base: ratio };
+      ignoresDef: !!o.ign, conditional: !!o.cond, dot: !!o.dot, aa: !!o.aa, noCrit: !!o.nc, stat: o.stat || null, stack: st, byHit, base: ratio };
   }
 
   /* Hero modifiers (perks, UW, UT, passives) read from the game's operations by tools/hero_mods.py.

@@ -280,6 +280,7 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
     <p class="note" style="margin-top:0">These aren't settled from the game files yet, so the calculator doesn't use them. In-game numbers or patch notes would settle them.</p>
     <ul class="q">
       <li><b>Boss base stats (added 2026-12-19).</b> Every monster has a base stat block in the creature table (DMG reduction, Toughness, Weakness, crit and more), which the boss data now reads: Xanadus takes ×9.5 P.DMG / ×7.4 M.DMG, Mountain Fortress ×1.7 M.DMG, Protianus ×1.85 P.DMG, Velkazar ×2.2 P / ×2.9 M. KR Meter logs match the blocks for every boss logged so far, with these open points: <b>Velkazar</b>: the logs were taken on the test server, where he reads P.DMG reduction −150% against his block's −120%. The extra −30% is a passive the test server's tables add to his wave (skill 880176, P.DMG reduction −30% all fight); the live tables don't have it, so the calculator keeps −120%. Both reductions also drop another 40% with each neutralize (his ValokDown1 state, about every 30 sec); Use doesn't apply that, since it depends on the fight. <b>Protianus</b>’s block has P.Weakness +140% and so does her Skin passive; the game code adds both (+380% physical with the Skin’s +100%), but no Protianus fight has been logged to confirm it. Bosses’ Weakness reads +10% to +45% in the first seconds where neither the block nor a passive gives it; heroes probably add it by then.</li>
+      <li><b>Normal attacks with several sets (added 2026-12-19).</b> Normal attacks are read from the tables: the skills after a hero's base attack that deal damage. 34 heroes have more than one set (different hit counts or ratios). Most look like one combo, such as Gladi’s 67% ×1, ×3, ×2 and then 100%, but some may belong to a form, a state or gear (Hilda’s 180-300% set is the one her UT boosts). The tables don’t name them, so each part shows its skill ids. KR Meter logs match every set they recorded.</li>
       <li><b>Boss passives that start with the fight.</b> A boss skill that fires at battle start (trigger <code>OnStart</code>) keeps its effects for the whole fight in the game code, even with no duration, so Use applies them. The tables don't easily show whether something in the fight switches one off again, so two values are unconfirmed in game: <b>Kallax</b> (Challenge Raid, Hard) DMG reduction −10%, and <b>Kerberen</b> (Challenge Raid) DMG reduction −50%, which together with its +90% gives +40% at the start of the fight.</li>
       <li><b>Challenge Raid bosses that lose DMG reduction over time.</b> Garrow and Kerberen lose 20% DMG reduction every 10 sec, Kallax 20% and Thorpe 15% every 12 sec. These timers have no stack state, so the tables set no cap: each one adds a new effect that lasts the fight. Whether the server stops them somewhere is unconfirmed in game.</li>
       <li><b>Knockdown windows: what opens two of them.</b> Each boss's gimmick knocks it down, and the knockdown opens the Weakness window on its card (Lakreil, Tyrfas, Velkazar, Protianus and Mountain Fortress say how in their skill text). Two are inferred: <b>Thorpe</b>'s +150% is taken to follow breaking its Avalanche Blast shield (its text only says that stops the leap), and <b>Kerberen</b>'s skill text doesn't say what knocks it down.</li>
@@ -322,13 +323,13 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
 <div class="toast" id="toast" role="status"></div>
 
 <!-- ?v= makes browsers fetch new scripts after an update (GitHub Pages caches them 10 min): change it whenever a .js file changes -->
-<script src="heroes.js?v=2026-12-19c"></script>
-<script src="icons/index.js?v=2026-12-19c"></script>
-<script src="bosses.js?v=2026-12-19c"></script>
-<script src="runes.js?v=2026-12-19c"></script>
-<script src="pets.js?v=2026-12-19c"></script>
-<script src="engine.js?v=2026-12-19c"></script>
-<script src="ocr/read.js?v=2026-12-19c"></script>
+<script src="heroes.js?v=2026-12-19d"></script>
+<script src="icons/index.js?v=2026-12-19d"></script>
+<script src="bosses.js?v=2026-12-19d"></script>
+<script src="runes.js?v=2026-12-19d"></script>
+<script src="pets.js?v=2026-12-19d"></script>
+<script src="engine.js?v=2026-12-19d"></script>
+<script src="ocr/read.js?v=2026-12-19d"></script>
 <script>
 {
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -403,7 +404,7 @@ const SN = s => s.slot > 4 ? s.name : `S${s.slot} ${s.name}`;  // slots 5-6: T5 
 const rsStar = o => Math.min(Math.max((+(S.mods.n || {})[o.xh] || 6) - 1, 0), 5);
 const rsPart = o => HD ? KR.gearPart(HD.heroes.find(x => x.name === S.pick.hero), o, S.mods) : o;
 const partText = o => partText0(rsPart(o)) + (o.dist ? ', grows with distance to the target (point-blank value; ×2 at 7 m)' : '') + (o.rs && o.xh != null ? ` (${rsStar(o)}★ on its row${+(S.mods.n || {})[o.xh] ? '' : ', not owned'})` : '') + (o.gs ? (+(S.mods.n || {})[o.gs.xh] ? ` (${+(S.mods.n || {})[o.gs.xh] - 1}★ ${HD.heroes.find(x => x.name === S.pick.hero).mods[o.gs.xh].src.toUpperCase()} sets it)` : ` (${HD.heroes.find(x => x.name === S.pick.hero).mods[o.gs.xh].src.toUpperCase()} sets it by star when owned)`) : '');
-const partText0 = o => o.dot ? `DoT: ${+(o.r / 10).toFixed(1)}% ATK a tick${o.ticks ? ` ×${o.ticks} ticks (${o.ticks * o.tickMs / 1000} s)` : ''}${o.ign ? ', ignores DEF' : ''}${o.cond ? ', conditional' : ''}` : `${o.kind === 'state' ? 'Effect' : 'Hit'}: ${o.r || (!o.ps && !o.stat) ? +(o.r / 10).toFixed(1) + '% ATK' : ''}${o.ps ? `${o.r ? ' + ' : ''}${+(o.ps / 10).toFixed(1)}% a stack` : ''}${o.f || o.ff ? ' + flat' : ''}${o.stat ? `${o.r || o.f || o.ff ? ' + ' : ''}${+(o.sr * 100).toFixed(1)}% ${STATN[o.stat]}` : ''}${o.n > 1 ? ' ×' + o.n : ''}${o.ign ? ', ignores DEF' : ''}${o.race ? ', only vs ' + raceTxt(o) : ''}${o.perk ? ', ' + o.perk : o.cond ? ', conditional' : ''}`;
+const partText0 = o => o.aa ? `Normal attack (${o.aaSet}): ${+(o.r / 10).toFixed(1)}% ATK${o.f ? ' + flat' : ''}${o.n > 1 ? ' ×' + o.n : ''}${o.cond ? ', conditional' : ''}` : o.dot ? `DoT: ${+(o.r / 10).toFixed(1)}% ATK a tick${o.ticks ? ` ×${o.ticks} ticks (${o.ticks * o.tickMs / 1000} s)` : ''}${o.ign ? ', ignores DEF' : ''}${o.cond ? ', conditional' : ''}` : `${o.kind === 'state' ? 'Effect' : 'Hit'}: ${o.r || (!o.ps && !o.stat) ? +(o.r / 10).toFixed(1) + '% ATK' : ''}${o.ps ? `${o.r ? ' + ' : ''}${+(o.ps / 10).toFixed(1)}% a stack` : ''}${o.f || o.ff ? ' + flat' : ''}${o.stat ? `${o.r || o.f || o.ff ? ' + ' : ''}${+(o.sr * 100).toFixed(1)}% ${STATN[o.stat]}` : ''}${o.n > 1 ? ' ×' + o.n : ''}${o.ign ? ', ignores DEF' : ''}${o.race ? ', only vs ' + raceTxt(o) : ''}${o.perk ? ', ' + o.perk : o.cond ? ', conditional' : ''}`;
 function pickCard() {
   if (!HD) return '<p class="note">The hero data file did not load, so the hero picker is off. Type the skill values under Fine-tune.</p>';
   const P = S.pick, h = HD.heroes.find(x => x.name === P.hero) || HD.heroes[0], s = h.skills.find(x => x.slot === +P.slot) || h.skills[0];
@@ -564,7 +565,9 @@ function partChanged() { const h = HD.heroes.find(x => x.name === S.pick.hero), 
 function applyPick() {
   const q = HD && KR.heroSkill(HD, S.pick, S.mods); if (!q) return;
   S.skill.name = `${q.hero.name} ${SN(q.skill)}`; S.skill.ratio = q.ratio; S.skill.flat = q.flat; S.hit.bookPower = q.books; S.hit.ignoresDef = q.ignoresDef ? 1 : 0;
-  if (q.dot) { S.hit.type = 'dot'; S.hit.crit = 0; } else if (S.hit.type === 'dot') { S.hit.type = 'skill'; S.hit.crit = 1; }
+  if (q.dot) { S.hit.type = 'dot'; S.hit.crit = 0; } else if (q.aa) { if (S.hit.type === 'dot') S.hit.crit = 1; S.hit.type = 'aa'; }  // normal-attack parts
+  else if (S.hit.type === 'dot' || (S.hit.type === 'aa' && S.pick.aaSet)) { if (S.hit.type === 'dot') S.hit.crit = 1; S.hit.type = 'skill'; }
+  if (q.aa) S.pick.aaSet = 1; else delete S.pick.aaSet;
   if (q.noCrit && !q.dot) { S.hit.crit = 0; S.pick.ncOff = 1; } else if (S.pick.ncOff) { if (!q.dot) S.hit.crit = 1; delete S.pick.ncOff; }  // NoCritical hits (Max HP hits)
   for (const [id, v] of [['i-skill-name', S.skill.name], ['i-skill-ratio', +(q.ratio * 100).toFixed(4)], ['i-skill-flat', q.flat], ['i-hit-bookPower', +(q.books * 100).toFixed(4)]]) { const el = document.getElementById(id); if (el && el !== document.activeElement) el.value = v; }
 }
@@ -1020,7 +1023,7 @@ function partResult(slot, op) {
   C.pick.slot = slot; C.pick.op = op; C.pick.hits = KR.partHits(sk, op); C.pick.book = Math.min(C.pick.book, sk.books.length);
   C.pick.stacks = o.ps && !o.r && !o.f ? 1 : 0; C.pick.grow = '';
   const q = KR.heroSkill(HD, C.pick, C.mods); C.skill.ratio = q.ratio; C.skill.flat = q.flat; C.hit.bookPower = q.books; C.hit.ignoresDef = q.ignoresDef ? 1 : 0;
-  C.hit.type = q.dot ? 'dot' : C.hit.type === 'dot' ? 'skill' : C.hit.type; C.hit.crit = q.dot || q.noCrit ? 0 : (S.hit.type === 'dot' || S.pick.ncOff ? 1 : C.hit.crit); C.hit.stacks = 1;
+  C.hit.type = q.dot ? 'dot' : q.aa ? 'aa' : C.hit.type === 'dot' || (C.hit.type === 'aa' && S.pick.aaSet) ? 'skill' : C.hit.type; C.hit.crit = q.dot || q.noCrit ? 0 : (S.hit.type === 'dot' || S.pick.ncOff ? 1 : C.hit.crit); C.hit.stacks = 1;
   return KR.compute(C, { heroes: HD });
 }
 const partDamage = (slot, op) => partResult(slot, op).totalDmg;
@@ -1031,7 +1034,7 @@ function wholeSkill(q) {
   const sk = q.skill, inc = S.pick.parts || {}, cur = Math.min(+S.pick.op || 0, sk.ops.length - 1);
   const rows = sk.ops.map((o, i) => {
     const r = i === cur ? R : partResult(sk.slot, i), on = !o.off || !!(r.mods && r.mods.partOn);
-    const def = on && (o.dot || !o.cond) && !o.variant && !o.sidePart && KR.raceOK(o, S.target.race);
+    const def = on && (o.dot || !o.cond) && !o.variant && !o.sidePart && KR.raceOK(o, S.target.race) && (!o.aa || o.aaSet === sk.ops[cur].aaSet);  // normal attacks: one set
     return { o, i, dmg: r.totalDmg, on, use: inc[i] ?? def, cur: i === cur };
   });
   return { rows, total: rows.reduce((t, x) => t + (x.use ? x.dmg : 0), 0), n: rows.filter(x => x.use).length };
@@ -1041,8 +1044,9 @@ function drawTMParts() {
   const rows = [];
   h.skills.forEach(sk => {
     const use = sk.ops.map((o, i) => [o, i]).filter(([o]) => !o.off && (o.dot || !o.cond) && !o.variant && !o.sidePart && KR.raceOK(o, S.target.race));
-    const direct = use.filter(([o]) => !o.dot), dots = use.filter(([o]) => o.dot);
+    const direct = use.filter(([o]) => !o.dot && !o.aa), dots = use.filter(([o]) => o.dot);
     if (direct.length) rows.push([SN(sk), 'one cast' + (direct.some(([o]) => o.ign) ? ', ignores DEF' : ''), direct.reduce((t, [, i]) => t + partDamage(sk.slot, i), 0), 0]);
+    [...new Set(use.filter(([o]) => o.aa).map(([o]) => o.aaSet))].forEach(set => rows.push([SN(sk), `one attack (${set})`, use.filter(([o]) => o.aa && o.aaSet === set).reduce((t, [, i]) => t + partDamage(sk.slot, i), 0), 0]));
     dots.forEach(([o, i]) => rows.push([SN(sk), `DoT, one application${o.ticks ? ` (${o.ticks} ticks, ${o.ticks * o.tickMs / 1000} s)` : ''}`, partDamage(sk.slot, i), 1]));
   });
   if (!rows.length) { el.innerHTML = ''; return; }
