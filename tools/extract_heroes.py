@@ -18,6 +18,8 @@ ap = argparse.ArgumentParser()
 ap.add_argument('krtd'); ap.add_argument('out'); ap.add_argument('--text'); ap.add_argument('--scaling'); ap.add_argument('--label', default='')
 ap.add_argument('--order-from', help='an earlier heroes.js: modifier rows keep their positions from it')
 ap.add_argument('--states', help="the client's raw StateTable.jit, for stack caps")
+ap.add_argument('--changed-since', help='an older decoded client: a damage op whose values changed since then is newer than '
+                'the SPRK text, so its table numbers stay and the text only gives the hit count')
 A = ap.parse_args()
 KR = Path(A.krtd); OUT = Path(A.out)
 sys.path.insert(0, str(KR))
@@ -27,6 +29,15 @@ rb = H.HeroTableDataRebuilder(KR / 'output')
 TJ = KR / 'output' / 'TableJit'
 load = lambda n: json.load(open(TJ / n, encoding='utf-8'))
 sv = rb._resolve_string_pool_value
+# --changed-since: ops whose Value differs from the older build (string-pool entries resolved in each build's own pool)
+CHANGED = set()
+if A.changed_since:
+    _od = Path(A.changed_since) / 'output' / 'TableJit'
+    _oo, _op = (json.load(open(_od / n, encoding='utf-8')) for n in ('OperationData.json', 'StringPool.json'))
+    _osv = lambda v: _op[v] if isinstance(v, int) and 0 <= v < len(_op) else v
+    for _k, _o in rb.operation_data.items():
+        _p = _oo.get(_k)
+        if _p is None or [str(_osv(v)) for v in (_p.get('Value') or [])] != [str(sv(v)) for v in (_o.get('Value') or [])]: CHANGED.add(_k)
 hero_name = lambda i: rb.localization.get(f'CREATURE_NAME_{i}', '')
 
 DMG = {10: 'any', 12: 'phys', 14: 'magic', 16: 'state', 17: 'crit'}
@@ -178,11 +189,24 @@ def books(tiers, skill):
 
 hero_files = {p.stem: json.load(open(p, encoding='utf-8')) for p in (KR / 'output' / 'heroes').glob('*.json')}
 text_files = {p.stem: json.load(open(p, encoding='utf-8')) for p in Path(A.text).glob('*.json')} if A.text else {}
+# --changed-since: text the patch changed (the older client's own text vs this one's) replaces faber's, where faber's still
+# reads like the older client's (gear, perks, soul weapon; skill texts carry faber's formulas, so they stay)
+if A.changed_since and text_files:
+    _tg = lambda x: re.sub(r'\[[0-9a-fA-F]{6}\]|\[-\]', '', str(x))
+    def _patch_text(f, old, new, path=()):
+        for k in set(old) & set(new) & set(f):
+            if isinstance(f[k], dict) and isinstance(old[k], dict) and isinstance(new[k], dict): _patch_text(f[k], old[k], new[k], path + (k,))
+            elif _tg(old[k]) == _tg(new[k]): continue
+            elif _tg(f[k]) == _tg(old[k]) or path[:1] in (('uw',), ('uts',), ('sw',)): f[k] = new[k]  # gear text: the patch's wording wins
+            else: print(f"text: {_n} {'.'.join(path + (k,))} changed in the client; faber's text (formulas) kept", file=sys.stderr)
+    for _n, _f in text_files.items():
+        _po, _pn = (Path(d) / 'output' / 'heroes' / f'{_n}.json' for d in (A.changed_since, A.krtd))
+        if _po.exists() and _pn.exists(): _patch_text(_f, json.load(open(_po, encoding='utf-8')), json.load(open(_pn, encoding='utf-8')))
 TAGS = re.compile(r'\[[0-9a-fA-F]{6}\]|\[-\]')
 
 # The flat must start a term ("(156 + 156 * ..."), not end one ("P.DEF / 1000 + 169 * ..." is Clause's DEF-based damage).
 FORMULA = re.compile(r'(?<![\d.])(?<![*/] )(\d+(?:\.\d+)?) \+ (\d+(?:\.\d+)?) \* Level Scaling\(Skill Level\) \* Awakening Coefficient \+ (\d+(?:\.\d+)?)% of (?:P\.|M\.)?(?:ATK|P\.ATK|M\.ATK)')
-RECON = {'same': 0, 'fromText': 0, 'variant': 0, 'sidePart': 0, 'flagged': 0}
+RECON = {'same': 0, 'fromText': 0, 'tableNewer': 0, 'variant': 0, 'sidePart': 0, 'flagged': 0}
 
 def reconcile(dmg, desc):
     """SPRK's public tables stop at 2026-11-27; faber's SPRK text carries later rebalances. For each damage part:
@@ -202,8 +226,19 @@ def reconcile(dmg, desc):
     RECON['same'] += len(parts) - len(unmatched)
     left = [t for t in text if t not in {key(o) for o in parts}]
     groups = list(dict.fromkeys(key(o) for o in unmatched))
+    # Parts changed in the tables after the text was written (--changed-since): pair each value group with a text formula,
+    # by size, when the counts match and every pair moved by about the same factor (a rebalance, not a new formula).
+    pair = {}
+    if unmatched and len(groups) == len(left) and all(f"{o['skill']}_{o['op']}" in CHANGED for o in unmatched):
+        gs, ts = sorted(groups, key=lambda g: -g[2]), sorted(left, key=lambda t: -t[2])
+        fac = [g[2] / t[2] for g, t in zip(gs, ts) if t[2]]
+        if len(fac) == len(gs) and max(fac) / min(fac) < 1.1:
+            m = dict(zip(gs, ts)); pair = {id(o): m[key(o)] for o in unmatched}
     for o in unmatched:
-        if len(groups) == 1 and len(left) == 1:
+        if id(o) in pair:
+            o['_tk'] = pair[id(o)]; o['tableNewer'] = 1; RECON['tableNewer'] += 1
+            o['textSays'] = '{:g}% + {:g} (F {:g})'.format(pair[id(o)][2], pair[id(o)][0], pair[id(o)][1])
+        elif len(groups) == 1 and len(left) == 1:
             fl, F, r = left[0]
             o.update({'r': round(r * 10), 'f': fl, 'fromText': 1}); o['ff'] = [o['ff'][0] if o['ff'] else 5, F] if F else None
             RECON['fromText'] += 1
@@ -213,14 +248,16 @@ def reconcile(dmg, desc):
             o['sidePart'] = 1; RECON['sidePart'] += 1  # plain % of ATK, no flat: a summon/enhanced attack the text gives no formula for
         else:
             o['textSays'] = ', '.join(f'{r:g}% + {fl:g} (F {F:g})' for fl, F, r in text); RECON['flagged'] += 1
+    tk = lambda o: o.get('_tk') or key(o)
     for o in parts:  # a formula with no multiplier lands once only when another formula has one; else the skill's count applies
-        k = key(o)
-        grp = [x for x in parts if key(x) == k and not x.get('off')]
+        k = tk(o)
+        grp = [x for x in parts if tk(x) == k and not x.get('off')]
         # one part per hit: as many parts as the multiplier, in one skill (Gau S1 520:1/2) or in a skill's hit chain
         # (Roi S1 434/435/436); not copies across forms (Dark Lord Kasel 8410 / 8419 [Dark Lord], each 2 hits)
         if k in mult and len(grp) == mult[k] > 1 and (len({x['skill'] for x in grp}) == 1 or all(x.get('_blk') for x in grp)): o['n'] = 1
         elif k in mult: o['n'] = mult[k]
         elif k in text and mult: o['n'] = 1   # another formula carries the multiplier, so this one lands once
+    for o in parts: o.pop('_tk', None)
 
 HIT_VERB = r'(?:attack|hit|strike|shoot|fire|slash|stab|deal|launch|throw|swing|smash|bombard|summon)'
 
@@ -384,8 +421,9 @@ STACKS = {
              5649: {'stk': {'atk': 0}, 'by': [{'src': 'uw', 'set': [80, 90, 110, 130, 160, 200]}], 'label': 'UW: ATK per Skill hit'},
              # S2's [Eternal Thirst]: one 15 s state (DMG +25%, S3's non-Hero hits on), not a [Soaking Blood] stack
              5650: {'label': 'S2 [Eternal Thirst] state, 15 s', 'nomax': 1},
-             # T3 S1 dark: each S1 use +10% DMG on both S1 hits (5610_5/6, state ErzeSkill1_Dark1), up to 30 stacks
-             't3s1d': {'fx': [{'k': 'sp', 'slot': 1, 'skill': 5610, 'part': p, 'perStack': .1, 'stack': 'S1 uses (T3 S1 dark)', 'cap': 30,
+             # T3 S1 dark: each S1 use +DMG on both S1 hits (5610_5/6, state ErzeSkill1_Dark1), up to 30 stacks; the % from the op
+             # (10% until the 2026-12-19 live tables, then 12%)
+             't3s1d': {'fx': [{'k': 'sp', 'slot': 1, 'skill': 5610, 'part': p, 'perStack': int(sv(rb.operation_data[f'5610_{p + 4}']['Value'][2])) / 1000, 'stack': 'S1 uses (T3 S1 dark)', 'cap': 30,
                                'at': f'5610:{p + 4}'} for p in (1, 2)]},
              # soul weapon: +2% DMG per Essence of Greed stack (93005611_1, 4% with Advancement 1), 15 stacks, 30 with Advancement 2
              'sw': {'stk': {'sp': 15}, 'by': [{'src': 'sw2', 'set': 30}]},
@@ -520,7 +558,8 @@ GEAR = {
     'Naila': {'uw': {'norm': 1, 'stk': {'boss': 10}}},  # P.DMG taken counts once
     'Rodina': {'ut1': {'norm': 1, 'stk': {'atk': 4}, 'vs': {'atk': _P(.1, .12, .14, .17, .21, .25)}}},
     'Jane': {'ut3': {'norm': 1, 'stk': {'defDown': 10}}},  # DMG +20-50% once; the M.DEF -5% stacks
-    'Aisha': {'ut4': {'norm': 1, 'stk': {'cdmg': 20}, 'vs': {'cdmg': _P(.01, .012, .014, .017, .021, .025)}}},
+    # 2026-12-19 live tables: UT4 is now DMG +20-50% by star and a flat own Crit DMG +40%; passive 2647 (the old Crit DMG stacks) is enabled by nothing
+    'Aisha': {'ut4': {'norm': 1}, 2647: {'drop': 1}},
     'Fluss': {'ut1': {'norm': 1, 'stk': {'sp': 10}, 'vs': {'sp': _P(.04, .048, .058, .07, .084, .1)}}},
     'Nyx': {'ut4': {'norm': 1, 'stk': {'cdmg': 20}, 'vs': {'cdmg': _P(.01, .012, .014, .017, .021, .025)}}},
     'Mitra': {'ut4': {'norm': 1, 'stk': {'cdmg': 25}, 'one': ['cdmg']}, 3540: {'drop': 1}, 3544: {'drop': 1}, 3545: {'drop': 1},
