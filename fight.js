@@ -242,7 +242,13 @@
       if (k !== 'aa') skillMult = Math.floor((1000 + skillMult) * d('Skill DMG') - 1000);
       why.push('stats from the end of the fight, moved to this hit by its buffs (log before 0.1.22)');
     }
-    let mods = 0; const ps = partSums(L, C, x); for (const lab in ps) if (MODLAB.has(lab)) mods += ps[lab];
+    // damage modifiers: every one that ran on the hit (meter 0.1.23 on), else the buff ones the hit's parts show
+    let mods = 0; const ml = C.modln != null ? x[C.modln] : null;
+    if (ml != null) mods = ml / 1e6; else { const ps = partSums(L, C, x); for (const lab in ps) if (MODLAB.has(lab)) mods += ps[lab]; if (exact) why.push('damage modifiers: only buffs logged'); }
+    // block: × (1000 − min(500 + the target's block power, 1000)) / 1000. DefaultBlockPower 500 is read off logged
+    // blocked hits (Tersio: physical ×0.5 with block power 0, magic ×0.131 with 369); MaxBlockPower 1000 is the code's default
+    let block = 1;
+    if ((flags & F.Blocked) && !(flags & F.IgnBlock) && ac[P + 'block'] != null) block = (1000 - Math.min(500 + Math.max(0, a('block')), 1000)) / 1000;
     const h = heroOf(src, HD), part = h && partOf(h, x[C.skill], x[C.sub]);
     // the skill's own modifiers (books, skill effects) and the stack count: logged from meter 0.1.22, else books from the hero data
     const mr = L.mods && rowAt(L.mods[src.uid + ':' + x[C.sub] + ':' + x[C.op]], x[C.ms]), mc = idx(L.modCols), m = n => mr ? mr[1 + mc[n]] || 0 : 0;
@@ -250,14 +256,14 @@
     if (mr) book = m('skillR') / 1000;
     else if (part && part.slot >= 1 && part.slot <= 4 && books[part.slot]) { const o = part.s.ops[part.op], bl = o.bk || part.s.books || []; book = bl[books[part.slot] - 1] || 0; }
     if (!mr && exact) why.push('skill modifiers not logged for this part');
-    if (flags & F.Blocked) why.push('blocked (the calculator has no block)');
+    if ((flags & F.Blocked) && block === 1) why.push('blocked (block power not in this log)'); else if (flags & F.Blocked) why.push('blocked');
     if (k === 'dot' && !mr) why.push('damage over time: stacks are not logged');
     if (k === 'xfer') why.push('Casket / Stone share');
     return { x, C, src, tgt, h, part, k, why, exact: exact && !!mr, flags, dmg, raw,
       inp: { crit: !!(flags & F.Crit), ignDef: !!(flags & F.IgnDef), def: ar[1 + ac[P + 'def']], pierce: s(P + 'pierce'), mPierce: m('pierce'), atkLv: src.level, defLv: tgt.level,
         tough: (flags & F.IgnTough) ? 0 : Math.min(a('tough'), L.maxTough || 1000), weak: (flags & F.IgnWeak) ? 0 : a('weak'), cweak: a('cweak'),
         defPow: (flags & F.IgnDefPow) ? 0 : a('defpow'), cdmg: cdmg + m('cdmg'), ap, skillMult, spFlat: m('skillAdd'), idef: s(P + 'idef') + m('idef'), dot: s(P + 'dot') + m('dot'),
-        stack: mr ? Math.max(1, m('stack')) : 1, mods: Math.exp(mods), book, atk: x[C.atk] || 1 } };
+        stack: mr ? Math.max(1, m('stack')) : 1, mods: Math.exp(mods) * block, book, atk: x[C.atk] || 1 } };
   }
   // the calculator state for one logged hit: ATK and every stat as logged, skill = the logged base damage
   function hitState(L, i, books) {
