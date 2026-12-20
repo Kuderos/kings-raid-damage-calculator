@@ -390,6 +390,7 @@
     const apply = (e, n, star, why) => {
       if (e.who === 'other' || e.base) return;  // another ally's (OTHER_ALLY in tools/hero_mods.py); an add-on (counted with its base)
       if (e.one && !reach(e)) return;  // one ally's buff, and your hero isn't that ally
+      if (e.cond === 'target is not a boss') return;  // every target here is a boss: the op's boss twin counts instead (Nicky SW 4%, not 2% + 4%)
       if (ctx.support && e.k !== 'on' && !(e.who === 'team' || (!e.who && TEAM_DEBUFF.has(e.k)))) return;  // a support: team buffs and enemy debuffs only
       if (e.race && e.k !== 'race' && !raceOK(e, ctx.race)) return;
       if (e.onPart && !(e.skill === part.skill && isPart(e))) return;  // one damage part only (Rodina S1 book IV: Crit DMG +50%)  // only against one race (Yanne SW: +60% vs Dragons; 'Hero' = PvP)

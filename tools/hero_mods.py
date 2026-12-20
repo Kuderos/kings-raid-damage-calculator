@@ -25,6 +25,15 @@ COND = {4: 'HP ratio', 5: 'HP above', 6: 'HP at or above', 7: 'HP below', 8: 'HP
 ALLY = {5, 7, 8, 10, 11, 13, 14, 16, 17, 19, 20, 22, 23, 25, 26, 28, 29, 31, 32, 34, 39, 40, 42, 43, 45, 48, 49}
 ENEMY = {6, 9, 12, 15, 18, 21, 24, 27, 30, 33, 41, 44, 46, 47}
 PERM = 999999
+
+
+def cond_label(o):
+    """An op's condition as text. ConditionReverseCheck flips it (OperationConditionFactory.MeetCondition): soul weapon
+    debuffs come as a pair, one op for non-bosses (reversed) and one for bosses (Nicky SW 93009511: 2% / 4% per stack),
+    and only one of them runs on a target. Only the boss check is flipped here; other reversed conditions keep their label."""
+    t = o['ConditionType']
+    if t == 21 and o.get('ConditionReverseCheck'): return 'target is not a boss'
+    return COND.get(t, f'condition {t}')
 BUFF = {'ModPowerR': 'atk', 'ModPower': 'atkFlat', 'ModCriticalPower': 'cdmg', 'ModPiercePower': 'pen', 'ModAttackPower': 'amp',
         # P./M. DEF penetration (Epis S3 M.Pen 300, T3 S3 dark 500): counted as penetration; the hero deals that type
         'ModPhysicalPiercePower': 'pen', 'ModMagicalPiercePower': 'pen'}
@@ -235,7 +244,7 @@ class Mods:
                 if linked >= 60000000 > skill: continue
                 if linked and linked not in seen and len(seen) < 8:
                     for g in self.effects(linked, slot_of, seen=seen):
-                        if o['ConditionType'] and 'cond' not in g: g['cond'] = COND.get(o['ConditionType'], f'condition {o["ConditionType"]}')
+                        if o['ConditionType'] and 'cond' not in g: g['cond'] = cond_label(o)
                         out.append(g)
                 continue
             elif t in DMG_OPS:
@@ -252,7 +261,7 @@ class Mods:
             if e.get('who') == 'team' and o.get('TargetType') in (1, 3) and who_skill in ONE_ALLY:
                 e['one'], ex = ONE_ALLY[who_skill]
                 if ex: e['ex'] = 1
-            if o['ConditionType']: e['cond'] = COND.get(o['ConditionType'], f'condition {o["ConditionType"]}')
+            if o['ConditionType']: e['cond'] = cond_label(o)
             if o['ConditionType'] == 19:  # only against a race, as on damage parts: 'Dragon', '!Hero' (the engine checks it)
                 e['race'] = ('!' if o.get('ConditionReverseCheck') else '') + '|'.join(str(self.sv(x)) for x in (o.get('ConditionValue') or []))
             if o['ConditionType'] == 17:  # 'skill level': only while this UW/UT op (its star) is equipped
