@@ -495,7 +495,7 @@ function modsCard(BP = 'mods', si = -1) {
   const sup = si >= 0, h = HD && HD.heroes.find(x => x.name === (sup ? S.sup[si].hero : S.pick.hero));
   if (!h || !h.mods) return '';
   if (!sup && S.mods.hero !== h.name) S.mods = { hero: h.name, n: {}, g: {}, k: {}, t1: [], t2: [], enemies: S.mods.enemies || 1, mana: 120, pdef: 0, mdef: 0, hp: 0, manaOrbs: 0, hpLost: 0, stk: {} };
-  const MS = get(BP); MS.n = MS.n || {}; MS.g = MS.g || {};
+  const MS = get(BP); MS.n = MS.n || {}; MS.g = MS.g || {}; KR.foldRows(h, MS, true);  // ticks on rows the cleanup hid move to the row that holds them
   const usesMana = h.mods.some(m => JSON.stringify(m.fx).includes('"perMana"'));
   const usesManaPct = h.mods.some(m => JSON.stringify(m.fx).includes('"manaRatio"')), usesHpLost = h.mods.some(m => JSON.stringify(m.fx).includes('"hpLost"'));
   const stacksUsed = [...new Map(h.mods.flatMap(m => m.fx).flatMap(e => [e, ...(e.k === 'on' && e.gives || [])]).filter(e => e.perStack != null).map(e => [e.stack, e.cap])).entries()];  // a perk's switched-on effect too
@@ -510,17 +510,19 @@ function modsCard(BP = 'mods', si = -1) {
   const fxList = (m, star) => [...m.fx.filter(e => fxText(e, starOf(e, star))).map(e => `<span class="${hits(e) ? 'fxhit' : other(e) ? 'fxoff' : ''}">${esc(fxText(e, starOf(e, star), mult(e)))}</span>`),
     m.stk && !KR.stackCap(h, m, MS) && m.capBy && `<span>stacks once you own the ${m.capBy.map(b => b.src.toUpperCase()).join(' or ')}</span>`,
     m.stk && KR.stackCap(h, m, MS) > 0 && `<span>per stack, up to ${KR.stackCap(h, m, MS)}${m.dblAtMax ? ', doubled at max' : ''}${Object.keys(m.stk).length < new Set(m.fx.map(e => e.k)).size ? ' (the rest once)' : ''}</span>`,
-    m.raisesCap && `<span>Raises a stack cap: set its star to count it</span>`].filter(Boolean).join(' · ');
+    m.raisesCap && `<span>Raises a stack cap: set its star to count it</span>`,
+    m.pool && `<span>one stack between all ${m.pool} hit variants of the skill (the game stacks it by state)</span>`].filter(Boolean).join(' · ');
   const label = m => esc(m.label.replace(/\{\d\}/g, '…').replace(/ \(skill \d+\)/, ''));
   const row = (ctl, m, star) => `<div class="mod">${ctl}<div><div class="mlab" title="${label(m)}">${label(m)}</div><div class="mfx">${fxList(m, star)}</div></div></div>`;
   const numSel = (i, opts, lab) => { const v = Math.min(+(MS.n[i] || 0), opts[opts.length - 1]); return `<select data-p="${BP}.n.${i}" data-k="sel">${opts.map(o => `<option value="${o}" ${v === o ? 'selected' : ''}>${lab(o)}</option>`).join('')}</select>`; };
-  const M = h.mods.map((m, i) => ({ m, i }));
+  const M = h.mods.map((m, i) => ({ m, i })).filter(x => !x.m.hide);  // hidden: the row named in 'into' holds it (tools/row_cleanup.py)
+  const live = x => !x.m.quiet, Q = M.filter(x => x.m.quiet && !(x.m.src === 'uw' || /^ut\d/.test(x.m.src)) && !x.m.group && !/^t[12]$/.test(x.m.src));
   const P = h.perks || {}, info = HD.perkInfo || {};
   // which side of a light/dark group is picked: 'l', 'd' or '' (older saves store the mod's number)
   const side = g => { const v = MS.g[g]; if (v === 'l' || v === 'd' || v === 'ld') return v; const x = +v && h.mods[+v - 1]; return x ? x.src.slice(-1) : ''; };
   const modOf = src => M.find(x => x.m.src === src), modNamed = (t, nm) => M.find(x => x.m.src === t && x.m.label.split(':')[0] === nm);
   const tile = (key, icon, name, text, on, cost, m) => `<button class="perk${on ? ' on' : ''}${m && m.m.fx.some(hits) ? ' hit' : ''}" data-perk="${esc(BP + '|' + key)}" aria-pressed="${on}" title="${esc(name + ': ' + text)}${m ? '' : '\n(no damage effect)'}">`
-    + iconImg(icon) + `<span class="pc">${cost}</span>${m ? '<i class="pdot" aria-hidden="true"></i>' : ''}</button>`;
+    + iconImg(icon) + `<span class="pc">${cost}</span>${m && !m.m.quiet ? '<i class="pdot" aria-hidden="true"></i>' : ''}</button>`;
   const picked = [];
   const tierRow = (t, body) => `<div class="prow"><div class="ptier">${t}</div><div class="ptiles">${body}</div></div>`;
   const t12 = t => (P[t] || []).map(nm => { const on = MS[t].includes(nm), m = modNamed(t, nm), pi = info[nm] || {};
@@ -536,10 +538,10 @@ function modsCard(BP = 'mods', si = -1) {
   const pickedList = picked.length ? picked.map(x => `<div class="mod">${iconImg(x.icon || '', 'picon')}<div><div class="mlab">${esc(x.name)}: ${esc(x.text || '')}</div><div class="mfx">${x.m ? fxList(x.m.m) || '<span class="fxoff">No damage effect</span>' : '<span class="fxoff">No damage effect</span>'}</div></div></div>`).join('')
     : `<p class="note">Click perks to pick them, like the game's perk screen. A red dot marks perks that change damage.</p>`;
   const gear = M.filter(x => x.m.src === 'uw' || /^ut\d/.test(x.m.src));
-  const pas = M.filter(x => x.m.src === 'passive');
-  const swr = M.filter(x => /^sw\d?$/.test(x.m.src));  // soul weapon cast and advancements
-  const skr = M.filter(x => x.m.src === 'skill');  // the skills' own buffs and debuffs
-  const bkr = M.filter(x => x.m.src === 'book');  // skill books: always counted, as if all learned
+  const pas = M.filter(x => x.m.src === 'passive' && live(x));
+  const swr = M.filter(x => /^sw\d?$/.test(x.m.src) && live(x));  // soul weapon cast and advancements
+  const skr = M.filter(x => x.m.src === 'skill' && live(x));  // the skills' own buffs and debuffs
+  const bkr = M.filter(x => x.m.src === 'book' && live(x));  // skill books: always counted, as if all learned
   const starOpt = v => v ? (v - 1) + '★' : 'Not owned';
   const capOf = x => x.m.stk ? KR.stackCap(h, x.m, MS) : x.m.max;  // a stack cap gear can raise (Laudia's UW)
   const cnt = x => { const mx = capOf(x) || (x.m.stack ? 10 : 1); return Array.from({ length: mx + 1 }, (_, k) => k); };
@@ -556,6 +558,7 @@ function modsCard(BP = 'mods', si = -1) {
     + (bkr.length ? `<h3>Skill books</h3><p class="note" style="margin:0 0 6px">Counted as if every book is learned. Book effects that raise a buff or a stack count only while that row is on.</p>` + bkr.map(x => row('<span class="note" style="min-width:52px">Learned</span>', x.m)).join('') : '')
     + (swr.length ? `<h3>Soul weapon</h3><p class="note" style="margin:0 0 6px">On while the soul weapon is active (its duration is on each effect). Advancements need the cast on too.</p>` + swr.map(x => row(x.m.stk ? numSel(x.i, cnt(x), v => v ? `On ×${v}` : 'Off') : numSel(x.i, [0, 1], v => v ? 'On' : 'Off'), x.m)).join('') : '')
     + (pas.length ? `<h3>Passives, marks and stacks</h3><p class="note" style="margin:0 0 6px">Set how many are active: 0 is off, 1 is on, higher is stacks.</p>` + pas.map(x => row(x.m.with ? `<span class="note" style="min-width:52px">With ${esc((M.find(y => y.m.src === x.m.with) || { m: { label: x.m.with } }).m.label.split(':')[0])}</span>` : numSel(x.i, cnt(x), v => v), x.m)).join('') : '')
+    + (Q.length ? `<details class="quiet"><summary class="lbl">No effect on damage (${Q.length})</summary><p class="note" style="margin:0 0 6px">Read from the tables, but nothing here changes a hit: extra hits are parts of their own (pick them under Skill → Extra hits), the rest heal, shield or change things the calculator doesn't model.</p>` + Q.map(x => row('<span class="note" style="min-width:52px">—</span>', x.m)).join('') + `</details>` : '')
     + flds(f(BP + '.enemies', 'Enemies (for per-enemy effects)'), ...(usesMana ? [f(BP + '.mana', 'Mana Recovery/Sec')] : []),
         ...statsUsed.flatMap(k => k === 'atk' ? [f(BP + '.atk', 'ATK in battle (0 = worked out from the next three)'), f(BP + '.sheetAtk', 'Sheet ATK (stat page)'),
           f(BP + '.atkPct', 'Its %ATK buffs in battle', 'pct'), f(BP + '.atkFlat', 'Its flat ATK buffs in battle')] : [f(BP + '.' + k, { pdef: 'P.DEF (stat page)', mdef: 'M.DEF (stat page)', hp: 'Max HP (stat page)', cdmg: 'Crit DMG (stat page; 550 = 550%)' }[k])]),

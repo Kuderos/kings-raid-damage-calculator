@@ -362,6 +362,18 @@
     });
     return out;
   }
+  /* Rows tools/row_cleanup.py hid (hide, into = the row that holds the same game state now): a save made before the
+     cleanup may still tick the hidden row. Its count moves to that row (the larger of the two counts), so old saves
+     keep their value and the hidden row never counts on its own. mutate: write into sel (the page's own state). */
+  function foldRows(h, sel, mutate) {
+    if (!h || !sel || !h.mods.some(m => m.hide)) return sel;
+    const out = mutate ? sel : { ...sel, n: { ...(sel.n || {}) }, k: { ...(sel.k || {}) } };
+    out.n = out.n || {}; out.k = out.k || {};
+    h.mods.forEach((m, i) => { if (!m.hide || m.into == null) return;
+      for (const f of ['n', 'k']) { const v = out[f][i]; if (v == null || v === '') continue;
+        if (+v > (+out[f][m.into] || 0)) out[f][m.into] = v; delete out[f][i]; } });
+    return out;
+  }
   function modTotals(D, pick, sel, ctx = {}) {
     // X: DMG vs bosses / non-heroes / one race as the game applies them. Each op is its own IAttackModifier
     // (ModAttackByBoss / ModAttackByRace: amount x (1000 + v x stacks) / 1000, one after another), so effects multiply;
@@ -372,6 +384,7 @@
     const dd = D && D.heroes.find(x => x.name === pick.hero), s = dd && dd.skills.find(x => x.slot === +pick.slot);
     const h = ctx.support ? D.heroes.find(x => x.name === ctx.support) : dd;
     if (!h || !s || !sel || sel.hero !== h.name) return T;
+    sel = foldRows(h, sel);
     const part = s.ops[Math.min(+pick.op || 0, s.ops.length - 1)], magic = part.kind === 'magic' || (part.kind === 'state' && dd.dmg === 'magic'), enemies = Math.max(1, +sel.enemies || 1);
     const isPart = e => e.part === part.op || (part.same || []).includes(e.part);  // same = identical copies merged into this part
     // A summon's hit (Seves, part.sm): his ATK % is his own ('satk'); DMG vs a race is a damage modifier on Maya, not a stat,
@@ -423,7 +436,7 @@
     // a skill row another row replaces (m.unless = that passive's skill id) doesn't count while that row is on
     const replaced = m => m.unless && h.mods.some((x, j) => x.label.endsWith(`(skill ${m.unless})`) && count00(x, j));
     const count0 = (m, i) => replaced(m) ? 0 : count00(m, i);
-    const count00 = (m, i) => m.src === 'book' ? 1 : m.group ? (picked(m, i) ? 1 : 0) : /^t[12]$/.test(m.src) ? Math.max(perk(m), +(sel.n || {})[i] || 0) : +(sel.n || {})[i] || 0;
+    const count00 = (m, i) => m.hide ? 0 : m.src === 'book' ? 1 : m.group ? (picked(m, i) ? 1 : 0) : /^t[12]$/.test(m.src) ? Math.max(perk(m), +(sel.n || {})[i] || 0) : +(sel.n || {})[i] || 0;
     // soul weapon advancements (sw1, sw2) change the cast: they count only while the cast row (sw) is on
     const swOn = h.mods.some((m, i) => m.src === 'sw' && count0(m, i));
     // a row 'with' another counts exactly when that row does (Erze: Advancement 2's max-stack bonus)
@@ -867,6 +880,6 @@
     return sets.map(x => ({ ...x, gain: times.map(t => tmScore(S, r, x.counts, t) - 1) }));
   }
 
-  const api = { ARTIFACTS, ART_TEAM, artTotals, supTotals, supAtk, runeTotals, RAIDER_DMG, XFER, transfer, compute, defaults, sheetExample, stackInfo, scaleMod, hitDamage, heroSkill, gearPart, partHits, raceOK, modTotals, stackCap, defK, soften, FORMULA, TEAM_COLS, TEAM_ROWS, AA_BUFFS, LAVRIL_OPTS, GALG_TIMES, GALG_MIXES, BOSSES, QUIRKS, TM_LINES, tmScore, tmRank, tmSetup, tmCurve, penCurve, critCurve, critResCurve, critChance, shredCurve, aspdCurve };
+  const api = { ARTIFACTS, ART_TEAM, artTotals, supTotals, supAtk, runeTotals, RAIDER_DMG, XFER, transfer, compute, defaults, sheetExample, stackInfo, scaleMod, hitDamage, heroSkill, gearPart, partHits, raceOK, modTotals, foldRows, stackCap, defK, soften, FORMULA, TEAM_COLS, TEAM_ROWS, AA_BUFFS, LAVRIL_OPTS, GALG_TIMES, GALG_MIXES, BOSSES, QUIRKS, TM_LINES, tmScore, tmRank, tmSetup, tmCurve, penCurve, critCurve, critResCurve, critChance, shredCurve, aspdCurve };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.KR = api;
 })(this);

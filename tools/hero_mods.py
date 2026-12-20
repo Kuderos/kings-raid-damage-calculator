@@ -27,12 +27,37 @@ ENEMY = {6, 9, 12, 15, 18, 21, 24, 27, 30, 33, 41, 44, 46, 47}
 PERM = 999999
 
 
-def cond_label(o):
+# Conditions with values worth spelling out (NShared.NOperationCondition, dectest decompile):
+#   3 Random: NextRandom(1000) < v (a per-mille chance)   20 BattleDefineCode: the battle's code is one of the values
+#   23 Chapter: DungeonData.ChapterIndex is one of the values (Valance 10 = Technomagic Kingdom)
+#   27 CreaturePositionType: the TARGET hero's position (Front/Middle/Rear)   28 CreatureIndex: the target is that creature
+#   29 HeroEquipTypeCount [type, n, compare, onCaster]: how many items of an equip type the target (caster if 'True') wears
+COND.update({1: 'all of several conditions', 2: 'one of several conditions', 3: 'chance', 20: 'battle mode', 22: 'stamina type',
+             23: 'chapter', 27: 'target position', 28: 'target is one creature', 29: 'gear set count', 30: 'damage comparison'})
+CHAPTER = {10: 'Technomagic Kingdom'}
+MODE = {'Arena': 'Arena', 'Arena2': 'Arena (mode 2)', 'Arena3': 'Arena (mode 3)', 'GuildRaid': 'Guild Raid',
+        'GuildSuppress': 'Conquest', 'GuildSuppress1': 'Conquest (1)', 'GuildSuppressSingle': 'Conquest (single)',
+        'GuildSuppress1Single': 'Conquest (1, single)'}
+CMP = {'MoreOrEqual': 'or more', 'Equal': 'exactly', 'LessOrEqual': 'or fewer', 'More': '+1 or more', 'Less': '-1 or fewer'}
+
+
+def cond_label(o, sv=None):
     """An op's condition as text. ConditionReverseCheck flips it (OperationConditionFactory.MeetCondition): soul weapon
     debuffs come as a pair, one op for non-bosses (reversed) and one for bosses (Nicky SW 93009511: 2% / 4% per stack),
-    and only one of them runs on a target. Only the boss check is flipped here; other reversed conditions keep their label."""
-    t = o['ConditionType']
-    if t == 21 and o.get('ConditionReverseCheck'): return 'target is not a boss'
+    and only one of them runs on a target. Only the boss check is flipped here; other reversed conditions keep their label.
+    sv: the string-pool lookup, to spell out the values of conditions whose label needs them."""
+    t = o['ConditionType']; rev = o.get('ConditionReverseCheck')
+    if t == 21 and rev: return 'target is not a boss'
+    cv = [str(sv(x)) for x in (o.get('ConditionValue') or [])] if sv else []
+    nt = 'not ' if rev else ''
+    if t == 3 and cv: return f"{nt}{int(cv[0]) / 10:g}% chance"
+    if t == 20 and cv: return f"{nt}only in " + ' / '.join(MODE.get(x, x) for x in cv)
+    if t == 23 and cv: return f"{nt}only in " + ' / '.join(CHAPTER.get(int(x), f'chapter {x}') for x in cv if x.isdigit())
+    if t == 27 and cv: return f"{nt}target in the {'/'.join(x.lower() for x in cv)} position"
+    if t == 28 and cv: return f"{nt}target is creature {', '.join(cv)}"
+    if t == 29 and len(cv) > 1:
+        who = 'the caster wears' if len(cv) > 3 and cv[3].lower() == 'true' else 'the target wears'
+        return f"{nt}{who} {cv[1]} {CMP.get(cv[2] if len(cv) > 2 else 'Equal', cv[2] if len(cv) > 2 else '')} {cv[0]} gear".replace('TechnoMagic', 'Technomagic')
     return COND.get(t, f'condition {t}')
 BUFF = {'ModPowerR': 'atk', 'ModPower': 'atkFlat', 'ModCriticalPower': 'cdmg', 'ModPiercePower': 'pen', 'ModAttackPower': 'amp',
         # P./M. DEF penetration (Epis S3 M.Pen 300, T3 S3 dark 500): counted as penetration; the hero deals that type
@@ -315,7 +340,7 @@ class Mods:
                 if linked >= 60000000 > skill: continue
                 if linked and linked not in seen and len(seen) < 8:
                     for g in self.effects(linked, slot_of, seen=seen):
-                        if o['ConditionType'] and 'cond' not in g: g['cond'] = cond_label(o)
+                        if o['ConditionType'] and 'cond' not in g: g['cond'] = cond_label(o, self.sv)
                         out.append(g)
                 continue
             elif t in DMG_OPS:
@@ -332,7 +357,7 @@ class Mods:
             if e.get('who') == 'team' and o.get('TargetType') in (1, 3) and who_skill in ONE_ALLY:
                 e['one'], ex = ONE_ALLY[who_skill]
                 if ex: e['ex'] = 1
-            if o['ConditionType']: e['cond'] = cond_label(o)
+            if o['ConditionType']: e['cond'] = cond_label(o, self.sv)
             pc = per_count.get(o['OperationNo'])
             if isinstance(pc, tuple) and isinstance(e.get('v'), (int, float)):  # the 1-stack op of a per-count set
                 e['perStack'] = e.pop('v'); e['stack'] = STATE_NAME.get(pc[0], pc[0]); e['cap'] = pc[1]

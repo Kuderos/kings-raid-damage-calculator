@@ -331,8 +331,13 @@ _swt = load('SoulWeaponSkillTable.json')
 # Gear (93xxxxxx) and 90xxxxxx enablers are left as they were: nothing else reads those (Nyx 3304, Neraxis 6191).
 PERK_ON = set()
 for _k, _o in rb.operation_data.items():
-    if not 60000000 <= int(_k.split('_')[0]) < 70000000 or OPN.get(_o['Type']) != 'EnablePassiveSkill': continue
+    if not 60000000 <= int(_k.split('_')[0]) < 70000000 or OPN.get(_o['Type']) not in ('EnablePassiveSkill', 'UseSkill'): continue
     _v = _o.get('Value') or []
+    # UseSkill: a perk that fires another perk-range skill (Valance T5 dark 60011151 -> 60011152, the 2.5% per Technomagic
+    # gear debuff): that skill belongs to the perk's row, not a passive row of its own
+    if OPN.get(_o['Type']) == 'UseSkill':
+        if _v and 60000000 <= (num(MODS.sv(_v[0])) or 0) < 70000000: PERK_ON.add(int(num(MODS.sv(_v[0]))))
+        continue
     if len(_v) > 1 and str(MODS.sv(_v[1])).lower() == 'true' and num(MODS.sv(_v[0])): PERK_ON.add(int(num(MODS.sv(_v[0]))))
 SW_TABLE = {r['BasicSkillIndex']: r for r in (_swt if isinstance(_swt, list) else _swt.values()) if r.get('BasicSkillIndex')}
 OFF_BY_DEFAULT = {r['Index'] for r in (_st if isinstance(_st, list) else _st.values()) if r.get('TriggerType') and r.get('TriggerDisabled') is True}
@@ -1463,6 +1468,11 @@ factors = {str(t): [0] + [r.get(f'Factor{t}', 0) for r in sorted(lvl, key=lambda
 if A.scaling:  # that version's own level scaling (multipliers; ×1000 to match the table's permille)
     sc = json.load(open(A.scaling, encoding='utf-8'))['level_scaling']
     factors = {str(t): [0] + [round(sc[str(t)][str(L)] * 1000) for L in range(1, 201)] for t in sorted(used_types)}
+# Row cleanup (tools/row_cleanup.py): hide rows that repeat another row's state, mark rows with no damage effect,
+# name 'Hidden effect' rows. Runs last, after --order-from and every row-index user (xh): no row moves.
+from row_cleanup import cleanup
+_txt = lambda h: {int(k): TAGS.sub('', v.get('description', '')) for k, v in ((text_files.get(h['name']) or hero_files[h['name']]).get('skills') or {}).items() if str(k).isdigit()}
+cleanup(heroes, rb.operation_data, sv, lambda h: rb.creatures_by_index.get(h['id'], {}), _txt, STATE_CAP.get)
 data = {'source': 'faberuser/kingsraid-table-data decoder' + (', SPRK tables (faberuser/sprk) and text (faberuser/kingsraid-data)' if A.text else ''),
         'version': A.label, 'factors': factors, 'perkInfo': PERKINFO, 'heroes': heroes}
 OUT.write_text('window.KR_HEROES=' + json.dumps(data, separators=(',', ':'), ensure_ascii=True) + ';\n', encoding='utf-8')
