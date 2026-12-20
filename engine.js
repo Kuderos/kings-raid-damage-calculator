@@ -331,7 +331,7 @@
   /* S.art = { own: {n, s, on, stk}, ally: [{n, s, on, stk} x4] }: the damage dealer's artifact and allies' artifacts.
      An effect that "does not stack with other similar effects cast by allies" counts once: one copy of each artifact. */
   function artTotals(S, race) {
-    const A = S.art || {}, T = { atk: 0, cdmg: 0, amp: 0, boss: 0, nonHero: 0, pen: 0, crit: 0, race: 0, weak: 0, lines: [] }, seen = new Set();
+    const A = S.art || {}, T = { atk: 0, cdmg: 0, amp: 0, boss: 0, nonHero: 0, pen: 0, crit: 0, race: 0, weak: 0, lines: [], X: { boss: 1, nonHero: 1, race: 1 } }, seen = new Set();
     [['own', A.own], ...(A.ally || []).map(x => ['ally', x])].forEach(([who, x]) => {
       const a = x && ARTIFACTS.find(q => q.n === x.n); if (!a || seen.has(a.n)) return;
       if (a.c && !(x.on == null ? !a.off : +x.on)) return;
@@ -343,7 +343,7 @@
         if (e.race && e.race !== race) return;
         const per = a.stk && a.stk.per ? a.stk.per[s] : 0;
         const v = a.stk && a.stk.per ? e.v[s] + per * n : e.v[s] * n;
-        T[e.k] += v; used = true;
+        T[e.k] += v; if (e.k in T.X) T.X[e.k] *= 1 + v; used = true;
       });
       if (used) { seen.add(a.n); T.lines.push(a.n); }
     });
@@ -363,7 +363,10 @@
     return out;
   }
   function modTotals(D, pick, sel, ctx = {}) {
-    const T = { atk: 0, atkFlat: 0, cdmg: 0, pen: 0, amp: 0, boss: 0, nonHero: 0, race: 0, weak: 0, shred: 0, flatShred: 0, sp: 0, ign: false, lines: [], partOn: false, t2: [], satk: 0, sm: false };
+    // X: DMG vs bosses / non-heroes / one race as the game applies them. Each op is its own IAttackModifier
+    // (ModAttackByBoss / ModAttackByRace: amount x (1000 + v x stacks) / 1000, one after another), so effects multiply;
+    // the sums (boss, nonHero, race) stay for the cards. Meter log 2026-12-19: Yanne vs Tersio x14.04 = her own x4.4275 x team x3.171.
+    const T = { atk: 0, atkFlat: 0, cdmg: 0, pen: 0, amp: 0, boss: 0, nonHero: 0, race: 0, weak: 0, shred: 0, flatShred: 0, sp: 0, ign: false, lines: [], partOn: false, t2: [], satk: 0, sm: false, X: { boss: 1, nonHero: 1, race: 1 } };
     // ctx.support: a support hero's board (sel) counted on the damage dealer's hit (pick): only its team buffs and its
     // debuffs on the enemy, with magic/physical from the damage dealer's part.
     const dd = D && D.heroes.find(x => x.name === pick.hero), s = dd && dd.skills.find(x => x.slot === +pick.slot);
@@ -400,8 +403,8 @@
         case 'satk': if (T.sm) T.satk += v; break;
         case 'atk': T.atk += v; break; case 'atkFlat': T.atkFlat += v; break; case 'cdmg': T.cdmg += v; break;
         case 'pen': T.pen += v * 1000; break; case 'amp': T.amp += v; break;
-        case 'boss': T.boss += v; break; case 'nonHero': T.nonHero += v; break;
-        case 'race': if (e.race === ctx.race) T.race += v; break;  // DMG to one race (Yanne: Dragons), only vs that target
+        case 'boss': T.boss += v; T.X.boss *= 1 + v; break; case 'nonHero': T.nonHero += v; T.X.nonHero *= 1 + v; break;
+        case 'race': if (e.race === ctx.race) { T.race += v; T.X.race *= 1 + v; } break;  // DMG to one race (Yanne: Dragons), only vs that target
         case 'weak': T.weak += v; break; case 'pweak': if (!magic) T.weak += v; break; case 'mweak': if (magic) T.weak += v; break;
         case 'defDown': if (e.type === 'def' || (e.type === 'mdef') === magic) T.shred += v; break;
         case 'defFlat': if (e.type === 'def' || (e.type === 'mdef') === magic) T.flatShred += v; break;  // flat DEF off the target
@@ -498,21 +501,21 @@
     if (SUP.length) {
       const team = Object.fromEntries(Object.entries(S.team).map(([k, v]) => [k, v.slice()]));
       SUP.forEach(({ col, M }) => { const add = (k, v) => { team[k][col] = (+team[k][col] || 0) + v; };
-        add('flat', M.atkFlat); add('atk', M.atk); add('cdmg', M.cdmg); add('amp', M.amp); add('boss', M.boss); add('nonHero', M.nonHero); });
+        add('flat', M.atkFlat); add('atk', M.atk); add('cdmg', M.cdmg); add('amp', M.amp); const mul = (k, f) => { team[k][col] = (+team[k][col] || 1) * f; }; mul('boss', M.X.boss); mul('nonHero', M.X.nonHero); });
       S = { ...S, team };
     }
     // artifacts: their ATK / CDMG / AMP / boss / non-hero join the Artifacts column; pen, crit, race and debuffs go below
     const ART = opt.legacy ? null : artTotals(S, (S.target || {}).race || '');
     if (ART && ART.lines.length) {
       const team = Object.fromEntries(Object.entries(S.team).map(([k, v]) => [k, v.slice()]));
-      ['atk', 'cdmg', 'amp', 'boss', 'nonHero'].forEach(k => { team[k][8] = (+team[k][8] || 0) + ART[k]; });
+      ['atk', 'cdmg', 'amp'].forEach(k => { team[k][8] = (+team[k][8] || 0) + ART[k]; }); ['boss', 'nonHero'].forEach(k => { team[k][8] = (+team[k][8] || 1) * ART.X[k]; });
       S = { ...S, team };
     }
     const r = computeSheet(S, opt);
     if (opt.legacy) return r;
     r.sup = SUP; r.teamEff = S.team; r.art = ART;
-    const SD = SUP.reduce((a, { M }) => ({ weak: a.weak + M.weak, shred: a.shred + M.shred, flatShred: a.flatShred + M.flatShred, pen: a.pen + M.pen, race: a.race + M.race }),
-      { weak: ART ? ART.weak : 0, shred: 0, flatShred: 0, pen: ART ? ART.pen : 0, race: ART ? ART.race : 0 });  // their debuffs on the enemy, and team pen (artifacts' too)
+    const SD = SUP.reduce((a, { M }) => ({ weak: a.weak + M.weak, shred: a.shred + M.shred, flatShred: a.flatShred + M.flatShred, pen: a.pen + M.pen, race: a.race + M.race, raceX: a.raceX * M.X.race }),
+      { weak: ART ? ART.weak : 0, shred: 0, flatShred: 0, pen: ART ? ART.pen : 0, race: ART ? ART.race : 0, raceX: ART ? ART.X.race : 1 });  // their debuffs on the enemy, and team pen (artifacts' too)
     // the content's DMG dealt node at its enhance step (pets.js; 0.7% unlocked to 3.5% at +6, Guild Conquest 0.3% to 1.5%)
     const node = (opt.pets || root.KR_PETS || { raider: { content: [] } }).raider.content.find(c => c.k === 'amp' && c.content === Ra.content);
     const step = Ra.step == null || Ra.step === '' ? 6 : Math.round(+Ra.step);
@@ -525,7 +528,7 @@
     r.buffedAtk = fl(r.petAtk * (1 + r.atkBuffPct));
     r.amp += raAmp;
     const M = opt.heroes && S.mods ? modTotals(opt.heroes, S.pick, S.mods, { atk: r.petAtk, race: S.target.race || '', top: S.top }) : null;  // ticked hero modifiers
-    if (M) { r.atkBuffPct += M.atk; r.flatBuff += M.atkFlat; r.cdmg += M.cdmg; r.amp += M.amp; r.boss *= 1 + M.boss; r.nonHero *= 1 + M.nonHero; r.mods = M; }
+    if (M) { r.atkBuffPct += M.atk; r.flatBuff += M.atkFlat; r.cdmg += M.cdmg; r.amp += M.amp; r.boss *= M.X.boss; r.nonHero *= M.X.nonHero; r.mods = M; }
     // World Boss debuffs on your hero. Xanadus S1 550310_4 ModAttackPower -500 for the rest of the fight on the nearest hero
     // (state XanaAttackDown2 is not negative: Cleanse can't remove it); Xanadus S2 550320_3 ModPowerR -500, 20 s, CD 21 s (Cleanse
     // removes it); Protianus 550240 ATK -20%, 10 s. ATK debuffs join the battle %ATK sum, as every ATK buff does.
@@ -543,7 +546,7 @@
       pen: D.pen + r.runes.pen + r.raider.pen + (M ? M.pen : 0) + SD.pen, pctPen: G.pctPen, ignoresDef: H.ignoresDef || !!(M && M.ign), atkLv: G.atkLv, defLv: G.defLv,
       weakness: G.weakness + (M ? M.weak : 0) + SD.weak + (r.velk && r.velk.brk ? 1 : 0), tough: G.tough, crit: H.crit, critTaken: G.critTaken, type: H.type,
       skillPower: H.skillPower, bookPower: H.bookPower + (M ? M.sp : 0), skillPowerFlat: H.skillPowerFlat, stacks: H.stacks,
-      ignoreDefPow: r.ignoreDef, dotPow: r.cont, amp: r.amp, dmgRed: G.dmgRed + (r.velk ? r.velk.red : 0), boss: r.boss, nonHero: r.nonHero, race: 1 + (M ? M.race : 0) + SD.race, raceName: G.race,
+      ignoreDefPow: r.ignoreDef, dotPow: r.cont, amp: r.amp, dmgRed: G.dmgRed + (r.velk ? r.velk.red : 0), boss: r.boss, nonHero: r.nonHero, race: (M ? M.X.race : 1) * SD.raceX, raceName: G.race,
       aa: S.aa.reduce((m, v) => m * (1 + (+v || 0)), 1) * prod(T.aa), dmg: T.dmg.reduce((m, v) => m * (1 + (+v || 0)), 1) };
     // Battle ATK: base × max(1 + Σ%, 0) + Σflat, with the < −50% softening
     const atkOf = (petAtk, pct, flat) => fl(petAtk * Math.max(1 + soften(pct), 0)) + flat;
@@ -750,7 +753,8 @@
     'A skill’s flat damage grows with hero level and stars: flat + factor × level factor × star factor, from the game’s tables. The hero picker does this for you.',
     'New steps: weakness and tough, CDMG taken, skill power (skipped on normal attacks), stacks, and the floor of 2% of raw damage.',
     'The Ignore DEF row only counts on hits that ignore DEF (they skip DEF entirely), Continuous DMG only on DoT ticks, and the normal-attack rows only on normal attacks.',
-    '%DMG from different heroes multiplies, since each is a separate effect; within one hero’s cell it adds.'];
+    '%DMG from different heroes multiplies, since each is a separate effect; within one hero’s cell it adds.',
+    'DMG vs bosses, vs non-heroes and vs one race: every effect multiplies, also within one hero (each is its own damage modifier in the game). The sheet added them.'];
 
 
   /* ---- Technomagic (TM) gear lines ----
