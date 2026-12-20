@@ -50,7 +50,7 @@ Status: the fixes in section 3 have been applied.
 | Stacks, 2% floor | `× stacks`, then at least 2% of raw | Same | ✅ |
 | Ignore-DEF / DoT power | Only on ignore-DEF hits / DoT ticks | Same | ✅ |
 | DMG increase / reduction | `× (1 + AttackPower) × (1 − DefensePower)` | Same (AMP and boss DMG reduction) | ✅ |
-| Effect modifiers | Each separate effect multiplies; stacks of one effect add | Boss, non-hero and normal-attack rows multiply; %DMG multiplies across heroes | ✅ (team grouping follows the original sheet) |
+| Effect modifiers | Each separate effect multiplies; stacks of one effect add | Boss, non-hero and normal-attack rows multiply; %DMG multiplies across heroes | ✅ Boss, non-hero and race effects multiply one by one, also within one hero and one ally (2026-12-19: the game applies each as its own damage modifier; meter log Yanne vs Tersio ×14.04 matched). %DMG still adds within one hero's cell. |
 | Dodge, block | Before / after the DEF maths | Not modelled (assumed not dodged or blocked) | ⚠️ by design |
 
 ### Skill books: the game data differs from faber's write-up

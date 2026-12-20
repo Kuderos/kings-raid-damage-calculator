@@ -667,3 +667,24 @@ Some effects come as a pair of ops, one for non-bosses and one for bosses. The n
 
   I haven't checked whether the engine reads any of these labels in a way that inverts the effect.
 - I haven't checked whether every SPRK raid target counts as a boss (`IsBoss`). The calculator assumes it does.
+
+## Boss, non-hero and race effects multiply per effect (2026-12-19)
+
+In the game, every ModAttackByBoss / ModAttackByRace op is its own damage modifier (`amount x (1000 + v x stacks) / 1000`, applied one after another), so separate effects multiply even within one hero. The engine used to add them within a hero, a support column and the artifact column.
+
+- Meter log 20261219-202648 (Tersio) checks this:
+  - Yanne's own factor ×4.4275 = S4 ×2 × UT4 ×1.15 × Monster Hunting ×1.1 × Dragon's Doomstone ×1.25 × ×1.4.
+  - With the team's ×3.171 that is ×14.04, matching the logged modifier total exactly. The old engine gave about ×11.
+  - Estelle's ×1.746 = 1.15 × 1.15 × 1.2 × 1.1.
+- The fix is in `modTotals`/`artTotals` (`X` products) and `compute`, and is checked by `KingsRaidMeter-dev/tools/calc-tests/modx.js`. The per-row regression snapshot is unchanged (21,394 records).
+
+### Open questions
+- Nicky's S2 row (9520:5) and S2 passive row (9524:4) are each +100% vs non-heroes. With both ticked the calculator now gives ×4 (it gave ×3). The logs never show ×4, so probably only one applies per hit; this isn't checked in code.
+- Effects the extractor drops (found 2026-12-19, not fixed yet; each fix needs a heroes.js rebuild):
+  - Reina T3 S2 dark +25% DMG to bosses (1820:4, switched on by 60001821_6): read as landing on the enemy; should be `(1820,4):'self'` in WHO_FROM_TEXT.
+  - "All enemies" race ops (race 'None' with the reverse flag): Esker 6926/6927, Viska 4351:1-5, Viska SW 93004311:4.
+  - Viska UT4: only the 1-soul row (4348:1) is kept, not the 2–5 soul rows.
+  - Possible duplicates not traced: Artemia 6444-6446:3, Chrisha 6025/6035, Glenwys 8748:2, May 93009011:4.
+- Maya's UW (ModDamageByState, Bleed) is stored as Weakness, so Toughness cuts it. In the game it is a separate multiplier.
+- A picked support's product multiplies whatever is typed in its column (it used to be added to it).
+

@@ -8,7 +8,7 @@ The Damage tab's **Hero modifiers** card lists what can raise the picked hero's 
 - **Skill buffs and debuffs:** what the hero's own S1–S4 give (Kasel S2 P.DMG taken +25%, Roi S2 team ATK): on/off, or a stack count where the skill stacks.
 - **Skill books:** counted as if every book is learned, in a "Skill books" row and on the rows whose effects they raise.
 
-Each effect goes into the same place in the damage formula as in the game. Skill power (Mana Charge, "M.DMG +15% per stack") adds to the skill-book bonus; it does not multiply the whole hit. ATK %, flat ATK, Crit DMG and AMP add to the hero's stats. DMG to bosses and to non-heroes multiply. Target DEF cuts add to shred, and "target takes more DMG" adds to weakness.
+Each effect goes into the same place in the damage formula as in the game. Skill power (Mana Charge, "M.DMG +15% per stack") adds to the skill-book bonus; it does not multiply the whole hit. ATK %, flat ATK, Crit DMG and AMP add to the hero's stats. DMG to bosses, to non-heroes and to one race multiply, each effect on its own, as the game applies them one after another (two +25% boss effects give ×1.5625, not ×1.5). Target DEF cuts add to shred, and "target takes more DMG" adds to weakness.
 
 Effects only count on the damage part they belong to. The card highlights effects on the picked part and greys out the others.
 

@@ -100,7 +100,8 @@ one skill per star, 80000xxx–80010xxx), with the item text's values checked ag
   from allies.
 - "The ally with the highest ATK" is taken to be your hero.
 - ATK, Crit DMG, AMP, boss and non-hero go into the team totals; penetration, crit chance,
-  race DMG and target debuffs count in the hit.
+  race DMG and target debuffs count in the hit. Boss, non-hero and race effects each multiply
+  on their own, as in the game (the cards show the product, e.g. ×1.25).
 - In the TM tab, your own artifact counts as a hero buff ("count hero buffs") and allies'
   artifacts as team buffs.
 
