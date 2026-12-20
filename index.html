@@ -327,14 +327,14 @@ ul.q{padding-left:18px;margin:6px 0}ul.q li{margin:4px 0}
 <div class="toast" id="toast" role="status"></div>
 
 <!-- ?v= makes browsers fetch new scripts after an update (GitHub Pages caches them 10 min): change it whenever a .js file changes -->
-<script src="heroes.js?v=2026-12-19h"></script>
-<script src="icons/index.js?v=2026-12-19h"></script>
-<script src="bosses.js?v=2026-12-19h"></script>
-<script src="runes.js?v=2026-12-19h"></script>
-<script src="pets.js?v=2026-12-19h"></script>
-<script src="engine.js?v=2026-12-19h"></script>
-<script src="ocr/read.js?v=2026-12-19h"></script>
-<script src="fight.js?v=2026-12-19h"></script>
+<script src="heroes.js?v=2026-12-19i"></script>
+<script src="icons/index.js?v=2026-12-19i"></script>
+<script src="bosses.js?v=2026-12-19i"></script>
+<script src="runes.js?v=2026-12-19i"></script>
+<script src="pets.js?v=2026-12-19i"></script>
+<script src="engine.js?v=2026-12-19i"></script>
+<script src="ocr/read.js?v=2026-12-19i"></script>
+<script src="fight.js?v=2026-12-19i"></script>
 <script>
 {
 const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -458,7 +458,8 @@ const fxText = (e, star, mult = 1) => {
       + (e.who === 'other' ? ' (another ally only; not counted for this hero)' : allyTxt(e)) + (e.cond ? ` · when: ${e.cond}` : '') + (e.dur ? ` · ${e.dur}s` : '');
   }
   if (e.perStack != null) {  // per stack of the hero's own counter; the count is typed below
-    const amt = x => e.k === 'pen' ? `+${Math.round(x * 1000)}` : `+${+(x * 100).toFixed(1)}%`, nm = { atk: 'ATK', cdmg: 'Crit DMG', pen: 'DEF penetration', sp: `DMG (skill power) on ${where(e)}` }[e.k] || e.k;
+    const amt = x => e.k === 'pen' ? `+${Math.round(x * 1000)}` : `+${+(x * 100).toFixed(1)}%`, nm = { atk: 'ATK', cdmg: 'Crit DMG', pen: 'DEF penetration', sp: `DMG (skill power) on ${where(e)}`, amp: 'DMG dealt', boss: 'DMG to bosses',
+      nonHero: e.all ? 'DMG dealt (every enemy)' : 'DMG to non-hero enemies', weak: 'DMG the target takes', pweak: 'P.DMG the target takes', mweak: 'M.DMG the target takes' }[e.k] || e.k;
     return `${amt(e.perStack * mult)} ${nm} per ${e.stack} stack` + (e.cap ? ` (max ${e.cap}: ${amt(e.perStack * mult * e.cap)})` : '') + (mult !== 1 ? ` (×${+mult.toFixed(2)}: skill power)` : '') + (e.dur ? ` · ${e.dur}s` : '');
   }
   if (e.manaRatio != null || e.hpLost != null) {  // grows with how full the mana bar is, or with HP lost
@@ -468,7 +469,7 @@ const fxText = (e, star, mult = 1) => {
   }
   const per = e.perEnemy != null ? ' per enemy' : e.perMana != null ? ` (${+(e.perMana * 100).toFixed(3)}% per Mana Recovery/Sec × ${mana})` : '', ally = allyTxt(e);
   const t = { atk: () => `${p(v)} ATK${per}`, atkFlat: () => `+${full(v)} ATK`, cdmg: () => `${p(v)} Crit DMG${per}`, pen: () => `+${Math.round(v * 1000)} DEF penetration`,
-    amp: () => `${p(v)} DMG dealt`, boss: () => `${p(v)} DMG to bosses`, nonHero: () => `${p(v)} DMG to non-hero enemies`, race: () => `${p(v)} DMG to ${RACEN[e.race] || e.race} (only with that target race)`,
+    amp: () => `${p(v)} DMG dealt`, boss: () => `${p(v)} DMG to bosses`, nonHero: () => e.all ? `${p(v)} DMG dealt to every enemy${e.race && e.race[0] === '!' ? ` but ${RACEN[e.race.slice(1)] || e.race.slice(1)}` : ''} (multiplies like DMG to non-heroes)` : `${p(v)} DMG to non-hero enemies`, race: () => `${p(v)} DMG to ${RACEN[e.race] || e.race} (only with that target race)`,
     weak: () => `target takes ${p(v)} DMG`, pweak: () => `target takes ${p(v)} P.DMG`, mweak: () => `target takes ${p(v)} M.DMG`,
     defDown: () => `target ${({ def: 'DEF', pdef: 'P.DEF', mdef: 'M.DEF' })[e.type]} −${+(v * 100).toFixed(1)}%`,
     defFlat: () => `target ${({ def: 'DEF', pdef: 'P.DEF', mdef: 'M.DEF' })[e.type]} −${full(v)}`,

@@ -58,8 +58,11 @@ WHO_FROM_TEXT = {
     (8144, 4): 'self',     # Hilda [Void Frenzy] (her own state): +20% ATK; in the tables, not in the text
     (8144, 5): 'self',     # Hilda [Void Frenzy]: +50% DMG to bosses; in the tables, not in the text
     (3840, 8): 'self',     # Ezekiel [Fury] (his own state, "enhancing all Skill effects"): +20% DMG to bosses; tables only
-    (8747, 1): 'team',     # Glenwys UT4: "Crit DMG of self and an ally with the highest ATK"
-    (8747, 2): 'team',     # Glenwys UT4: "DMG to Non-Hero enemies"
+    # Glenwys UT4: "Crit DMG of self and an ally with the highest ATK besides self ... DMG to Non-Hero enemies". Two skills:
+    # 8747 targets Myself (her own copy), 8748 targets MaxPhysicalPowerFriend (the ally; tagged one 'p', ex below).
+    # 2026-12-19: 8747 was 'team', which gave every ally her copy and dropped 8748 as a duplicate.
+    (8747, 1): 'self',
+    (8747, 2): 'self',
     (60004110, 1): 'team', # Mediana T3 S1 light: "Boosts healed ally ATK by 10%"
     (6829, 4): 'enemy',    # Nia S2 [Enhanced Hunt Mark]: enemies "take 40% increased P.DMG"
     (8046, 1): 'enemy',    # Shakmeh S3: "increase P.DMG the targets take by 20%"
@@ -74,7 +77,19 @@ WHO_FROM_TEXT = {
     (7744, 4): 'self',     # Xerah [Darkness Awakened]: DMG to Non-Hero enemies +50% (T3 S4 light: 100%)
     (7520, 3): 'self',     # Dakaris S2: "increasing ATK by 387 + ..." (his own heal-over-time target is himself)
     (1820, 1): 'self',     # Reina S2: "increases ATK by 171 + ... for 20 sec"
+    # Reina T3 S2 dark (60001821 switches on 1820:3 and 1820:4): "Crit Chance effect is changed to a 100% Crit DMG boost.
+    # Also gains a 25% DMG boost towards Bosses." S2 targets Myself; these ops sit on Parent, which read as the enemy.
+    (1820, 3): 'self',
+    (1820, 4): 'self',
+    # Lucias UT4 (switches on 5940:3, value by star): "Targets have their ATK increased by 8-20% for 5 sec" = the allies
+    # his S4 passive heals (5940 is a passive, so its Target ops read as the enemy). 2026-12-19.
+    (5940, 3): 'team',
 }
+# Readable names for a hero's own state counters, where a skill lists one op per stack count (ConditionType 16 'Equal')
+STATE_NAME = {'ViskaSoul': 'Soul', 'ViskaSoulTreat': 'Soul Treat'}
+# $By<counter>(n): n per stack of a hero's own counter; the name the card shows, and the counter's cap where the text gives one
+STACK_NAME = {'ErzeSkill1': 'Sweet Blood', 'NicxPower': 'Blade', 'ViskaSoul': 'Soul', 'ShakmehStack': 'Dark Spirit', '8440': 'Dark Energy'}
+STACK_CAP = {'Sweet Blood': 5, 'Soul': 5, 'Dark Spirit': 30, 'Dark Energy': 40}
 ONE_ALLY = {17: ('p', 0), 19: ('p', 1), 20: ('m', 0), 22: ('m', 1), 8: ('low', 0), 10: ('low', 1)}  # target type -> (who, not the caster)
 DMG_OPS = {'GetPhysicalDamageR', 'GetMagicalDamageR', 'GetDamageR', 'GetStateDamageR', 'GetPhysicalDotR', 'GetMagicalDotR'}
 
@@ -110,8 +125,10 @@ class Mods:
         # Per stack of a hero's own counter (the operation's RecalculateValueByStates names it). Per-stack value and cap
         # from the skill text: Erze T5 dark +10% ATK per [Sweet Blood] (max 5), Nyx S4 +10% ATK per Blade stack (no cap
         # in the text), Viska T3 S4 dark +10% ATK and T5 dark +30% Crit DMG per Soul (max 5).
-        m = re.match(r'\$By(ErzeSkill1|NicxPower|ViskaSoul)\((-?\d+)\)$', str(v))
-        if m: return ('perStack', ({'ErzeSkill1': 'Sweet Blood', 'NicxPower': 'Blade', 'ViskaSoul': 'Soul'}[m.group(1)], int(m.group(2))))
+        # 2026-12-19: Shakmeh S3 $ByShakmehStack(10) / (5) = P.DMG taken +1% / ATK +0.5% per [Dark Spirit] stack (max 30);
+        # Dark Lord Kasel S3 $By8440(2000) / (10) = ATK +2000 / DEF Pen +10 per [Dark Energy] stack consumed (state 8440, max 40).
+        m = re.match(r'\$By(ErzeSkill1|NicxPower|ViskaSoul|ShakmehStack|8440)\((-?\d+)\)$', str(v))
+        if m: return ('perStack', (STACK_NAME[m.group(1)], int(m.group(2))))
         # By HP lost: Chase S4 $ByHpRatioM(1000) = +1% Crit DMG per 1% HP lost. Read with 'HP lost, %'.
         m = re.match(r'\$ByHpRatioM\((-?\d+)\)$', str(v))
         if m: return ('hpLost', int(m.group(1)))
@@ -139,14 +156,38 @@ class Mods:
         t = [o for o in self.ops(sk) if o['OperationNo'] == part]
         return not t or self.OPN.get(t[0]['Type'], '') in self.SP_UNREAD
 
+    def per_count(self, skill):
+        """One op per stack count of a state (ConditionType 16 [state, n, 'Equal'], only one of them runs): Viska 4351
+        (T3 S1 light, [Soul Treat] 1-5: DMG +5/10/../25%) and 4348 (UT4, Soul 1-5). When the value is n x the 1-stack
+        value, the 1-stack op stands for all of them as a per-stack effect: {op: (state, cap)} for it, 'skip' for the rest."""
+        groups = {}
+        for o in self.ops(skill):
+            cv = [self.sv(v) for v in (o.get('ConditionValue') or [])]
+            if o['ConditionType'] != 16 or len(cv) < 3 or cv[2] != 'Equal' or num(cv[1]) is None: continue
+            vals = [self.sv(v) for v in (o.get('Value') or [])]
+            i = 1 if self.OPN.get(o['Type']) in ('ModAttackByRace', 'ModAttackByBoss') else 0
+            if len(vals) <= i or num(vals[i]) is None: continue
+            key = (o['Type'], cv[0], tuple(v for j, v in enumerate(vals) if j != i))
+            groups.setdefault(key, []).append((int(num(cv[1])), num(vals[i]), o['OperationNo']))
+        out = {}
+        for (_, state, _), g in groups.items():
+            g.sort(); one = next((v for n, v, _ in g if n == 1), None)
+            if len(g) < 2 or not one or [n for n, _, _ in g] != list(range(1, len(g) + 1)) or any(abs(v - n * one) > 1e-9 for n, v, _ in g):
+                continue
+            out[g[0][2]] = (state, len(g))
+            for _, _, op in g[1:]: out[op] = 'skip'
+        return out
+
     def effects(self, skill, slot_of, only=None, seen=None, override=None):
         """Engine effects of one skill's operations. slot_of(skillIndex) -> skill slot 1-4, 'sw', or None.
         only: an operation number, to read just that part (what a ModSkillEnabled switches on)."""
         who_skill = self.target.get(skill, 0)
         seen = seen or set(); seen.add(skill)
         out = []
+        per_count = self.per_count(skill)
         for o in self.ops(skill):
             if only is not None and o['OperationNo'] != only: continue
+            if per_count.get(o['OperationNo']) == 'skip': continue  # another stack count's copy of the op kept below
             t = self.OPN.get(o['Type'], str(o['Type'])); vals = list(o.get('Value') or [])
             sv = [self.sv(v) for v in vals]
             if override:  # SetSkill replaced one of this part's values
@@ -156,6 +197,18 @@ class Mods:
             on_target = o.get('TargetType') in (1, 3)  # OperationTargetType: 1 Target, 3 Parent (whoever the parent hit struck)
             # A perk or passive 'targets itself', but its operations on Target/Parent land on whoever it hits: an enemy.
             who = 'team' if on_target and who_skill in ALLY else 'enemy' if on_target else 'self'
+            # On Parent (OperationTargetType 3, flag HasParent): the op lands where its parent op (the 'Parent' field, an
+            # op number of the same skill) landed. A parent on Myself with no radius (a shield, a UsePassiveSkill, a self
+            # buff) means the caster. Found 2026-12-19: Yuria S2 ATK +30% (parent: her shield), the Crit DMG / DMG buffs of
+            # Aisha, Roi, Ripine and Lilia's soul weapons (parent: the soul weapon's own passive or shield) were read as
+            # enemy buffs and dropped.
+            if o.get('TargetType') == 3 and o.get('Parent'):
+                par = next((x for x in self.ops(skill) if x['OperationNo'] == o['Parent']), None)
+                if par and not par.get('TargetType') and not (par.get('RadiusMm') or 0): who = 'self'
+                # A parent that is a damage op lands on enemies, whatever the skill's own target: Fallen Frey S1 (a heal on
+                # allies that also hits enemies, 8510:3) T3 S1 light "All DMG the hit enemies take +20%" (8510:8) was read
+                # as a buff on the healed allies and dropped (2026-12-19).
+                elif par and self.OPN.get(par['Type'], '') in DMG_OPS: who = 'enemy'
             # An operation on Myself with a radius lands on everyone in that area. Its side is TargetSelectType
             # (OperationTargetSelectType 0 Same, 1 Opponent), counted from the skill's own target: a skill on Myself or
             # an ally, Same = allies (Annette's soul weapon); a skill on an enemy, Same = enemies (Hilda's soul weapon),
@@ -208,7 +261,7 @@ class Mods:
                 v = self.value(vals[0])
                 scale = 1 if t == 'ModPower' else 1000  # ModPower is flat ATK, the rest are permille
                 if isinstance(v, tuple) and v[0] == 'perStack':
-                    e = {'k': BUFF[t], 'who': who, 'stack': v[1][0], 'perStack': v[1][1] / 1000, **({'cap': 5} if v[1][0] in ('Sweet Blood', 'Soul') else {})}
+                    e = {'k': BUFF[t], 'who': who, 'stack': v[1][0], 'perStack': v[1][1] / scale, **({'cap': STACK_CAP[v[1][0]]} if v[1][0] in STACK_CAP else {})}
                 elif isinstance(v, tuple) and v[0] == 'byStat':
                     if t == 'ModPower': e = {'k': 'atkFlat', 'who': who, 'byStat': v[1][0], 'r': v[1][1]}  # flat ATK = share × own stat
                     elif t == 'ModCriticalPower' and v[1][0] == 'cdmg': e = {'k': 'cdmg', 'who': who, 'byStat': 'cdmg', 'r': v[1][1]}
@@ -218,6 +271,21 @@ class Mods:
             elif t == 'ModAttackByRace' and len(sv) > 3 and sv[0] == 'Hero' and str(sv[3]).lower() == 'true' and num(sv[1]) and who != 'enemy':
                 # ['Hero', dealt, taken, 'True'] = vs NOT heroes (Gremory T5 dark, Monster Hunting); without 'True' it is vs heroes (PvP)
                 e = {'k': 'nonHero', 'who': who, 'v': num(sv[1]) / 1000}
+            elif t == 'ModAttackByRace' and len(sv) > 3 and sv[0] == 'None' and str(sv[3]).lower() == 'true' and who != 'enemy':
+                # ['None', dealt, taken, 'True'] = vs every race but None, i.e. every enemy: "DMG dealt" (Esker S2 "DMG dealt
+                # of all allies by 1.5%", Viska T3 S1 light, Viska SW Advancement 1). A ModAttackByRace like the non-Hero
+                # one (its own multiplier, ModAttackByRace.cs), and raid bosses are never heroes: the same engine key,
+                # marked 'all' (it also counts vs heroes, which no damage target here is).
+                v = self.value(vals[1])
+                if isinstance(v, tuple) and v[0] == 'perStack':
+                    e = {'k': 'nonHero', 'all': 1, 'who': who, 'stack': v[1][0], 'perStack': v[1][1] / 1000, **({'cap': STACK_CAP[v[1][0]]} if v[1][0] in STACK_CAP else {})}
+                elif isinstance(v, (int, float)) and v: e = {'k': 'nonHero', 'all': 1, 'who': who, 'v': v / 1000}
+            elif t == 'ModAttackByRace' and len(sv) > 3 and sv[0] not in ('Hero', 'None') and str(sv[3]).lower() == 'true' \
+                    and (num(sv[1]) or 0) > 0 and who != 'enemy':
+                # [race, dealt, taken, 'True'] = vs every race BUT that one (Neraxis SW Advancement 1, 6198:1: "DMG dealt
+                # +10%, tripled against Dragons" = +10% vs non-Dragons here, +30% vs Dragons in 6198:2). Same multiplier as
+                # the 'None' one above, kept off a target of that race by its 'race' check ('!Dragon').
+                e = {'k': 'nonHero', 'all': 1, 'who': who, 'v': num(sv[1]) / 1000, 'race': '!' + sv[0]}
             elif t == 'ModAttackByRace' and len(sv) > 1 and sv[0] in ('Dragon', 'Draconian') and (num(sv[1]) or 0) > 0                     and who != 'enemy' and not (len(sv) > 3 and str(sv[3]).lower() == 'true'):
                 # [race, DMG dealt, DMG taken]: more DMG to one race (Yanne S4 +100% to Dragons, UT4 +6-15% for all allies).
                 # Counted only while the Damage tab's target race matches.
@@ -226,6 +294,9 @@ class Mods:
                 e = {'k': 'boss', 'who': who, 'v': num(sv[1]) / 1000}
             elif t in WEAK and vals and who == 'enemy' and num(sv[0]):
                 e = {'k': WEAK[t], 'v': num(sv[0]) / 1000}
+            elif t in WEAK and vals and who == 'enemy' and isinstance(self.value(vals[0]), tuple) and self.value(vals[0])[0] == 'perStack':
+                st, n = self.value(vals[0])[1]  # per stack of the caster's counter (Shakmeh S3: +1% per [Dark Spirit])
+                e = {'k': WEAK[t], 'stack': st, 'perStack': n / 1000, **({'cap': STACK_CAP[st]} if st in STACK_CAP else {})}
             elif t in DEFF and vals and who == 'enemy' and (num(sv[0]) or 0) < 0:
                 # a flat DEF reduction on the target (Phillop S4: P.DEF -15 + level scaling a stack); grows with skill level
                 vf = o.get('ValueFactor') or []
@@ -262,6 +333,9 @@ class Mods:
                 e['one'], ex = ONE_ALLY[who_skill]
                 if ex: e['ex'] = 1
             if o['ConditionType']: e['cond'] = cond_label(o)
+            pc = per_count.get(o['OperationNo'])
+            if isinstance(pc, tuple) and isinstance(e.get('v'), (int, float)):  # the 1-stack op of a per-count set
+                e['perStack'] = e.pop('v'); e['stack'] = STATE_NAME.get(pc[0], pc[0]); e['cap'] = pc[1]
             if o['ConditionType'] == 19:  # only against a race, as on damage parts: 'Dragon', '!Hero' (the engine checks it)
                 e['race'] = ('!' if o.get('ConditionReverseCheck') else '') + '|'.join(str(self.sv(x)) for x in (o.get('ConditionValue') or []))
             if o['ConditionType'] == 17:  # 'skill level': only while this UW/UT op (its star) is equipped

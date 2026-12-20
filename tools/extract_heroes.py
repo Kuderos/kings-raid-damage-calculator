@@ -385,7 +385,8 @@ SKILL_STK = {('Talisha', 3): {'atk': 10},
              # attacks (2314) and S4 (2340): one count, kept on the S1 row; the 2314/2340 copies are dropped (STACKS)
              ('Morrah', 1): {'mweak': 120},
              # Esker S2: ATK and Crit DMG "stacked up to max 10 times"; the DMG/DEF Pen part (10+ S4 stacks) also up to 10
-             ('Esker', 2): {'atkFlat': 10, 'cdmg': 10, 'pen': 10},
+             # ("DMG dealt of all allies by 1.5%": ModAttackByRace vs all races, 6926:1, read as 'nonHero' since 2026-12-19)
+             ('Esker', 2): {'atkFlat': 10, 'cdmg': 10, 'pen': 10, 'nonHero': 10},
              # May S1 [Take Anything!]: "All effects excluding Mana Recovery can be stacked up to max 8 times"
              ('May', 1): {'atkFlat': 8, 'pen': 8},
              # Annette S1: M.DMG taken +25% (state 380); used in [Overcharge] its extra hit (3410:3, off otherwise) adds
@@ -510,9 +511,10 @@ STACKS = {
     'Riheet': {93008813: {'stk': {'amp': 3}, 'by': [{'src': 'sw2', 'add': 2}]}},  # [Black Moon Force]: DMG +5% per stack, 3 (5 with Advancement 2)
     'Naila': {2124: {'stk': {'cdmg': 10}, 'by': [{'src': 't3s2d', 'set': 20}]}, 't5d': {'per': {'atk': ('T5 dark', 10)}}},  # T3 S2 dark: max 20
     'Glenwys': {'uw': {'stk': {'atk': 4, 'cdmg': 4}, 'dbl': 1, 'vs': {'atk': [.01, .012, .014, .017, .02, .025], 'cdmg': [.02, .024, .028, .034, .042, .05]}}, 8710: {'stk': {'pweak': 7}},
-                # UT4 casts 8747 (self) and 8748 (the ally with the highest ATK); nothing else does. Count it on the UT4
-                # row, for Glenwys herself (the S4 rows counted 60% Crit DMG without the UT4).
-                'ut4': {'_drop_at': ['8748:']}, 8747: {'drop': 1}, 8748: {'drop': 1}},
+                # UT4 casts 8747 (self) and 8748 (the ally with the highest ATK); nothing else does. Count both on the UT4
+                # row (the S4 rows counted 60% Crit DMG without the UT4): 8747 for Glenwys herself, 8748 as a team buff for
+                # the highest-ATK ally only (one 'p', ex). Until 2026-12-19 8747 was read as a buff for every ally, 8748 dropped.
+                8747: {'drop': 1}, 8748: {'drop': 1}},
     # Phillop: S4 lowers P.DEF by a flat amount, 5 stacks. Skill 645 is his UW's Dragon Rage (ATK +0.8-2% by star, 100
     # stacks), already on the UW row: the copy listed as an S4 passive is dropped so it can't count twice.
     'Phillop': {640: {'stk': {'defFlat': 5}}, 645: {'drop': 1}, 'uw': {'stk': {'atk': 100}, 'vs': {'atk': [.008, .01, .012, .014, .017, .02]}}},
@@ -542,6 +544,12 @@ SKILL_BUFFS = {4610: [3], 2124: None, 8710: [2], 4730: [3]}  # 4730: Yuria S3, M
 # flattens the row: value-setting ops (SetSkill, the 5-star number) are replaced by the effect itself, valued by star.
 # 'nomax': nothing that stacks is modelled (ATK Spd, Heal Rate), so the row counts once.
 _P = lambda *v: list(v)
+def _viska_ut4():
+    """Viska UT4 per Soul, by star, from its SetSkill on 4348:1-5 (value index 1); each count must be n x the 1-Soul value."""
+    rows = {p: star_raw(43, 'ut4', 4348, p)[0].get(1) for p in range(1, 6)}
+    assert all(rows.values()) and all(abs(rows[p][k] - p * rows[1][k]) < 1e-9 for p in rows for k in range(6)), rows
+    return [round(v / 1000, 6) for v in rows[1]]
+_VISKA_UT4 = _viska_ut4()
 GEAR = {
     'Kasel': {'ut1': {'norm': 1, 'stk': {'sp': 10}, 'vs': {'sp': _P(.04, .048, .058, .07, .084, .1)}}},
     'Cleo': {'ut1': {'norm': 1, 'stk': {'sp': 10}},  # +10% a use, no star value
@@ -605,7 +613,9 @@ GEAR = {
     'Viska': {'t3s3d': {'per': {'sp': ('T3 S3 dark', 10)}},  # S3 +10% per use, 10 stacks
               # Advancement 2: each soul weapon use adds +75% to S3 for good (state 93004302, 99 stacks)
               'sw': {'per': {'sp': ('SW Advancement 2', 99)}}, 'sw2': {'per': {'sp': ('SW Advancement 2', 99)}},
-              'uw': {'_drop_at': ['4346:']}, 'ut4': {'fx': [{'k': 'nonHero', 'who': 'self', 'v': .05, 'vs': [.02, .024, .028, .034, .042, .05], 'at': '4348:1'}],
+              # UT4: 4348:n runs at exactly n Souls with n x the 1-Soul value (SetSkill by star: 2-5% at 1 Soul, 10-25% at 5),
+              # so one row with the Soul count as its stacks is exact. The star values come from the tables, checked linear.
+              'uw': {'_drop_at': ['4346:']}, 'ut4': {'fx': [{'k': 'nonHero', 'who': 'self', 'v': .05, 'vs': _VISKA_UT4, 'at': '4348:1'}],
                       'stk': {'nonHero': 5}, 'label': 'UT4 Symbol of Gluttony: [Yummy Souls!] DMG to Non-Hero enemies per stacked Soul, up to 5'}},
     'Artemia': {6440: {'stk': {'atkFlat': 10, 'nonHero': 10}, 'label': 'S4 Blessings of Light stacks (normal attacks, S1-S3)'},
                 6444: {'drop': 1}, 6445: {'drop': 1}, 6446: {'drop': 1}},
@@ -882,7 +892,9 @@ def hero_mods(idx, c, tf, skills):
     slot_of = lambda s: fam.get(s // 10) or ('sw' if sw and s // 100 == sw // 100 else None)
     texts = {s['slot']: s['desc'] for s in skills}
     for k, sk in (tf.get('skills') or {}).items():  # skills with no damage parts (S4 passives) still describe stacks
-        if str(k).isdigit(): texts.setdefault(int(k), TAGS.sub('', sk.get('description', '')))
+        # the whole text: a damage skill's 'desc' is cut at 600 characters (Isaiah S3's "takes 20% increased All DMG"
+        # sits past it, so the effect was dropped as a copy of her UW's 20%; 2026-12-19)
+        if str(k).isdigit() and sk.get('description'): texts[int(k)] = TAGS.sub('', sk['description'])
     loc = lambda s: TAGS.sub('', rb.localization.get(f'SKILL_DESC_{s}', ''))
     perks = (tf.get('perks') or {})
     out = []
@@ -987,6 +999,9 @@ def hero_mods(idx, c, tf, skills):
     # the same effect (kind, value, duration) a perk or gear row already counts (Miruru 1245 = T3 S4 light, by another op)
     perk_kvd = {(g['k'], g.get('v'), g.get('dur')) for m in out if re.match(r'(t\d|uw|ut\d|sw)', m['src'])
                 for e in m['fx'] for g in [e] + list(e.get('gives') or []) if g['k'] not in ('on', 'sp', 'extraHit', 'disable')}
+    dmg_parts = {(o['skill'], q) for x in skills for o in x['ops'] for q in [o['op'], *(o.get('same') or [])]}
+    row_at = lambda: {e['at'] for m in out for e in m['fx'] if e['k'] not in ('on', 'sp')} \
+        | {g['at'] for m in out for e in m['fx'] for g in e.get('gives') or [] if g['k'] != 'sp'}
     for slot in range(1, 5):
         si = c.get(f'SkillIndex{slot}')
         if not si: continue
@@ -994,12 +1009,19 @@ def hero_mods(idx, c, tf, skills):
         for sk in range(si // 10 * 10, si // 10 * 10 + 10):
             if not rb.operation_data.get(f'{sk}_1') or sk in not_own: continue
             for e in MODS.effects(sk, slot_of):
-                if e['k'] in ('sp', 'disable', 'extraHit') or e['at'] in held: continue
+                # skill power aimed at a buff or debuff a row already holds, not at a damage part: it scales that effect
+                # while this skill's row is on (Requina S3 "the effect of [Tears of Mr. Python] is doubled", 5030:2 on
+                # 5010:2, S1's DMG taken +30%). 2026-12-19: these were dropped with the damage-part skill power.
+                if e['k'] == 'sp' and not e.get('off') and e.get('part') and e['at'] not in held \
+                        and (e['skill'], e['part']) not in dmg_parts and f"{e['skill']}:{e['part']}" in row_at(): e = {**e, 'buff': 1}
+                elif e['k'] in ('sp', 'disable', 'extraHit') or e['at'] in held: continue
                 if e['k'] == 'on' and not any(g['k'] not in ('extraHit', 'disable', 'sp') for g in e.get('gives') or []): continue
                 if (slot == 4 or e['at'] in set_held) and e['k'] != 'on' and (e['k'], e.get('v'), e.get('who')) in held_kv: continue
                 if e['k'] != 'on' and (e['k'], e.get('v'), e.get('dur')) in perk_kvd \
                         and f"{e['v'] * 100:g}%" not in (texts.get(slot) or ''): continue  # not in the skill's own text
-                key = (e['k'], e.get('who'), e.get('race'), e.get('byStat'),
+                # 'stack': a per-stack effect is its own line, not a variant of a flat one (Shakmeh S3: P.DMG taken +20%,
+                # and +1% per [Dark Spirit]; 2026-12-19, the per-stack ops were dropped as the smaller copy)
+                key = (e['k'], e.get('who'), e.get('race'), e.get('byStat'), e.get('stack'), e.get('skill'), e.get('part'),
                        tuple((g['k'], g.get('who')) for g in e.get('gives') or []))
                 old = best.get(key)
                 if old is None or (isinstance(e.get('v'), (int, float)) and isinstance(old.get('v'), (int, float)) and e['v'] > old['v']):
