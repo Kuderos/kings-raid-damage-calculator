@@ -15,6 +15,8 @@ deletes or reorders a row. It only:
 import re, json
 
 LIVE_SKIP = {'extraHit'}
+# Catch-all state names many unrelated buffs use: not pooled (open question whether the game pools them per caster).
+GENERIC_STATES = {'Nothing', 'Positive', 'Negative'}
 
 
 def _flat(fx):
@@ -136,6 +138,27 @@ def cleanup(heroes, ops, sv, creature_of, texts_of, cap_of=lambda s: None, log=p
             if not x: continue
             s = int(x.group(1)); role = _role(s, c, sorted(callers.get(s, ())))
             m['label'] = f"{role} (skill {s})"; stats['renamed'] += 1
+    # --- one stack pool per game state -------------------------------------------------------------------------
+    # Effects in DIFFERENT shown rows that put the same game state (and stat kind) on the target are one pool in the
+    # game (StateController.AddModifier keys the state by its id per caster), so ticking both rows must not add them:
+    # 'st' names the pool and the engine (modTotals) counts only the largest row's value for it. Only shared states
+    # are tagged, so heroes.js stays small. Cleo's passive + T3 S4 light (CleoBurn_3), Roi's S1 + T3 S1 dark, ...
+    stats['pooled'] = 0
+    for h in heroes:
+        rows_of = {}
+        for i, m in enumerate(h['mods']):
+            if m.get('hide'): continue
+            for e in _flat(m['fx']):
+                if e['k'] in ('on', 'sp', 'extraHit', 'disable') or e.get('who') == 'other': continue
+                o = op_of(e.get('at', ''))
+                st = state_of(o) if o else ''
+                if st and st not in GENERIC_STATES: rows_of.setdefault((st, e['k']), {}).setdefault(i, []).append(e)
+        for (st, k), by in rows_of.items():
+            if len(by) < 2: continue
+            for es in by.values():
+                for e in es: e['st'] = st
+            stats['pooled'] += 1
+            log(f"row-cleanup: {h['name']} rows {sorted(by)} share state {st} ({k}): one pool")
     log(f"row-cleanup: {stats}")
     return stats
 

@@ -688,3 +688,7 @@ In the game, every ModAttackByBoss / ModAttackByRace op is its own damage modifi
 - Maya's UW (ModDamageByState, Bleed) is stored as Weakness, so Toughness cuts it. In the game it is a separate multiplier.
 - A picked support's product multiplies whatever is typed in its column (it used to be added to it).
 
+- **One pool per game state (2026-12-20):** rows that put the same game state on (a passive and the UT4 that feeds it, a skill and its T3 variant) now count only the largest row's value for that state, not the sum (140 pools, tagged `st` by tools/row_cleanup.py). Fixed double counts: Roi S1 + T3 S1 dark (P.DMG taken 50% -> 25%), Neraxis UW Crit DMG, Morrah, Nia, Lavril, Hanus ATK/pen stacks and others. The game keys a state per caster (StateController.AddModifier); taking the largest is our reading, not checked in a log.
+- **Open:** the catch-all states `Positive`, `Negative` and `Nothing` (Priscilla, Juno, Artemia, Yanne, Demia) are not pooled. Whether the game pools unrelated buffs under one of these per caster is not known.
+- **Esker T3 S2 dark (fixed 2026-12-20):** it swaps S2's 6926 for 6927 (SetSkill). The swapped effect now takes S2's stack count: +3% DMG and +60 pen per stack, 30% / 600 at 10 stacks (was 18.45% / 360).
+- **Ally-only buffs (fixed 2026-12-20):** effects that reach allies but never the caster (Shakmeh T5 dark, Fallen Frey T3 S4 dark, Isaiah S2 passive 10226) now count on that hero's ally card; before, they counted nowhere.

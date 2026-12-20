@@ -402,16 +402,24 @@
     const orbs = Math.max(0, Math.min(6, +sel.manaOrbs || 0)) / 6;  // the mana bar holds 6 orbs (seen in game)
     const stk = e => Math.max(0, Math.min(e.cap || 99, +((sel.stk || {})[e.stack]) || 0));  // a hero's own counter (Soul, Blade...)
     const val = (e, star) => e.perStack != null ? e.perStack * stk(e) : e.byStat === 'cdmg' ? e.r * stat('cdmg') / 100 : e.byStat ? fl(e.r * stat(e.byStat)) : e.manaRatio != null ? e.manaRatio * orbs : e.hpLost != null ? e.hpLost * pct('hpLost') : e.perEnemy != null ? e.perEnemy * enemies : e.perMana != null ? e.perMana * mana : e.vs && star != null ? (e.vs[star] ?? e.v) : scaled(e.v, e.vf);
-    let rowSp = new Map();
+    let rowSp = new Map(), curRow = -1;
+    const pool = new Map();  // 'state|kind' -> row -> { e, v }
     const apply = (e, n, star, why) => {
-      if (e.who === 'other' || e.base) return;  // another ally's (OTHER_ALLY in tools/hero_mods.py); an add-on (counted with its base)
+      if ((e.who === 'other' && !ctx.support) || e.base) return;  // allies only, never the caster (OTHER_ALLY in tools/hero_mods.py): counts from an ally card; an add-on (counted with its base)
       if (e.one && !reach(e)) return;  // one ally's buff, and your hero isn't that ally
       if (e.cond === 'target is not a boss') return;  // every target here is a boss: the op's boss twin counts instead (Nicky SW 4%, not 2% + 4%)
-      if (ctx.support && e.k !== 'on' && !(e.who === 'team' || (!e.who && TEAM_DEBUFF.has(e.k)))) return;  // a support: team buffs and enemy debuffs only
+      if (ctx.support && e.k !== 'on' && !(e.who === 'team' || e.who === 'other' || (!e.who && TEAM_DEBUFF.has(e.k)))) return;  // a support: team buffs and enemy debuffs only
       if (e.race && e.k !== 'race' && !raceOK(e, ctx.race)) return;
       if (e.onPart && !(e.skill === part.skill && isPart(e))) return;  // one damage part only (Rodina S1 book IV: Crit DMG +50%)  // only against one race (Yanne SW: +60% vs Dragons; 'Hero' = PvP)
       if (T.sm && (e.k === 'nonHero' || e.k === 'race') && e.who !== 'summon') return;
       const v = (val(e, star) + (addAt.get(e.at + '|' + e.k) || 0)) * n * boost(e);
+      // one stack pool per game state (e.st, tools/row_cleanup.py): rows that put the same state on add nothing on top
+      // of each other; the largest row's total for that state counts, once (see the pool pass after the rows)
+      if (e.st) { const key = e.st + '|' + e.k, p = pool.get(key) || pool.set(key, new Map()).get(key), r = p.get(curRow) || p.set(curRow, { e, v: 0, n: 0 }).get(curRow);
+        r.v += v; r.n = Math.max(r.n, n); if (why === 'set') r.set = true; return; }
+      add(e, v, n, star);
+    };
+    const add = (e, v, n, star) => {
       switch (e.k) {
         case 'satk': if (T.sm) T.satk += v; break;
         case 'atk': T.atk += v; break; case 'atkFlat': T.atkFlat += v; break; case 'cdmg': T.cdmg += v; break;
@@ -425,7 +433,7 @@
         case 'sp': if (e.skill === part.skill && isPart(e)) rowSp.set(e.part, (rowSp.get(e.part) || 0) + v); break;
         case 'ign': if (e.skill === part.skill && isPart(e)) T.ign = true; break;
         case 'on': if (e.skill === part.skill && isPart(e)) T.partOn = true;
-          (e.gives || []).forEach(g => { if (e.set || !setAt.has(g.at + '|' + g.k)) apply(g, n, star); }); break;
+          (e.gives || []).forEach(g => { if (e.set || !setAt.has(g.at + '|' + g.k)) apply(g, n, star, e.set ? 'set' : undefined); }); break;
       }
     };
     // A part flagged off counts only once a ticked mod switches it on. If that part lives in another mod (a stack
@@ -482,7 +490,7 @@
       const chosen = e => !pick || !m.choices.some(c => c.skills.includes(+e.at.split(':')[0])) || pick.skills.includes(+e.at.split(':')[0]);
       // a value another ticked mod sets (SetSkill: Kasel SW Advancement 1 makes the cast's ATK +30% into +50%) counts at the
       // set value, where the effect lives (so with its stacks); the setter's own copy then counts nothing
-      rowSp = new Map();
+      rowSp = new Map(); curRow = i;
       const t2w = m.src === 't2' && m.fx.some(e => /^while a state is (on|off)$/.test(e.cond || '')), again = t2w && t2held.has(m.label);
       if (t2w) T.t2.push(m.label);
       m.fx.forEach(e0 => { if (t2w && /^while a state is (on|off)$/.test(e0.cond || '') && (e0.cond === 'while a state is on') !== again) return; const sx = e0.k !== 'on' && setV.get(e0.at + '|' + e0.k), e = sx ? { ...e0, v: val(sx.g, sx.star), vs: null, vf: null } : e0;
@@ -490,6 +498,15 @@
       if (rowSp.size) T.sp += Math.max(...rowSp.values());
       T.lines.push(m.label.split(':')[0] + (gear ? ` ${n - 1}★` : '') + (pick ? ` (${pick.name.split(':')[0]})` : '') + (times > 1 && (!pick || m.fx.some(e => m.stk && e.k in m.stk && chosen(e))) ? ` ×${times}` : ''));
     });
+    // the pools: each state counts its largest row (a skill power part inside one, 'sp', never pools)
+    // A row whose switch replaces the state's skill (SetSkill, Esker T3 S2 dark: 6926 -> 6927) holds the stacks the other
+    // rows of the pool built: its per-stack value times their count.
+    for (const p of pool.values()) {
+      const most = Math.max(0, ...[...p.values()].filter(r => !r.set).map(r => r.n));
+      let best = null;
+      for (const r of p.values()) { const v = r.set && r.n && most > r.n ? r.v / r.n * most : r.v; if (!best || Math.abs(v) > Math.abs(best.v)) best = { e: r.e, v }; }
+      if (best) add(best.e, best.v);
+    }
     return T;
   }
 
