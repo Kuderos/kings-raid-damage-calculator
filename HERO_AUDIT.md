@@ -646,3 +646,24 @@ The calculator had no normal attacks. KR Meter logs from the test server show th
 - **Sets:** skills in a row with the same damage ops are one set, labelled by their skill ids. 34 heroes have several sets. The whole-skill total counts one set, and the TM tab lists one row per set.
 - **Checked against the logs:** every normal-attack part they recorded matches (base damage = ratio × ATK, no flat). The two Kasel hits from skills 114/116 are in his S1 range and aren't normal attacks.
 - **Also found by the log check:** six gear hits listed in their own skill (Hanus S4, Kirze S4, Arch S4, Theo S3, Dark Lord Kasel S4, Lucikiel S4) now follow the gear's star (commit a713ae9). Theo S4 is 132% + 272 on the test server, while live is 171.6% + 353.
+
+## Boss / non-boss pairs (2026-12-19)
+
+Some effects come as a pair of ops, one for non-bosses and one for bosses. The non-boss op sets `ConditionReverseCheck`, which `OperationConditionFactory.MeetCondition` uses to flip the Boss check (condition 21), so only one op of the pair runs on a target. `hero_mods.py` used to label both "target is a boss", and the calculator added them together. The non-boss op is now labelled "target is not a boss", and the engine skips it because every calculator target is a boss.
+
+- **Nicky SW Grudge of Hartnon (93009511):**
+  - Was 2% + 4% = 6% per stack, now 4%: 60% at 15 stacks.
+  - With Advancement 1 (93009501, SetSkill to 30/60), now 6%: 90% at 15 stacks.
+  - The meter log of 2026-12-19 vs Tersio, with Nicky's SW at Advancement 2, measured exactly 6% per stack, up to 900 per mille.
+- **Naila SW (93002111):** was 30% + 45%, now 45% P.DMG taken.
+- **Morrah SW (93002311):** was 25% + 80%, now 80% M.DMG taken.
+- **Rodina SW (93002211), Kirze UW (7145):** their non-boss extra hit is relabelled. Extra hits aren't counted, so the numbers don't change.
+
+### Open questions
+- Five other effects in heroes.js have a reversed condition that still carries the plain label:
+  - "while a state is on": 93001900:2, 93007211:2
+  - "skill level": 2230:5
+  - condition 20: 3930:6, 8048:4
+
+  I haven't checked whether the engine reads any of these labels in a way that inverts the effect.
+- I haven't checked whether every SPRK raid target counts as a boss (`IsBoss`). The calculator assumes it does.
